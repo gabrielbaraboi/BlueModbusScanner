@@ -1,0 +1,19 @@
+﻿Modbus Scanner  v1.2.1
+
+Nou in 1.2.1:
+ - Citire / scriere: coloana Ora sta inaintea coloanei Stare si se vede intreaga;
+   Stare nu mai ocupa tot spatiul ramas
+ - latimile coloanelor tin cont de scalarea Windows (125%, 150%) si se tin minte
+ - click dreapta pe antet: "Potriveste latimea dupa continut" si "Latimi implicite"
+
+Nou in 1.2:
+ - Citire / scriere: click dreapta pe rand = copiaza brut (HEX), valoare, rand, tot tabelul;
+   click dreapta pe antet = alegi ce coloane vezi (se tine minte)
+ - tab Cautare registre: gaseste ce adrese exista pe un dispozitiv (complet sau rapid),
+   arata fiecare registru ca HEX / UINT16 / INT16 / BIN si ca FLOAT / INT32 in ordinile alese;
+   adaugi selectia in lista de citire, export CSV
+ - tab Convertor HEX: HEX -> ASCII, binar, Float/UINT32/INT32 in 4 ordini, INT16/UINT16 AB/BA, 64 biti;
+   si invers: valoare -> ce trebuie sa fie in registre
+ - tab-ul Descoperire se numeste acum Cautare dispozitive
+
+Daca apare o eroare: trimite fisierul ModbusScanner_eroare.txt (langa exe sau in %TEMP%).

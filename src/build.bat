@@ -1,0 +1,21 @@
+@echo off
+rem Compileaza Modbus Scanner cu compilatorul C# inclus in Windows (.NET Framework 4.x)
+cd /d "%~dp0"
+set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+if not exist "%CSC%" set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+if not exist "%CSC%" (
+  echo Nu am gasit csc.exe - .NET Framework 4 lipseste?
+  pause
+  exit /b 1
+)
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:app.ico /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:ModbusScanner.exe Program.cs Modbus.cs ModbusDecoder.cs Terminal.cs RegScan.cs Tags.cs ChartPanel.cs Dialogs.cs MainForm.cs MainForm.Chart.cs MainForm.Discovery.cs MainForm.Traffic.cs MainForm.Terminal.cs MainForm.Parser.cs MainForm.HexConv.cs MainForm.RegScan.cs MainForm.GridMenu.cs
+if errorlevel 1 (
+  echo.
+  echo COMPILAREA A ESUAT - trimite textul de mai sus.
+  pause
+  exit /b 1
+)
+echo.
+echo Gata: ModbusScanner.exe a fost creat in folderul "sursa".
+start "" "%~dp0ModbusScanner.exe"
+timeout /t 3 >nul
