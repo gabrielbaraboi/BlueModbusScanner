@@ -1,5 +1,28 @@
 # Istoricul versiunilor
 
+## 1.6 – 17 decembrie 2026 · Slave (simulator)
+
+- Programul se poate da drept echipament: Modbus TCP, RTU over TCP sau RTU pe COM, pe unul sau mai multe ID-uri.
+- Registre din Citire / scriere, din șablon sau de mână; simulare Fix, Rampă, Sinus, Aleator, Contor, Comută.
+- Scrierile masterului se văd; defecte simulate (timeout, întârziere, excepții).
+- Jurnal cu cererile decodate; funcțiile 01–06, 08, 15, 16, 22, 23.
+
+## 1.5
+
+- „Salvează listă” cere doar un nume: listele devin șabloane în %APPDATA%\BlueModbusScanner\Liste.
+- „Deschide listă” arată șabloanele salvate.
+
+## 1.4
+
+- Programul se numește BlueModbus Scanner (BlueModbusScanner.exe).
+- „Despre” spune că e o unealtă de test, fără garanții.
+- Setările și listele din vechiul Modbus Scanner se preiau singure; installer-ul îl dezinstalează pe cel vechi.
+
+## 1.3
+
+- Installer Windows: meniul Start, scurtătură opțională, dezinstalare din Setări.
+- Fereastra Despre (F1); versiunea în titlu.
+
 ## 1.2.1
 
 - Coloana Ora înaintea coloanei Stare.

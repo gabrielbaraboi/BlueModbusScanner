@@ -41,7 +41,7 @@ namespace ModbusScanner
 
         public MainForm()
         {
-            Text = "Modbus Scanner";
+            Text = AboutForm.AppName + " " + AboutForm.VersionText;
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterScreen;
@@ -49,12 +49,20 @@ namespace ModbusScanner
             MinimumSize = new Size(900, 560);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(8) };
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(8) };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(root);
 
             root.Controls.Add(BuildConnection(), 0, 0);
+            var btnAbout = new Button { Text = "ⓘ Despre", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(6, 3, 0, 0) };
+            btnAbout.Click += (s, e) => ShowAbout();
+            new ToolTip().SetToolTip(btnAbout, "Versiune, autor, manual (F1)");
+            root.Controls.Add(btnAbout, 1, 0);
+            KeyPreview = true;
+            KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowAbout(); } };
 
             tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
             tabs.TabPages.Add(BuildReadTab());
@@ -63,9 +71,11 @@ namespace ModbusScanner
             tabs.TabPages.Add(BuildRegScanTab());
             tabs.TabPages.Add(BuildTrafficTab());
             tabs.TabPages.Add(BuildTerminalTab());
+            tabs.TabPages.Add(BuildSlaveTab());
             tabs.TabPages.Add(BuildParserTab());
             tabs.TabPages.Add(BuildHexTab());
             root.Controls.Add(tabs, 0, 1);
+            root.SetColumnSpan(tabs, 2);
 
             poller.GetTags = () => { lock (tagsLock) return tags.ToArray(); };
             poller.CycleDone += OnCycleDone;
@@ -77,7 +87,7 @@ namespace ModbusScanner
             LoadSettings();
             LoadAutoList();
             UpdateConnUi();
-            FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); if (client != null) client.Close(); ShutdownTerminal(); };
+            FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); if (client != null) client.Close(); ShutdownTerminal(); StopSlave(); };
             DebugInit();
             TermInit();
         }
@@ -146,6 +156,11 @@ namespace ModbusScanner
 
             RefreshPorts();
             return flow;
+        }
+
+        void ShowAbout()
+        {
+            using (var f = new AboutForm()) f.ShowDialog(this);
         }
 
         static Label Lbl(string t) { return new Label { Text = t, AutoSize = true, Margin = new Padding(6, 6, 3, 0) }; }
@@ -318,16 +333,18 @@ namespace ModbusScanner
             nMaxRegs.ValueChanged += (s, e) => poller.MaxRegs = (int)nMaxRegs.Value;
             nGapRegs = new NumericUpDown { Minimum = 0, Maximum = 100, Value = 10, Width = 48 };
             nGapRegs.ValueChanged += (s, e) => poller.MaxGap = (int)nGapRegs.Value;
-            var bOpen = new Button { Text = "Deschide listă…", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
-            bOpen.Click += (s, e) => OpenList();
+            var bOpen = new Button { Text = "Deschide listă ▾", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+            bOpen.Click += (s, e) => ShowOpenMenu(bOpen);
             var bSave = new Button { Text = "Salvează listă…", AutoSize = true };
-            bSave.Click += (s, e) => SaveList();
+            bSave.Click += (s, e) => SaveTemplate();
 
             bar.Controls.Add(btnPoll); bar.Controls.Add(Lbl("la fiecare")); bar.Controls.Add(nInterval); bar.Controls.Add(Lbl("ms"));
             bar.Controls.Add(btnAdd); bar.Controls.Add(btnDel); bar.Controls.Add(btnWrite);
             bar.Controls.Add(chkGroup); bar.Controls.Add(Lbl("max")); bar.Controls.Add(nMaxRegs); bar.Controls.Add(Lbl("reg, gol ≤")); bar.Controls.Add(nGapRegs);
             bar.Controls.Add(bOpen); bar.Controls.Add(bSave);
             var tip = new ToolTip();
+            tip.SetToolTip(bOpen, "Șabloanele salvate (în %APPDATA%\\BlueModbusScanner\\Liste) sau o listă din alt fișier.");
+            tip.SetToolTip(bSave, "Salvează lista ca șablon: ceri doar un nume, fișierul merge automat în AppData.");
             tip.SetToolTip(chkGroup, "Registrele apropiate de pe același slave se citesc într-o singură cerere.\nDacă un bloc dă eroare de adresă, registrele lui se citesc separat automat.");
             tip.SetToolTip(nGapRegs, "Câte adrese nefolosite pot fi „sărite” într-un bloc.");
             t.Controls.Add(bar, 0, 0);
@@ -388,13 +405,30 @@ namespace ModbusScanner
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
             lblCycle = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 4, 20, 0) };
             bottom.Controls.Add(lblCycle);
-            bottom.Controls.Add(new Label
+            lblHint = new Label
             {
                 AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 4, 0, 0),
-                Text = "Adrese 0-based. Dublu-click pe valoare = scriere. Click dreapta pe rând = copiere (brut HEX, valoare…); click dreapta pe antet = alegi coloanele."
-            });
+                Text = HintText
+            };
+            bottom.Controls.Add(lblHint);
             t.Controls.Add(bottom, 0, 2);
             return page;
+        }
+
+        Label lblHint;
+        System.Windows.Forms.Timer hintTimer;
+        const string HintText = "Adrese 0-based. Dublu-click pe valoare = scriere. Click dreapta pe rând = copiere (brut HEX, valoare…); click dreapta pe antet = alegi coloanele.";
+
+        // mesaj scurt în bara de jos (ex. „Șablon salvat”), revine la text după 6 s
+        void SetHint(string msg)
+        {
+            lblHint.Text = "✓ " + msg; lblHint.ForeColor = Ui.Ok;
+            if (hintTimer == null)
+            {
+                hintTimer = new System.Windows.Forms.Timer { Interval = 6000 };
+                hintTimer.Tick += (s, e) => { hintTimer.Stop(); lblHint.Text = HintText; lblHint.ForeColor = Ui.Muted; };
+            }
+            hintTimer.Stop(); hintTimer.Start();
         }
 
         Tag TagAt(int row)
@@ -551,7 +585,7 @@ namespace ModbusScanner
             if (!Connected) return;
             int n;
             lock (tagsLock) n = tags.Count;
-            if (n == 0) { MessageBox.Show(this, "Adaugă întâi registre de citit (butonul „+ Adaugă…”).", "Modbus Scanner"); return; }
+            if (n == 0) { MessageBox.Show(this, "Adaugă întâi registre de citit (butonul „+ Adaugă…”).", AboutForm.AppName); return; }
             poller.IntervalMs = (int)nInterval.Value;
             poller.Group = chkGroup.Checked;
             poller.MaxRegs = (int)nMaxRegs.Value;
@@ -600,7 +634,7 @@ namespace ModbusScanner
 
         void OpenList()
         {
-            using (var d = new OpenFileDialog { Filter = "Listă Modbus Scanner (*.mbl)|*.mbl|Toate fișierele|*.*" })
+            using (var d = new OpenFileDialog { Filter = "Listă de registre (*.mbl)|*.mbl|Toate fișierele|*.*" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try
@@ -615,7 +649,7 @@ namespace ModbusScanner
 
         void SaveList()
         {
-            using (var d = new SaveFileDialog { Filter = "Listă Modbus Scanner (*.mbl)|*.mbl", FileName = "lista.mbl" })
+            using (var d = new SaveFileDialog { Filter = "Listă de registre (*.mbl)|*.mbl", FileName = "lista.mbl" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try { lock (tagsLock) TagIO.Save(d.FileName, tags); }
@@ -644,9 +678,11 @@ namespace ModbusScanner
                 d["maxregs"] = nMaxRegs.Value.ToString(CultureInfo.InvariantCulture);
                 d["maxgap"] = nGapRegs.Value.ToString(CultureInfo.InvariantCulture);
                 d["slave"] = lastSlave.ToString(CultureInfo.InvariantCulture);
+                d["list.template"] = currentTemplate;
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
+                SaveSlaveSettings(d);
                 var sb = new StringBuilder();
                 foreach (var kv in d) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
                 File.WriteAllText(SettingsPath, sb.ToString());
@@ -668,6 +704,7 @@ namespace ModbusScanner
             }
             catch { }
             string v;
+            if (d.TryGetValue("list.template", out v)) currentTemplate = v;
             if (d.TryGetValue("conn", out v)) foreach (Conn c in Enum.GetValues(typeof(Conn))) if (c.ToString() == v) Ui.Select(cbConn, c);
             if (d.TryGetValue("port", out v) && v.Length > 0) cbPort.Text = v;
             if (d.TryGetValue("baud", out v) && v.Length > 0) cbBaud.Text = v;
@@ -683,6 +720,7 @@ namespace ModbusScanner
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);
+            LoadSlaveSettings(d);
             RunParser();
         }
 

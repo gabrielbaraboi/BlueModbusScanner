@@ -1,0 +1,122 @@
+; Installer BlueModbus Scanner (NSIS 3, Unicode)
+; Instalare per-utilizator: nu cere drepturi de administrator.
+; Compilare:  makensis -DVERSION=1.6.0 BlueModbusScanner.nsi
+
+Unicode true
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+
+!ifndef VERSION
+  !define VERSION "1.6.0"
+!endif
+!ifndef SRCDIR
+  !define SRCDIR "..\src"
+!endif
+!ifndef EXEDIR
+  !define EXEDIR "..\src"
+!endif
+!ifndef DOCDIR
+  !define DOCDIR "..\docs"
+!endif
+!define APPNAME   "BlueModbus Scanner"
+!define AUTHOR    "Gabriel Baraboi"
+!define EXE       "BlueModbusScanner.exe"
+!define MANUAL    "Manual_BlueModbus_Scanner.pdf"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlueModbusScanner"
+!define OLDKEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\ModbusScanner"
+
+Name "${APPNAME} ${VERSION}"
+OutFile "BlueModbusScanner_Setup_${VERSION}.exe"
+InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
+InstallDirRegKey HKCU "${UNINSTKEY}" "InstallLocation"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+BrandingText "${APPNAME} ${VERSION} · ${AUTHOR}"
+
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName"     "${APPNAME}"
+VIAddVersionKey "ProductVersion"  "${VERSION}"
+VIAddVersionKey "FileVersion"     "${VERSION}"
+VIAddVersionKey "CompanyName"     "${AUTHOR}"
+VIAddVersionKey "LegalCopyright"  "© 2026 ${AUTHOR}"
+VIAddVersionKey "FileDescription" "Instalare ${APPNAME}"
+
+!define MUI_ICON   "${SRCDIR}\app.ico"
+!define MUI_UNICON "${SRCDIR}\app.ico"
+!define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TITLE "Instalare ${APPNAME} ${VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "Unealtă de test pentru Modbus RTU (COM), Modbus TCP și RTU over TCP, cu simulator de slave.$\r$\nAutor: ${AUTHOR}$\r$\n$\r$\nAtenție: este o unealtă de test și diagnoză pentru uz intern, nu un produs profesional, și nu are garanții. Nu o folosi pentru comanda sau monitorizarea permanentă a unei instalații.$\r$\n$\r$\nSe instalează doar pentru utilizatorul curent, fără drepturi de administrator. O versiune mai veche (inclusiv „Modbus Scanner”) este înlocuită; setările rămân."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
+!define MUI_FINISHPAGE_RUN_TEXT "Pornește ${APPNAME}"
+!define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\${MANUAL}"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Deschide manualul (PDF)"
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Romanian"
+
+Section "${APPNAME} (obligatoriu)" SecMain
+  SectionIn RO
+  ; vechiul "Modbus Scanner" (1.3) se dezinstalează în liniște; setările lui sunt preluate de program
+  ReadRegStr $0 HKCU "${OLDKEY}" "InstallLocation"
+  StrCmp $0 "" noold
+    IfFileExists "$0\Dezinstalare.exe" 0 noold
+      ExecWait '"$0\Dezinstalare.exe" /S _?=$0'
+      Delete "$0\Dezinstalare.exe"
+      RMDir "$0"
+  noold:
+  SetOutPath "$INSTDIR"
+  File "${EXEDIR}\${EXE}"
+  File "${DOCDIR}\${MANUAL}"
+  File "${DOCDIR}\CITESTE.txt"
+  WriteUninstaller "$INSTDIR\Dezinstalare.exe"
+
+  CreateDirectory "$SMPROGRAMS\${APPNAME}"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "Citire, scriere, decodare și simulare Modbus"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\Manual ${APPNAME}.lnk" "$INSTDIR\${MANUAL}"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\Dezinstalează ${APPNAME}.lnk" "$INSTDIR\Dezinstalare.exe"
+
+  WriteRegStr   HKCU "${UNINSTKEY}" "DisplayName"     "${APPNAME}"
+  WriteRegStr   HKCU "${UNINSTKEY}" "DisplayVersion"  "${VERSION}"
+  WriteRegStr   HKCU "${UNINSTKEY}" "Publisher"       "${AUTHOR}"
+  WriteRegStr   HKCU "${UNINSTKEY}" "DisplayIcon"     "$INSTDIR\${EXE},0"
+  WriteRegStr   HKCU "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr   HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Dezinstalare.exe"'
+  WriteRegStr   HKCU "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\Dezinstalare.exe" /S'
+  WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKCU "${UNINSTKEY}" "EstimatedSize" "$0"
+SectionEnd
+
+Section "Scurtătură pe desktop" SecDesktop
+  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "Programul, manualul PDF și scurtăturile din meniul Start."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Pune o pictogramă ${APPNAME} pe desktop."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+Section "Uninstall"
+  Delete "$INSTDIR\${EXE}"
+  Delete "$INSTDIR\${MANUAL}"
+  Delete "$INSTDIR\CITESTE.txt"
+  Delete "$INSTDIR\BlueModbusScanner_eroare.txt"
+  Delete "$INSTDIR\Dezinstalare.exe"
+  RMDir  "$INSTDIR"
+  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Manual ${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Dezinstalează ${APPNAME}.lnk"
+  RMDir  "$SMPROGRAMS\${APPNAME}"
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  DeleteRegKey HKCU "${UNINSTKEY}"
+  ; setările din %APPDATA%\BlueModbusScanner rămân (liste, conexiuni, registrele simulatorului)
+SectionEnd

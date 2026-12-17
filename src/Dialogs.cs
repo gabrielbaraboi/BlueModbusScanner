@@ -343,3 +343,92 @@ namespace ModbusScanner
         Action refitAll;
     }
 }
+
+namespace ModbusScanner
+{
+    using System;
+    using System.Diagnostics;
+    using System.Drawing;
+    using System.IO;
+    using System.Windows.Forms;
+
+    // Fereastra "Despre": versiune, autor, manual, folderul cu setări.
+    class AboutForm : Form
+    {
+        public const string AppName = "BlueModbus Scanner";
+        public const string Author = "Gabriel Baraboi";
+        public const string ManualFile = "Manual_BlueModbus_Scanner.pdf";
+
+        public static string VersionText
+        {
+            get { var v = typeof(AboutForm).Assembly.GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; }
+        }
+
+        public static string ManualPath
+        {
+            get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ManualFile); }
+        }
+
+        public AboutForm()
+        {
+            Text = "Despre " + AppName;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            Font = new Font("Segoe UI", 9.5f);
+            AutoScaleMode = AutoScaleMode.Dpi;
+
+            var t = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(16, 16, 16, 12) };
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var pic = new PictureBox { Size = new Size(48, 48), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 2, 14, 0) };
+            try { var ic = Icon.ExtractAssociatedIcon(Application.ExecutablePath); if (ic != null) pic.Image = new Icon(ic, 48, 48).ToBitmap(); } catch { }
+            t.Controls.Add(pic, 0, 0);
+
+            var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0) };
+            col.Controls.Add(new Label { Text = AppName, AutoSize = true, Font = new Font("Segoe UI", 14f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 2) });
+            col.Controls.Add(new Label { Text = "Versiunea " + VersionText, AutoSize = true, Margin = new Padding(1, 0, 0, 10) });
+            col.Controls.Add(new Label { Text = "Autor: " + Author, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(1, 0, 0, 10) });
+            col.Controls.Add(new Label
+            {
+                Text = "Citire, scriere, căutare și decodare Modbus RTU (COM),\nModbus TCP și RTU over TCP. Terminal, parser, convertor HEX,\nsimulator de slave.",
+                AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(1, 0, 0, 8)
+            });
+            col.Controls.Add(new Label
+            {
+                Text = "⚠ Unealtă de test și diagnoză pentru uz intern, nu produs profesional.\n" +
+                       "Nu e certificată și nu are garanții. Nu o folosi pentru comanda sau\n" +
+                       "monitorizarea permanentă a unei instalații. Verifică adresa și valoarea\n" +
+                       "înainte de orice scriere: registrele se modifică direct în echipament.",
+                AutoSize = true, ForeColor = Color.FromArgb(150, 90, 0), Margin = new Padding(1, 0, 0, 10)
+            });
+            col.Controls.Add(new Label
+            {
+                Text = "Setări: " + Program.DataDir + "\n.NET " + Environment.Version + "  ·  " + Environment.OSVersion.VersionString,
+                AutoSize = true, ForeColor = Ui.Muted, Font = new Font("Segoe UI", 8.5f), Margin = new Padding(1, 0, 0, 12)
+            });
+
+            var btns = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            var bManual = new Button { Text = "Manual (PDF)", AutoSize = true, Enabled = File.Exists(ManualPath) };
+            bManual.Click += (s, e) => Open(ManualPath);
+            if (!bManual.Enabled) new ToolTip().SetToolTip(bManual, "Manualul se instalează odată cu programul (" + ManualFile + " lângă exe).");
+            var bFolder = new Button { Text = "Folderul cu setări", AutoSize = true };
+            bFolder.Click += (s, e) => Open(Program.DataDir);
+            var bOk = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK, Margin = new Padding(16, 3, 0, 3) };
+            btns.Controls.Add(bManual); btns.Controls.Add(bFolder); btns.Controls.Add(bOk);
+            col.Controls.Add(btns);
+            t.Controls.Add(col, 1, 0);
+
+            Controls.Add(t);
+            AcceptButton = bOk; CancelButton = bOk;
+            Ui.Fit(this, t);
+        }
+
+        void Open(string path)
+        {
+            try { Process.Start(path); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Nu se poate deschide", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+    }
+}

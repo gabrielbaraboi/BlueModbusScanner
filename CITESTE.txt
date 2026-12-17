@@ -1,4 +1,41 @@
-﻿Modbus Scanner  v1.2.1
+﻿BlueModbus Scanner  v1.6   -   autor: Gabriel Baraboi
+
+ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
+Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
+permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
+
+Instalare: ruleaza BlueModbusScanner_Setup_1.6.0.exe (nu cere administrator).
+Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
+Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
+Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.6 - tab-ul "Slave (simulator)":
+ - programul se poate da drept echipament: Modbus TCP server, RTU over TCP server
+   sau Modbus RTU pe un port COM; raspunde la unul sau mai multe ID-uri
+ - registrele vin din Citire / scriere, dintr-un sablon (.mbl) sau le adaugi de mana
+ - fiecare registru: Fix, Rampa, Sinus, Aleator, Contor sau Comuta (biti)
+ - ce scrie masterul apare in coloana "Scris de master"
+ - defecte simulate: nu raspunde (timeout), intarziere, exceptie fortata,
+   exceptie 02 la adrese nedefinite, limita de registre pe cerere
+ - jurnal cu cererile si raspunsurile decodate, statistici
+ - functii: 01, 02, 03, 04, 05, 06, 08 (ecou), 15, 16, 22, 23
+
+Nou in 1.5:
+ - "Salveaza lista..." cere doar un nume: lista se salveaza automat ca sablon in
+   %APPDATA%\BlueModbusScanner\Liste
+ - "Deschide lista" arata sabloanele salvate; din acelasi meniu: alt fisier .mbl,
+   folderul cu sabloane, stergere sablon
+
+Nou in 1.4:
+ - programul se numeste acum BlueModbus Scanner (exe: BlueModbusScanner.exe)
+ - "Despre": mentiunea ca e o unealta de test, fara garantii
+ - setarile si listele din vechiul Modbus Scanner sunt preluate automat la prima pornire;
+   installer-ul dezinstaleaza singur vechiul Modbus Scanner 1.3
+
+Nou in 1.3:
+ - installer Windows (meniul Start, scurtatura pe desktop optionala, dezinstalare din Setari)
+ - butonul "Despre" (F1): versiune, autor, manualul PDF, folderul cu setari
+ - versiunea apare in bara de titlu; autorul in proprietatile exe-ului
 
 Nou in 1.2.1:
  - Citire / scriere: coloana Ora sta inaintea coloanei Stare si se vede intreaga;
