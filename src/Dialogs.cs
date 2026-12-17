@@ -84,6 +84,39 @@ namespace ModbusScanner
             return ok && v >= 0 && v <= 65535;
         }
 
+        // notația clasică: 4x HR adresa 0 = 40001; peste 9999 → 6 cifre (410000)
+        public static string Modicon(Area a, int addr)
+        {
+            int pre = a == Area.Coil ? 0 : a == Area.DiscreteInput ? 1 : a == Area.InputRegister ? 3 : 4;
+            int n = addr + 1;
+            return pre.ToString(CultureInfo.InvariantCulture) + (n <= 9999 ? n.ToString("D4", CultureInfo.InvariantCulture) : n.ToString("D5", CultureInfo.InvariantCulture));
+        }
+
+        // „40001”, „400001”, „4x0001”, „4:1” → zonă + adresă 0-based
+        public static bool TryParseModicon(string s, out Area area, out int addr)
+        {
+            area = Area.HoldingRegister; addr = 0;
+            s = (s ?? "").Trim().Replace(" ", "");
+            if (s.Length < 2) return false;
+            char p = s[0];
+            string num;
+            if (s.Length >= 3 && (s[1] == 'x' || s[1] == 'X' || s[1] == ':')) num = s.Substring(2);
+            else if (s.Length == 5 || s.Length == 6) num = s.Substring(1);
+            else return false;
+            switch (p)
+            {
+                case '0': area = Area.Coil; break;
+                case '1': area = Area.DiscreteInput; break;
+                case '3': area = Area.InputRegister; break;
+                case '4': area = Area.HoldingRegister; break;
+                default: return false;
+            }
+            int n;
+            if (!int.TryParse(num, NumberStyles.None, CultureInfo.InvariantCulture, out n) || n < 1 || n > 65536) return false;
+            addr = n - 1;
+            return true;
+        }
+
         public static TableLayoutPanel Form2Col()
         {
             var t = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.None, Location = Point.Empty, Padding = new Padding(12) };
@@ -114,13 +147,123 @@ namespace ModbusScanner
         }
     }
 
+    // Adresa se poate scrie în trei feluri, sincronizate între ele: 0-based, Modicon (40001) sau adresă de PLC (HD0).
+    class AddrSync
+    {
+        readonly ComboBox cArea, cModel;
+        readonly TextBox tAddr, tModicon, tPlc;
+        readonly Label lInfo;
+        bool syncing;
+        public Action<PlcModel> PlcUsed;   // ex. pune ordinea implicită a PLC-ului (Xinje = CDAB)
+
+        public AddrSync(ComboBox area, TextBox addr, TextBox modicon, ComboBox model, TextBox plc, Label info)
+        {
+            cArea = area; tAddr = addr; tModicon = modicon; cModel = model; tPlc = plc; lInfo = info;
+            cModel.Items.Add(new Item<int>(-1, "— fără PLC —"));
+            for (int i = 0; i < Plc.Models.Count; i++) cModel.Items.Add(new Item<int>(i, Plc.Models[i].Name));
+            Ui.Select(cModel, Plc.Get(PlcIndex) != null ? PlcIndex : -1);
+            if (cModel.SelectedIndex < 0) cModel.SelectedIndex = 0;
+
+            tAddr.TextChanged += (s, e) => { if (!syncing) FromAddress(); };
+            cArea.SelectedIndexChanged += (s, e) => { if (!syncing) FromAddress(); };
+            tModicon.TextChanged += (s, e) => { if (!syncing) FromModicon(); };
+            tPlc.TextChanged += (s, e) => { if (!syncing) FromPlc(); };
+            cModel.SelectedIndexChanged += (s, e) =>
+            {
+                PlcIndex = Ui.Get<int>(cModel);
+                tPlc.Enabled = Model != null;
+                if (tPlc.Text.Trim().Length > 0 && Model != null) FromPlc(); else FromAddress();
+            };
+            tPlc.Enabled = Model != null;
+            FromAddress();
+        }
+
+        // modelul ales rămâne același în toată aplicația (și în coloana „Adresă PLC”)
+        public static int PlcIndex = -1;
+
+        PlcModel Model { get { return Plc.Get(Ui.Get<int>(cModel)); } }
+
+        void Info(string text, bool error)
+        {
+            lInfo.Text = text ?? "";
+            lInfo.ForeColor = error ? Ui.Err : Ui.Muted;
+        }
+
+        void FromAddress()
+        {
+            int addr;
+            syncing = true;
+            if (Ui.ParseAddr(tAddr.Text, out addr) && cArea.SelectedItem != null)
+            {
+                var a = Ui.Get<Area>(cArea);
+                if (!tModicon.Focused) tModicon.Text = Ui.Modicon(a, addr);
+                if (!tPlc.Focused) tPlc.Text = Plc.Label(Model, a, addr);
+                Info("", false);
+            }
+            else if (tAddr.Text.Trim().Length > 0) Info("Adresă invalidă (0…65535, sau hex 0x…).", true);
+            syncing = false;
+        }
+
+        void FromModicon()
+        {
+            var txt = tModicon.Text.Trim();
+            if (txt.Length == 0) return;
+            Area a; int addr;
+            if (!Ui.TryParseModicon(txt, out a, out addr)) { Info("Modicon: 5 sau 6 cifre, prima e zona – 40001 = HR 0, 30001 = IR 0, 00001 = coil 0, 10001 = DI 0.", true); return; }
+            if (!SelectArea(a)) return;
+            syncing = true;
+            tAddr.Text = addr.ToString(CultureInfo.InvariantCulture);
+            tPlc.Text = Plc.Label(Model, a, addr);
+            syncing = false;
+            Info(txt + " → " + AreaInfo.Short(a) + " " + addr + " (0-based)", false);
+        }
+
+        void FromPlc()
+        {
+            var txt = tPlc.Text.Trim();
+            if (txt.Length == 0) return;
+            var m = Model;
+            Area a; int addr; string err;
+            Area? prefer = cArea.SelectedItem != null ? (Area?)Ui.Get<Area>(cArea) : null;
+            if (!Plc.TryParse(m, txt, prefer, out a, out addr, out err)) { Info(err, true); return; }
+            if (!SelectArea(a)) return;
+            syncing = true;
+            tAddr.Text = addr.ToString(CultureInfo.InvariantCulture);
+            tModicon.Text = Ui.Modicon(a, addr);
+            syncing = false;
+            Info(txt.ToUpperInvariant() + " → " + AreaInfo.Short(a) + " " + addr + "  (0x" + addr.ToString("X4") + ", Modicon " + Ui.Modicon(a, addr) + ")", false);
+            if (PlcUsed != null) PlcUsed(m);
+        }
+
+        bool SelectArea(Area a)
+        {
+            syncing = true;
+            int before = cArea.SelectedIndex;
+            Ui.Select(cArea, a);
+            bool ok = cArea.SelectedItem != null && Ui.Get<Area>(cArea) == a;
+            syncing = false;
+            if (!ok) { Info(AreaInfo.Name(a) + " nu se poate folosi aici (doar citire).", true); return false; }
+            return true;
+        }
+
+        public static FlowLayoutPanel PlcRow(out ComboBox model, out TextBox plc)
+        {
+            var p = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            model = Ui.Combo(200); model.DropDownWidth = 380;
+            plc = new TextBox { Width = 90 };
+            plc.Margin = new Padding(6, 0, 0, 0);
+            p.Controls.Add(model); p.Controls.Add(plc);
+            return p;
+        }
+    }
+
     // ---------------- adaugare registre ----------------
     class AddDialog : Form
     {
         NumericUpDown nSlave, nCount;
-        TextBox tAddr, tName;
-        ComboBox cArea, cType, cOrder;
-        Label lErr;
+        TextBox tAddr, tName, tModicon, tPlc, tUnit;
+        ComboBox cArea, cType, cOrder, cModel;
+        Label lErr, lAddrInfo;
         public List<Tag> Result = new List<Tag>();
 
         public AddDialog(int slave, Area area, DataType type, WordOrder order)
@@ -139,15 +282,23 @@ namespace ModbusScanner
             cType = Ui.TypeCombo(); Ui.Select(cType, type == DataType.Bool ? DataType.Int16 : type);
             cOrder = Ui.OrderCombo(); Ui.Select(cOrder, order); cOrder.Width = 230;
             tName = new TextBox { Width = 200 };
+            tUnit = new TextBox { Width = 200 };
+            tModicon = new TextBox { Width = 110 };
+            var plcRow = AddrSync.PlcRow(out cModel, out tPlc);
+            lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // mărime fixă: fereastra nu sare când apare textul
             Ui.Row(t, "Slave ID:", nSlave);
             Ui.Row(t, "Zonă:", cArea);
             Ui.Row(t, "Adresă start (0-based):", tAddr);
+            Ui.Row(t, "sau Modicon (40001…):", tModicon);
+            Ui.Row(t, "sau adresă PLC:", plcRow);
+            t.Controls.Add(new Label { AutoSize = true }); t.Controls.Add(lAddrInfo);
             Ui.Row(t, "Câte elemente:", nCount);
             Ui.Row(t, "Tip de date:", cType);
-            Ui.Row(t, "Ordine cuvinte:", cOrder);
+            Ui.Row(t, "Ordine octeți:", cOrder);
+            Ui.Row(t, "Unitate / stări (opțional):", tUnit);
             Ui.Row(t, "Nume (opțional):", tName);
-            var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(380, 0), Margin = new Padding(0, 6, 0, 0),
-                Text = "Adresa poate fi zecimală sau hex (0x…). La tipurile de 32/64 biți, adresele cresc din 2 în 2 / 4 în 4. Numele primește automat un număr dacă adaugi mai multe." };
+            var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 6, 0, 0),
+                Text = "Adresa se scrie oricum vrei: 0-based (zecimal sau 0x…), Modicon din manual (40001 = HR 0) sau direct adresa din PLC (HD0, D100, X10). Câmpurile se completează între ele. La 32/64 biți adresele cresc din 2 în 2 / 4 în 4. La unitate poți scrie și stări: „0=Oprit, 1=Pornit, 2=Avarie” – apar lângă valoare." };
             t.Controls.Add(hint); t.SetColumnSpan(hint, 2);
             lErr = new Label { AutoSize = true, ForeColor = Ui.Err };
             t.Controls.Add(lErr); t.SetColumnSpan(lErr, 2);
@@ -166,6 +317,8 @@ namespace ModbusScanner
             Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), order));
             Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
             cType.SelectedIndexChanged += (s, e) => Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
+            var addrSync = new AddrSync(cArea, tAddr, tModicon, cModel, tPlc, lAddrInfo);
+            addrSync.PlcUsed = m => { if (!Codec.Is16(Ui.Get<DataType>(cType))) Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), m.DefaultOrder)); };
             ok.Click += (s, e) => Build();
         }
 
@@ -181,7 +334,7 @@ namespace ModbusScanner
             string baseName = tName.Text.Trim();
             for (int i = 0; i < n; i++)
             {
-                var tg = new Tag { Slave = (byte)nSlave.Value, Area = area, Address = addr + i * step, Type = type, Order = Ui.Get<WordOrder>(cOrder) };
+                var tg = new Tag { Slave = (byte)nSlave.Value, Area = area, Address = addr + i * step, Type = type, Order = Ui.Get<WordOrder>(cOrder), Unit = tUnit.Text.Trim() };
                 tg.Name = baseName.Length == 0 ? tg.AutoName() : (n == 1 ? baseName : baseName + " " + (i + 1));
                 Result.Add(tg);
             }
@@ -194,8 +347,9 @@ namespace ModbusScanner
     {
         readonly Func<ModbusClient> getClient;
         NumericUpDown nSlave;
-        TextBox tAddr, tVal, tScale;
-        ComboBox cArea, cType, cOrder;
+        TextBox tAddr, tVal, tScale, tModicon, tPlc;
+        ComboBox cArea, cType, cOrder, cModel;
+        Label lAddrInfo;
         RadioButton rOn, rOff;
         CheckBox chkMulti;
         Label lRes, lRegs;
@@ -231,11 +385,17 @@ namespace ModbusScanner
 
             chkMulti = new CheckBox { Text = "Folosește FC16 / FC15 și pentru un singur element", AutoSize = true };
 
+            tModicon = new TextBox { Width = 110 };
+            var plcRow = AddrSync.PlcRow(out cModel, out tPlc);
+            lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // mărime fixă: fereastra nu sare când apare textul
             Ui.Row(t, "Slave ID:", nSlave);
             Ui.Row(t, "Zonă:", cArea);
             Ui.Row(t, "Adresă (0-based):", tAddr);
+            Ui.Row(t, "sau Modicon:", tModicon);
+            Ui.Row(t, "sau adresă PLC:", plcRow);
+            t.Controls.Add(new Label { AutoSize = true }); t.Controls.Add(lAddrInfo);
             Ui.Row(t, "Tip de date:", cType);
-            Ui.Row(t, "Ordine cuvinte:", cOrder);
+            Ui.Row(t, "Ordine octeți:", cOrder);
             Ui.Row(t, "Scală:", tScale);
             Ui.Row(t, "Valoare:", valHost);
             t.Controls.Add(chkMulti); t.SetColumnSpan(chkMulti, 2);
@@ -275,6 +435,8 @@ namespace ModbusScanner
                 if (IsHandleCreated) refit();
             };
             cArea.SelectedIndexChanged += sync;
+            var addrSync = new AddrSync(cArea, tAddr, tModicon, cModel, tPlc, lAddrInfo);
+            addrSync.PlcUsed = m => { if (!Codec.Is16(Ui.Get<DataType>(cType))) Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), m.DefaultOrder)); };
             Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
             cType.SelectedIndexChanged += (s, e) => { Ui.FillOrders(cOrder, Ui.Get<DataType>(cType)); Preview(); };
             cOrder.SelectedIndexChanged += (s, e) => Preview();

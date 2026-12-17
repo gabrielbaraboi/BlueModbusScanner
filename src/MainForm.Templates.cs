@@ -80,9 +80,11 @@ namespace ModbusScanner
             try
             {
                 var l = TagIO.Load(TemplatePath(name));
+                PushUndo("Deschide șablonul " + name);
                 lock (tagsLock) { tags.Clear(); tags.AddRange(l); }
                 RebuildGrid();
                 currentTemplate = name;
+                UpdateTitle();
                 SetHint("Șablon deschis: " + name + "  (" + l.Count + " registre)");
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -143,6 +145,7 @@ namespace ModbusScanner
                     {
                         lock (tagsLock) TagIO.Save(path, tags);
                         currentTemplate = name;
+                        UpdateTitle();
                         SetHint("Șablon salvat: " + name + "  (" + count + " registre)");
                         f.DialogResult = DialogResult.OK;
                     }

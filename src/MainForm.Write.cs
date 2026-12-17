@@ -1,0 +1,173 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace ModbusScanner
+{
+    // Scriere direct din tabel: scrii în coloana Valoare și apeși Enter (cu mai multe rânduri selectate: pe toate).
+    public partial class MainForm
+    {
+        bool confirmWrites = true;   // „Nu mai întreba” ține doar până la închiderea programului
+
+        class WriteOp
+        {
+            public Tag Tag; public ushort[] Words; public bool Coil; public bool On; public string Shown;
+        }
+
+        static bool TryParseOnOff(string s, out bool on)
+        {
+            s = Norm((s ?? "").Trim());
+            switch (s)
+            {
+                case "1": case "on": case "da": case "true": case "pornit": case "porneste": case "inchis": on = true; return true;
+                case "0": case "off": case "nu": case "false": case "oprit": case "opreste": case "deschis": on = false; return true;
+            }
+            on = false; return false;
+        }
+
+        void WriteInline(List<Tag> targets, string text)
+        {
+            if (client == null) { SetHint("Conectează-te ca să scrii o valoare.", true); return; }
+            text = (text ?? "").Trim();
+            if (text.Length == 0) return;
+            var ops = new List<WriteOp>();
+            var errors = new List<string>();
+            foreach (var t in targets)
+            {
+                if (!AreaInfo.Writable(t.Area)) continue;
+                if (t.Area == Area.Coil)
+                {
+                    bool on;
+                    if (!TryParseOnOff(text, out on)) { errors.Add(t.DisplayName + ": la coil scrii 1 / 0 (sau ON / OFF)"); continue; }
+                    ops.Add(new WriteOp { Tag = t, Coil = true, On = on, Shown = on ? "ON" : "OFF" });
+                }
+                else
+                {
+                    string err;
+                    var w = Codec.Encode(t.Type, t.Order, t.Scale, text, out err);
+                    if (w == null) { errors.Add(t.DisplayName + ": " + err); continue; }
+                    ops.Add(new WriteOp { Tag = t, Words = w, Shown = text });
+                }
+            }
+            if (errors.Count > 0)
+            {
+                MessageBox.Show(this, "Nu pot scrie „" + text + "”:\n\n" + string.Join("\n", errors.ToArray()), "Scriere", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (ops.Count == 0) { SetHint("Rândurile alese sunt doar de citire (input register / discrete input).", true); return; }
+            RunWrites(ops);
+        }
+
+        void ToggleCoils()
+        {
+            if (client == null) return;
+            var ops = new List<WriteOp>();
+            foreach (var t in SelectedTags())
+            {
+                if (t.Area != Area.Coil) continue;
+                if (!t.HasValue || t.Error) { SetHint("Citește întâi coil-urile, ca să știu în ce stare sunt.", true); return; }
+                bool on = t.Value == 0;
+                ops.Add(new WriteOp { Tag = t, Coil = true, On = on, Shown = on ? "ON" : "OFF" });
+            }
+            if (ops.Count > 0) RunWrites(ops);
+        }
+
+        void RunWrites(List<WriteOp> ops)
+        {
+            if (confirmWrites)
+            {
+                bool dontAsk;
+                if (!ConfirmWrite(ops, out dontAsk)) return;
+                if (dontAsk) confirmWrites = false;
+            }
+            var c = client;
+            if (c == null) return;
+            SetHint("Se scrie…", true);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var fails = new List<string>();
+                int ok = 0;
+                foreach (var op in ops)
+                {
+                    var t = op.Tag;
+                    try
+                    {
+                        if (op.Coil) c.WriteCoil(t.Slave, t.Address, op.On);
+                        else if (op.Words.Length == 1) c.WriteReg(t.Slave, t.Address, op.Words[0]);
+                        else c.WriteRegs(t.Slave, t.Address, op.Words);
+                        ok++;
+                    }
+                    catch (Exception ex) { fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message); }
+                }
+                // citim înapoi, ca să vezi imediat ce a rămas în echipament
+                if (ok > 0 && !poller.Running)
+                {
+                    var back = new List<Tag>();
+                    foreach (var op in ops) back.Add(op.Tag);
+                    try { poller.ReadTagsNow(back); } catch { }
+                }
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        if (fails.Count == 0)
+                            SetHint("Scris „" + ops[0].Shown + "” în " + (ops.Count == 1 ? ops[0].Tag.DisplayName : ops.Count + " registre") + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")");
+                        else
+                            MessageBox.Show(this, (ok > 0 ? "Scrise: " + ok + ". " : "") + "Nu s-au scris:\n\n" + string.Join("\n", fails.ToArray()),
+                                "Scriere", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }));
+                }
+                catch { }
+            });
+        }
+
+        bool ConfirmWrite(List<WriteOp> ops, out bool dontAsk)
+        {
+            dontAsk = false;
+            var sb = new StringBuilder();
+            int shown = 0;
+            foreach (var op in ops)
+            {
+                if (shown++ >= 12) { sb.Append("… și încă ").Append(ops.Count - 12).Append("\n"); break; }
+                var t = op.Tag;
+                sb.Append("• ").Append(t.DisplayName).Append("  —  ").Append(AreaInfo.Short(t.Area)).Append(' ').Append(t.Address)
+                  .Append(" (").Append(Ui.Modicon(t.Area, t.Address)).Append(") @").Append(t.Slave).Append("  →  ").Append(op.Shown);
+                if (op.Coil) sb.Append(op.On ? "   [FC05 FF00]" : "   [FC05 0000]");
+                else
+                {
+                    sb.Append("   [").Append(op.Words.Length == 1 ? "FC06" : "FC16");
+                    foreach (var w in op.Words) sb.Append(' ').Append(w.ToString("X4"));
+                    sb.Append(']');
+                }
+                sb.Append("\n");
+            }
+            using (var f = new Form
+            {
+                Text = "Confirmă scrierea", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+                MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi
+            })
+            {
+                var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(14) };
+                t.Controls.Add(new Label { Text = "Scrii în echipament " + (ops.Count == 1 ? "1 valoare:" : ops.Count + " valori:"), AutoSize = true, Font = new Font(f.Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 6) });
+                t.Controls.Add(new Label { Text = sb.ToString().TrimEnd(), AutoSize = true, Font = new Font("Consolas", 9.5f), MaximumSize = new Size(760, 0), Margin = new Padding(0, 0, 0, 8) });
+                var chk = new CheckBox { Text = "Nu mai cere confirmare până închid programul", AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
+                t.Controls.Add(chk);
+                var btns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
+                var no = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
+                var yes = new Button { Text = "Scrie", AutoSize = true, DialogResult = DialogResult.OK };
+                btns.Controls.Add(no); btns.Controls.Add(yes);
+                t.Controls.Add(btns);
+                f.Controls.Add(t);
+                f.AcceptButton = yes; f.CancelButton = no;
+                f.Load += (s, e) => { t.PerformLayout(); f.ClientSize = t.GetPreferredSize(Size.Empty); yes.Focus(); };
+                if (f.ShowDialog(this) != DialogResult.OK) return false;
+                dontAsk = chk.Checked;
+                return true;
+            }
+        }
+    }
+}

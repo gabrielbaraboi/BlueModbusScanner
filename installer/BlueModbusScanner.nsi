@@ -1,13 +1,13 @@
 ; Installer BlueModbus Scanner (NSIS 3, Unicode)
 ; Instalare per-utilizator: nu cere drepturi de administrator.
-; Compilare:  makensis -DVERSION=1.7.0 BlueModbusScanner.nsi
+; Compilare:  makensis -DVERSION=1.8.0 BlueModbusScanner.nsi
 
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.7.0"
+  !define VERSION "1.8.0"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\src"
@@ -100,9 +100,19 @@ Section "Scurtătură pe desktop" SecDesktop
   CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 SectionEnd
 
+; listele de registre (.mbl) se deschid cu dublu-click în program (doar pentru utilizatorul curent)
+Section "Deschide fișierele .mbl cu ${APPNAME}" SecAssoc
+  WriteRegStr HKCU "Software\Classes\.mbl" "" "BlueModbusScanner.List"
+  WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List" "" "Listă de registre ${APPNAME}"
+  WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List\DefaultIcon" "" "$INSTDIR\${EXE},0"
+  WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List\shell\open\command" "" '"$INSTDIR\${EXE}" "%1"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+SectionEnd
+
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "Programul, manualul PDF și scurtăturile din meniul Start."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Pune o pictogramă ${APPNAME} pe desktop."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc}   "Dublu-click pe o listă .mbl (de la un coleg, de pe stick) o deschide direct în ${APPNAME}."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
@@ -118,5 +128,11 @@ Section "Uninstall"
   RMDir  "$SMPROGRAMS\${APPNAME}"
   Delete "$DESKTOP\${APPNAME}.lnk"
   DeleteRegKey HKCU "${UNINSTKEY}"
+  ; asocierea .mbl, doar dacă e încă a noastră
+  ReadRegStr $0 HKCU "Software\Classes\.mbl" ""
+  StrCmp $0 "BlueModbusScanner.List" 0 +2
+    DeleteRegKey HKCU "Software\Classes\.mbl"
+  DeleteRegKey HKCU "Software\Classes\BlueModbusScanner.List"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ; setările din %APPDATA%\BlueModbusScanner rămân (liste, conexiuni, registrele simulatorului)
 SectionEnd

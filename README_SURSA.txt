@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.7 - cod sursa
+BlueModbus Scanner v1.8 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -8,12 +8,14 @@ STRUCTURA
   test\       SlaveTest.cs = test pentru simulatorul slave (client Modbus contra slave, TCP si RTU over TCP)
               SlaveHook.cs = automatizare folosita la capturi de ecran (nu intra in program)
               ErgoHook.cs = teste pentru editarea pe mai multe randuri, ordine AB/BA, sortare, duplicare
+              V18Hook.cs = teste 1.8: Modicon, adrese PLC, Anuleaza/Refa, filtru, import/export, scriere din tabel,
+                           ID-uri sarite, reconectare (cu simulatorul slave din program)
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.7.0.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.8.0.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\

@@ -1,13 +1,37 @@
-﻿BlueModbus Scanner  v1.7   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.8   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.7.0.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.8.0.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.8:
+ - adresa se poate scrie si ca Modicon (40001, 43010 – coloana Modicon, editabila) sau direct
+   ca adresa de PLC: Xinje XD/XL/XC (HD0, D100, X10, M5…), Delta DVP, Kinco K5 – in Adauga,
+   in Scriere si in coloana "Adresa PLC" (modelul se alege din click dreapta pe antet)
+ - scriere direct din tabel: scrii in coloana Valoare si apesi Enter (cere confirmare);
+   cu mai multe randuri selectate scrie pe toate; "Comuta coil" pentru relee
+ - "Interpreteaza valoarea citita": aceleasi registre aratate ca FLOAT32 / INT32 / UINT32
+   in toate ordinile, cu cele plauzibile ingrosate – un click si randul trece pe varianta buna
+ - Ctrl+Z / Ctrl+Y (Anuleaza / Refa) pentru tot ce schimbi in lista
+ - filtru (Ctrl+F): cauta dupa nume, adresa, Modicon, ID, tip, unitate; "doar cu erori"
+ - coloana Unitate (V, A, kWh…) – apare in grafic, in logare si la export; sau stari:
+   "0=Oprit, 1=Pornit, 2=Avarie" – eticheta apare langa valoare
+ - Import / Export: lipesti registrele din Excel (Ctrl+V) sau dintr-un CSV, cu recunoasterea
+   coloanelor (si formatul "Harta registri"); exporti harta registrelor pentru SCADA (acelasi
+   format ca aplicatia Xinje) sau tabelul cu valorile citite, in Excel
+ - valoarea care se schimba se coloreaza galben 1,5 s; coloane Min / Max; tooltip cu bitii
+ - ID-urile care nu raspund se sar 10 s, ca restul sa se citeasca repede
+ - pauza pe randuri (nu se mai citesc), "Citeste o data" (F6), "Citeste acum randurile selectate"
+ - reconectare automata: adaptorul USB scos si pus la loc, cablul de retea, echipamentul repornit
+ - lista de porturi arata numele adaptorului (COM5 – USB-SERIAL CH340); adaptorul nou
+   conectat la USB se alege singur
+ - Ctrl + rotita mareste textul din tabel; titlul ferestrei arata lista si conexiunea
+ - listele .mbl se deschid cu dublu-click (installer-ul face asocierea) sau trase peste fereastra
 
 Nou in 1.7 - ergonomie in Citire / scriere:
  - selectezi mai multe randuri si schimbi deodata Slave ID, Zona, Tip, Ordine, Scala

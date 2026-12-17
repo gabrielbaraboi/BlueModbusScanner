@@ -17,6 +17,9 @@ namespace ModbusScanner
         public WordOrder Order = WordOrder.ABCD;
         public double Scale = 1;
         public bool Chart;
+        public string Unit = "";     // unitatea de măsură (V, A, kWh…), doar pentru afișare / export
+        public bool Paused;          // pe pauză: nu se citește
+
 
         // stare la rulare (scrisa de firul de citire)
         public string ValueText = "", RawText = "", Status = "";
@@ -24,6 +27,10 @@ namespace ModbusScanner
         public bool HasValue, Error;
         public DateTime Time;
         public bool Solo;           // citit separat (blocul cu el a dat exceptie)
+        public ushort[] Raw;        // ultimele registre citite, în ordinea adreselor
+        public double Min = double.NaN, Max = double.NaN;   // de la pornire / ultima resetare
+        public DateTime Changed;    // când s-a schimbat ultima dată valoarea
+        public int RespMs = -1;     // cât a durat cererea care l-a citit
 
         public int Words { get { return AreaInfo.IsBit(Area) ? 1 : Codec.Words(Type); } }
         public int End { get { return Address + Words - 1; } }
@@ -37,7 +44,26 @@ namespace ModbusScanner
         public void ResetRuntime()
         {
             ValueText = ""; RawText = ""; Status = ""; Value = double.NaN; HasValue = false; Error = false; Solo = false;
+            Raw = null; Min = Max = double.NaN; Changed = DateTime.MinValue; RespMs = -1;
         }
+
+        public void ResetMinMax() { Min = Max = HasValue && !Error ? Value : double.NaN; }
+
+        // doar definiția (fără valorile citite) – pentru Anulează / Refă
+        public void CopyDefFrom(Tag o)
+        {
+            Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
+            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused;
+        }
+
+        public Tag CloneDef() { var t = new Tag(); t.CopyDefFrom(this); return t; }
+
+        public bool SameLayout(Tag o)
+        {
+            return Slave == o.Slave && Area == o.Area && Address == o.Address && Type == o.Type && Order == o.Order && Scale == o.Scale;
+        }
+
+        public string DisplayName { get { return Name.Length > 0 ? Name : AutoName(); } }
     }
 
     public static class TagIO
@@ -48,13 +74,14 @@ namespace ModbusScanner
         {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
-            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic");
+            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza");
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
                 sb.Append(Clean(t.Name)).Append('\t').Append(t.Slave).Append('\t').Append((int)t.Area).Append('\t')
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
-                  .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").AppendLine();
+                  .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
+                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").AppendLine();
             }
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
         }
@@ -81,6 +108,8 @@ namespace ModbusScanner
                     foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) if (o.ToString() == f[5]) t.Order = o;
                 if (f.Length > 6 && double.TryParse(f[6], NumberStyles.Float, ci, out d) && d != 0) t.Scale = d;
                 if (f.Length > 7) t.Chart = f[7] == "1";
+                if (f.Length > 8) t.Unit = f[8].Trim();
+                if (f.Length > 9) t.Paused = f[9] == "1";
                 if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
                 else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
                 list.Add(t);
@@ -100,20 +129,29 @@ namespace ModbusScanner
         public volatile int MaxRegs = 100;
         public volatile int MaxGap = 10;
         public const int MaxBits = 1000;
+        // ID-urile care nu răspund se sar o vreme, ca un dispozitiv mort să nu încetinească tot ciclul
+        public volatile bool SkipDead = true;
+        public volatile int SkipSeconds = 10;
 
         public event Action<Tag[], DateTime, long> CycleDone; // tag-uri, momentul, durata ms
         public long Cycles;
 
         Thread thread;
         volatile bool running;
+        volatile bool oneShot;
         readonly AutoResetEvent wake = new AutoResetEvent(false);
 
+        class SlaveState { public int Fails; public DateTime SkipUntil; }
+        readonly Dictionary<byte, SlaveState> health = new Dictionary<byte, SlaveState>();
+
         public bool Running { get { return running; } }
+        public bool Busy { get { return running || oneShot; } }
 
         public void Start()
         {
             if (running) return;
             running = true;
+            ResetHealth();
             thread = new Thread(Loop) { IsBackground = true, Name = "Poller" };
             thread.Start();
         }
@@ -127,34 +165,89 @@ namespace ModbusScanner
             thread = null;
         }
 
+        // un singur ciclu, fără citire continuă (butonul „Citește o dată”)
+        public bool ReadOnce()
+        {
+            if (running) { wake.Set(); return true; }
+            if (oneShot || Client == null) return false;
+            oneShot = true;
+            ResetHealth();
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { CycleOnce(); }
+                finally { oneShot = false; }
+            });
+            return true;
+        }
+
+        // citește imediat câteva registre (ex. după o scriere, ca să vezi valoarea nouă)
+        public void ReadTagsNow(IList<Tag> list)
+        {
+            var arr = new Tag[list.Count];
+            list.CopyTo(arr, 0);
+            foreach (var b in Plan(arr, true)) ReadBlock(b, true);
+        }
+
         void Loop()
         {
             while (running)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                Tag[] tags = GetTags();
-                try { RunCycle(tags); }
-                catch (Exception ex)
-                {
-                    foreach (var t in tags) { t.Error = true; t.Status = ex.Message; }
-                }
-                long ms = sw.ElapsedMilliseconds;
-                Cycles++;
-                var h = CycleDone;
-                if (h != null) h(tags, DateTime.Now, ms);
+                CycleOnce();
                 int rest = IntervalMs - (int)sw.ElapsedMilliseconds;
-                if (rest > 0) wake.WaitOne(rest);
+                if (rest > 0 && running) wake.WaitOne(rest);
             }
+        }
+
+        void CycleOnce()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Tag[] tags = GetTags();
+            try { RunCycle(tags); }
+            catch (Exception ex)
+            {
+                foreach (var t in tags) if (!t.Paused) { t.Error = true; t.Status = ex.Message; }
+            }
+            long ms = sw.ElapsedMilliseconds;
+            Cycles++;
+            var h = CycleDone;
+            if (h != null) h(tags, DateTime.Now, ms);
+        }
+
+        void ResetHealth() { lock (health) health.Clear(); }
+
+        SlaveState State(byte slave)
+        {
+            lock (health)
+            {
+                SlaveState st;
+                if (!health.TryGetValue(slave, out st)) { st = new SlaveState(); health[slave] = st; }
+                return st;
+            }
+        }
+
+        // pentru bara de jos: ID-urile sărite acum
+        public string DeadText()
+        {
+            var parts = new List<string>();
+            var now = DateTime.Now;
+            lock (health)
+                foreach (var kv in health)
+                    if (kv.Value.SkipUntil > now) parts.Add(kv.Key.ToString(CultureInfo.InvariantCulture));
+            if (parts.Count == 0) return "";
+            parts.Sort((a, b) => int.Parse(a).CompareTo(int.Parse(b)));
+            return (parts.Count == 1 ? "ID " : "ID-urile ") + string.Join(", ", parts.ToArray()) + (parts.Count == 1 ? " nu răspunde" : " nu răspund") + " – reîncerc la " + SkipSeconds + " s";
         }
 
         class Block { public byte Slave; public Area Area; public int Start, End; public List<Tag> Tags = new List<Tag>(); }
 
-        List<Block> Plan(Tag[] tags)
+        List<Block> Plan(Tag[] tags, bool includePaused = false)
         {
             var groups = new Dictionary<string, List<Tag>>();
             var order = new List<string>();
             foreach (var t in tags)
             {
+                if (t.Paused && !includePaused) continue;
                 string k = t.Slave + "|" + (int)t.Area;
                 List<Tag> g;
                 if (!groups.TryGetValue(k, out g)) { g = new List<Tag>(); groups[k] = g; order.Add(k); }
@@ -189,46 +282,65 @@ namespace ModbusScanner
             return blocks;
         }
 
+        enum Outcome { Ok, Timeout, Link, Other }
+
         public void RunCycle(Tag[] tags)
         {
             foreach (var b in Plan(tags))
             {
                 if (!running && thread != null) return;
-                ReadBlock(b, true);
+                var st = State(b.Slave);
+                if (SkipDead && st.SkipUntil > DateTime.Now)
+                {
+                    string msg = "Nu răspunde – reîncerc la " + st.SkipUntil.ToString("HH:mm:ss");
+                    foreach (var t in b.Tags) { t.Error = true; t.Status = msg; }
+                    continue;
+                }
+                var r = ReadBlock(b, true);
+                if (r == Outcome.Timeout)
+                {
+                    st.Fails++;
+                    if (st.Fails >= 2) st.SkipUntil = DateTime.Now.AddSeconds(Math.Max(1, SkipSeconds));
+                }
+                else if (r != Outcome.Link) { st.Fails = 0; st.SkipUntil = DateTime.MinValue; }
             }
         }
 
-        void ReadBlock(Block b, bool allowSplit)
+        Outcome ReadBlock(Block b, bool allowSplit)
         {
             int count = b.End - b.Start + 1;
             try
             {
-                var now = DateTime.Now;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 if (AreaInfo.IsBit(b.Area))
                 {
                     var bits = Client.ReadBits(b.Slave, b.Area, b.Start, count);
+                    int ms = (int)sw.ElapsedMilliseconds;
+                    var now = DateTime.Now;
                     foreach (var t in b.Tags)
                     {
                         bool v = bits[t.Address - b.Start];
-                        t.Value = v ? 1 : 0; t.ValueText = v ? "1  (ON)" : "0  (OFF)"; t.RawText = v ? "1" : "0";
-                        t.HasValue = true; t.Error = false; t.Status = "OK"; t.Time = now;
+                        Store(t, v ? 1 : 0, v ? "1  (ON)" : "0  (OFF)", v ? "1" : "0", null, now, ms);
                     }
                 }
                 else
                 {
                     var regs = Client.ReadRegs(b.Slave, b.Area, b.Start, count);
+                    int ms = (int)sw.ElapsedMilliseconds;
+                    var now = DateTime.Now;
                     foreach (var t in b.Tags)
                     {
                         int off = t.Address - b.Start;
                         string txt;
-                        t.Value = Codec.Decode(regs, off, t.Type, t.Order, t.Scale, out txt);
-                        t.ValueText = txt;
+                        double v = Codec.Decode(regs, off, t.Type, t.Order, t.Scale, out txt);
+                        var raw = new ushort[t.Words];
+                        Array.Copy(regs, off, raw, 0, raw.Length);
                         var sb = new StringBuilder();
-                        for (int i = 0; i < t.Words; i++) { if (i > 0) sb.Append(' '); sb.Append(regs[off + i].ToString("X4")); }
-                        t.RawText = sb.ToString();
-                        t.HasValue = true; t.Error = false; t.Status = "OK"; t.Time = now;
+                        for (int i = 0; i < raw.Length; i++) { if (i > 0) sb.Append(' '); sb.Append(raw[i].ToString("X4")); }
+                        Store(t, v, txt, sb.ToString(), raw, now, ms);
                     }
                 }
+                return Outcome.Ok;
             }
             catch (ModbusException ex)
             {
@@ -240,11 +352,27 @@ namespace ModbusScanner
                         t.Solo = true;
                         ReadBlock(new Block { Slave = t.Slave, Area = t.Area, Start = t.Address, End = t.End, Tags = new List<Tag> { t } }, false);
                     }
-                    return;
+                    return Outcome.Ok;
                 }
                 MarkError(b, ex.Message);
+                return Outcome.Ok;   // a răspuns, chiar dacă cu excepție
             }
-            catch (Exception ex) { MarkError(b, ex.Message); }
+            catch (TimeoutException ex) { MarkError(b, ex.Message); return Outcome.Timeout; }
+            catch (CrcException ex) { MarkError(b, ex.Message); return Outcome.Other; }
+            catch (IOException ex) { MarkError(b, ex.Message); return Outcome.Link; }
+            catch (Exception ex) { MarkError(b, ex.Message); return Outcome.Link; }
+        }
+
+        static void Store(Tag t, double v, string txt, string rawText, ushort[] raw, DateTime now, int ms)
+        {
+            if (t.HasValue && !t.Error && t.ValueText != txt) t.Changed = now;
+            t.Value = v; t.ValueText = txt; t.RawText = rawText; t.Raw = raw;
+            if (!double.IsNaN(v) && !double.IsInfinity(v))
+            {
+                if (double.IsNaN(t.Min) || v < t.Min) t.Min = v;
+                if (double.IsNaN(t.Max) || v > t.Max) t.Max = v;
+            }
+            t.HasValue = true; t.Error = false; t.Status = "OK"; t.Time = now; t.RespMs = ms;
         }
 
         static void MarkError(Block b, string msg)

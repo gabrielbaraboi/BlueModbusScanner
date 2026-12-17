@@ -102,11 +102,30 @@ namespace ModbusScanner
     {
         public int Timeout = 1000;
         public event TrafficHandler Traffic;
+        // legătura s-a pierdut (adaptor scos, cablu de rețea, dispozitiv oprit); se reîncearcă singură la următoarea cerere
+        public volatile string LinkProblem;
+        public volatile bool Restored;      // a revenit după o problemă (îl citește și îl șterge interfața)
         public abstract bool IsOpen { get; }
         public abstract void Open();
         public abstract void Close();
         // trimite PDU (functie + date), intoarce PDU-ul raspunsului (functie + date)
         public abstract byte[] Transact(byte unit, byte[] pdu);
+
+        // deschide din nou conexiunea dacă s-a închis între timp (reconectare automată)
+        protected void EnsureOpen()
+        {
+            if (IsOpen) return;
+            try
+            {
+                Open();
+                if (LinkProblem != null) { LinkProblem = null; Restored = true; }
+            }
+            catch (Exception ex)
+            {
+                if (LinkProblem == null) LinkProblem = "Legătura s-a pierdut (" + ex.Message + ") – reîncerc automat…";
+                throw;
+            }
+        }
 
         protected void OnTraffic(bool tx, byte[] data, int len, string note)
         {
@@ -179,7 +198,7 @@ namespace ModbusScanner
 
         public override byte[] Transact(byte unit, byte[] pdu)
         {
-            if (!IsOpen) Open();
+            EnsureOpen();
             var frame = new byte[pdu.Length + 3];
             frame[0] = unit;
             Buffer.BlockCopy(pdu, 0, frame, 1, pdu.Length);
@@ -231,23 +250,92 @@ namespace ModbusScanner
 
     public class SerialRtuTransport : RtuTransportBase
     {
-        readonly SerialPort port;
+        SerialPort port;
+        readonly string name; readonly int baud; readonly Parity parity; readonly int dataBits; readonly StopBits stop;
+        bool everOpened;
+        DateTime lastFail = DateTime.MinValue;
+
         public SerialRtuTransport(string name, int baud, Parity parity, int dataBits, StopBits stop, int gapMs)
         {
-            port = new SerialPort(name, baud, parity, dataBits, stop);
-            port.Handshake = Handshake.None;
+            this.name = name; this.baud = baud; this.parity = parity; this.dataBits = dataBits; this.stop = stop;
             GapMs = gapMs;
         }
-        public override bool IsOpen { get { return port.IsOpen; } }
+
+        public override bool IsOpen { get { try { return port != null && port.IsOpen; } catch { return false; } } }
+
         public override void Open()
         {
-            port.ReadTimeout = Math.Max(20, Timeout);
-            port.WriteTimeout = Math.Max(200, Timeout);
-            port.Open();
+            if (everOpened)
+            {
+                // reconectare după ce adaptorul USB a fost scos: cel mult o încercare pe secundă
+                if ((DateTime.Now - lastFail).TotalMilliseconds < 1000)
+                    throw new IOException(LinkProblem ?? (name + " nu e disponibil – reîncerc automat…"));
+                bool present = true;
+                try
+                {
+                    present = false;
+                    foreach (var p in SerialPort.GetPortNames()) if (string.Equals(p, name, StringComparison.OrdinalIgnoreCase)) present = true;
+                }
+                catch { present = true; }
+                if (!present)
+                {
+                    lastFail = DateTime.Now;
+                    LinkProblem = name + " nu mai există (adaptorul e scos?) – reîncerc automat…";
+                    throw new IOException(LinkProblem);
+                }
+            }
+            ClosePort();
+            try
+            {
+                var sp = new SerialPort(name, baud, parity, dataBits, stop) { Handshake = Handshake.None };
+                sp.ReadTimeout = Math.Max(20, Timeout);
+                sp.WriteTimeout = Math.Max(200, Timeout);
+                sp.Open();
+                // dacă adaptorul e scos cu portul deschis, finalizatorul SerialStream poate arunca excepții care opresc programul
+                try { GC.SuppressFinalize(sp.BaseStream); } catch { }
+                port = sp;
+                everOpened = true;
+            }
+            catch (Exception ex)
+            {
+                lastFail = DateTime.Now;
+                if (everOpened) LinkProblem = name + ": " + ex.Message + " – reîncerc automat…";
+                throw;
+            }
         }
-        public override void Close() { try { if (port.IsOpen) port.Close(); } catch { } }
-        protected override void WriteRaw(byte[] b, int len) { port.Write(b, 0, len); }
-        protected override int ReadRaw(byte[] b, int off, int len) { return port.Read(b, off, len); }
+
+        void ClosePort()
+        {
+            var p = port; port = null;
+            if (p == null) return;
+            try { if (p.IsOpen) p.Close(); } catch { }
+            try { p.Dispose(); } catch { }
+        }
+
+        public override void Close() { ClosePort(); }
+
+        Exception Broken(Exception ex)
+        {
+            lastFail = DateTime.Now;
+            LinkProblem = name + " s-a deconectat (" + ex.Message + ") – reîncerc automat…";
+            ClosePort();
+            return new IOException(LinkProblem, ex);
+        }
+
+        protected override void WriteRaw(byte[] b, int len)
+        {
+            try { port.Write(b, 0, len); }
+            catch (TimeoutException) { throw; }
+            catch (Exception ex) { throw Broken(ex); }
+        }
+
+        protected override int ReadRaw(byte[] b, int off, int len)
+        {
+            try { return port.Read(b, off, len); }
+            catch (TimeoutException) { throw; }
+            catch (Exception ex) { throw Broken(ex); }
+        }
+
         protected override void DiscardInput() { try { port.DiscardInBuffer(); } catch { } }
     }
 
@@ -357,7 +445,7 @@ namespace ModbusScanner
 
         public override byte[] Transact(byte unit, byte[] pdu)
         {
-            if (!IsOpen) Open();
+            EnsureOpen();
             tid++;
             var frame = new byte[7 + pdu.Length];
             frame[0] = (byte)(tid >> 8); frame[1] = (byte)tid;

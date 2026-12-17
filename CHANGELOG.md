@@ -1,5 +1,16 @@
 # Istoricul versiunilor
 
+## 1.8 – 17 decembrie 2026
+
+- Adresa se poate scrie ca Modicon (40001…) sau ca adresă de PLC (Xinje, Delta, Kinco).
+- Scriere direct din tabel, pe unul sau mai multe rânduri; „Comută coil”.
+- „Interpretează valoarea citită”: aceiași octeți în toate tipurile și ordinile.
+- Ctrl+Z / Ctrl+Y, filtru (Ctrl+F), coloana Unitate și liste de stări.
+- Import din Excel / CSV, export pentru SCADA și export al valorilor.
+- Valoarea schimbată în galben, Min / Max, ID-urile moarte sărite 10 s, pauză pe rânduri, „Citește o dată” (F6).
+- Reconectare automată; lista de porturi cu numele adaptorului.
+- Zoom în tabel (Ctrl + rotița); listele .mbl deschise cu dublu-click.
+
 ## 1.7 – 17 decembrie 2026 · ergonomie
 
 - Editare pe mai multe rânduri deodată (Slave ID, Zonă, Tip, Ordine, Scală, Grafic).

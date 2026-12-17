@@ -381,6 +381,7 @@ namespace ModbusScanner
                 added.Add(tg);
                 nextFree = a + words;
             }
+            PushUndo("Adaugă " + added.Count + " registre din Căutare registre");
             lock (tagsLock) tags.AddRange(added);
             RebuildGrid();
             lblRs.Text = added.Count + (added.Count == 1 ? " registru adăugat" : " registre adăugate") + " în Citire / scriere.";
@@ -443,8 +444,8 @@ namespace ModbusScanner
             d["rs.addtype"] = cbRsAddType.SelectedIndex.ToString(ci); d["rs.addorder"] = cbRsAddOrder.SelectedIndex.ToString(ci);
             d["hex.step"] = cbHexStep.SelectedIndex.ToString(ci);
             d["hex.groups"] = (chkHFloat.Checked ? "f" : "") + (chkHU32.Checked ? "u" : "") + (chkHI32.Checked ? "i" : "") + (chkH16.Checked ? "w" : "") + (chkH64.Checked ? "l" : "") + (chkHText.Checked ? "t" : "") + (chkHFull.Checked ? "p" : "");
-            d["grid.hidden2"] = HiddenGridColumns();
-            d["grid.widths"] = GridWidths();
+            d["grid.hidden3"] = HiddenGridColumns();
+            d["grid.widths3"] = GridWidths();
         }
 
         void LoadRegScanSettings(Dictionary<string, string> d)
@@ -468,8 +469,21 @@ namespace ModbusScanner
                 chkHFloat.Checked = v.IndexOf('f') >= 0; chkHU32.Checked = v.IndexOf('u') >= 0; chkHI32.Checked = v.IndexOf('i') >= 0;
                 chkH16.Checked = v.IndexOf('w') >= 0; chkH64.Checked = v.IndexOf('l') >= 0; chkHText.Checked = v.IndexOf('t') >= 0; chkHFull.Checked = v.IndexOf('p') >= 0;
             }
-            if (d.TryGetValue("grid.hidden2", out v)) ApplyHiddenGridColumns(v);
-            if (d.TryGetValue("grid.widths", out v)) ApplyGridWidths(v);
+            if (d.TryGetValue("grid.hidden3", out v)) ApplyHiddenGridColumns(v);
+            else if (d.TryGetValue("grid.hidden2", out v))
+            {
+                // setări din 1.7 sau mai vechi: alte numere de coloană; coloanele noi (Adresă PLC, Min, Max) pornesc ascunse
+                var l = new List<string>();
+                foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int old;
+                    if (int.TryParse(x, out old) && old >= 0 && old < ColFromV17.Length) l.Add(ColFromV17[old].ToString(CultureInfo.InvariantCulture));
+                }
+                foreach (int c in ColHiddenByDefault) l.Add(c.ToString(CultureInfo.InvariantCulture));
+                ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
+            }
+            if (d.TryGetValue("grid.widths3", out v)) ApplyGridWidths(v);
+            else if (d.TryGetValue("grid.widths", out v)) ApplyGridWidths(v, true);
         }
     }
 }

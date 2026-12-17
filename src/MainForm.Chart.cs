@@ -109,7 +109,7 @@ namespace ModbusScanner
             {
                 Series s;
                 if (!seriesByTag.TryGetValue(t, out s)) { s = new Series(); seriesByTag[t] = s; }
-                s.Name = t.Name.Length > 0 ? t.Name : t.AutoName();
+                s.Name = t.DisplayName + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " [" + t.Unit + "]" : "");
                 s.Color = ChartPanel.ColorFor(i++);
                 chart.Series.Add(s);
             }
@@ -152,7 +152,7 @@ namespace ModbusScanner
                 logTags = list.ToArray();
                 char sep = Sep;
                 var sb = new StringBuilder("Data" + sep + "Ora");
-                foreach (var t in logTags) sb.Append(sep).Append(Csv((t.Name.Length > 0 ? t.Name : t.AutoName()) + " [" + AreaInfo.Short(t.Area) + " " + t.Address + "@" + t.Slave + "]"));
+                foreach (var t in logTags) sb.Append(sep).Append(Csv(t.DisplayName + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " (" + t.Unit + ")" : "") + " [" + AreaInfo.Short(t.Area) + " " + t.Address + "@" + t.Slave + "]"));
                 if (exists) logWriter.WriteLine();
                 logWriter.WriteLine(sb.ToString());
                 logWriter.Flush();

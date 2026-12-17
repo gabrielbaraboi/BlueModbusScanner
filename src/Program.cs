@@ -5,11 +5,11 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("BlueModbus Scanner")]
 [assembly: System.Reflection.AssemblyProduct("BlueModbus Scanner")]
-[assembly: System.Reflection.AssemblyDescription("Unealtă de test Modbus RTU / TCP – citire, scriere, căutare, decodare, simulator slave")]
+[assembly: System.Reflection.AssemblyDescription("Unealtă de test Modbus RTU / TCP – citire, scriere, căutare, decodare, import / export, simulator slave")]
 [assembly: System.Reflection.AssemblyCompany("Gabriel Baraboi")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Gabriel Baraboi")]
-[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.8.0.0")]
 
 namespace ModbusScanner
 {
@@ -41,7 +41,7 @@ namespace ModbusScanner
         }
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Report(e.ExceptionObject as Exception, true);
             try
@@ -51,7 +51,9 @@ namespace ModbusScanner
                 try { if (Environment.OSVersion.Version.Major >= 6) SetProcessDPIAware(); } catch { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new MainForm());
+                var form = new MainForm();
+                if (args != null && args.Length > 0) form.StartupFile = args[0];
+                Application.Run(form);
             }
             catch (Exception ex) { Report(ex, true); }
         }
