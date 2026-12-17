@@ -205,8 +205,9 @@ namespace ModbusScanner
             cType.Items.Add("BOOL");
             foreach (var x in Codec.RegisterTypes) cType.Items.Add(Codec.Name(x));
             gridSlave.Columns.Add(cType);
-            var cOrd = new DataGridViewComboBoxColumn { HeaderText = "Ordine", Width = 66, FlatStyle = FlatStyle.Flat };
-            foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) cOrd.Items.Add(o.ToString());
+            var cOrd = new DataGridViewComboBoxColumn { HeaderText = "Ordine", Width = 74, FlatStyle = FlatStyle.Flat };
+            cOrd.Items.Add("—"); cOrd.Items.Add("AB"); cOrd.Items.Add("BA");
+            foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) { cOrd.Items.Add(o.ToString()); cOrd.Items.Add(Codec.OrderLabel(DataType.Float64, o)); }
             gridSlave.Columns.Add(cOrd);
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scală", Width = 50 });
             var cSim = new DataGridViewComboBoxColumn { HeaderText = "Simulare", Width = 84, FlatStyle = FlatStyle.Flat };
@@ -239,6 +240,15 @@ namespace ModbusScanner
                     gridSlave.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             gridSlave.CellValueChanged += (s, e) => { if (!slaveFilling && e.RowIndex >= 0) SlaveCellChanged(e.RowIndex, e.ColumnIndex); };
+            // mai multe rânduri selectate: schimbarea din Zonă/Tip/Ordine/Scală/Simulare/Min/Max/Perioadă merge pe toate
+            gridSlave.CellBeginEdit += (s, e) =>
+            {
+                var pm = slavePending; slavePending = null; slaveMulti = null;
+                if (!SlaveMultiCol(e.ColumnIndex)) return;
+                var p0 = gridSlave.Rows[e.RowIndex].Tag as SimPoint;
+                if (pm != null && pm.Contains(p0)) { slaveMulti = pm; return; }
+                if (gridSlave.SelectedRows.Count > 1 && gridSlave.Rows[e.RowIndex].Selected) slaveMulti = SelectedSim();
+            };
             gridSlave.DataError += (s, e) => { e.ThrowException = false; };
             gridSlave.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete && !gridSlave.IsCurrentCellInEditMode) { SlaveDeleteSelected(); e.Handled = true; } };
             BuildSlaveMenu();
@@ -565,9 +575,10 @@ namespace ModbusScanner
             {
                 var row = new DataGridViewRow();
                 row.CreateCells(gridSlave, p.Name, AreaInfo.Short(p.Area), p.Address.ToString(CultureInfo.InvariantCulture),
-                    p.IsBit ? "BOOL" : Codec.Name(p.Type), p.Order.ToString(), Codec.Fmt(p.Scale), SimPoint.SimText(p.Sim),
+                    p.IsBit ? "BOOL" : Codec.Name(p.Type), Codec.OrderLabel(p.IsBit ? DataType.Bool : p.Type, p.Order), p.IsBit ? "—" : Codec.Fmt(p.Scale), SimPoint.SimText(p.Sim),
                     ReadPointText(p), Codec.Fmt(p.Min), Codec.Fmt(p.Max), Codec.Fmt(p.Period), p.LastWriteText);
                 row.Tag = p;
+                SetOrderCell(row.Cells[SP_ORDER] as DataGridViewComboBoxCell, p.IsBit ? DataType.Bool : p.Type, p.Order);
                 if (p.IsBit) { row.Cells[SP_ORDER].ReadOnly = true; row.Cells[SP_SCALE].ReadOnly = true; }
                 if (p.Sim == SimKind.Fix) { row.Cells[SP_MIN].Style.ForeColor = Ui.Muted; row.Cells[SP_MAX].Style.ForeColor = Ui.Muted; row.Cells[SP_PER].Style.ForeColor = Ui.Muted; }
                 rows.Add(row);
@@ -578,13 +589,34 @@ namespace ModbusScanner
             slaveFilling = false;
         }
 
+        List<SimPoint> slaveMulti, slavePending;
+
+        static bool SlaveMultiCol(int c)
+        {
+            return c == SP_AREA || c == SP_TYPE || c == SP_ORDER || c == SP_SCALE || c == SP_SIM || c == SP_MIN || c == SP_MAX || c == SP_PER;
+        }
+
         void SlaveCellChanged(int row, int col)
         {
             var p = gridSlave.Rows[row].Tag as SimPoint;
             if (p == null) return;
             string s = Convert.ToString(gridSlave.Rows[row].Cells[col].Value) ?? "";
-            double d;
             bool remap = false, refill = false;
+            SlaveApply(p, col, s, ref remap, ref refill);
+            var multi = slaveMulti; slaveMulti = null;
+            if (multi != null && multi.Count > 1 && multi.Contains(p) && SlaveMultiCol(col))
+            {
+                foreach (var o in multi) if (o != p) SlaveApply(o, col, s, ref remap, ref refill);
+                refill = true;
+                BeginInvoke((Action)(() => { foreach (DataGridViewRow r in gridSlave.Rows) r.Selected = multi.Contains(r.Tag as SimPoint); }));
+            }
+            if (remap) RebuildSlaveMap();
+            if (refill) BeginInvoke((Action)(() => FillSlaveGrid()));
+        }
+
+        void SlaveApply(SimPoint p, int col, string s, ref bool remap, ref bool refill)
+        {
+            double d;
             switch (col)
             {
                 case SP_NAME: p.Name = s; break;
@@ -597,11 +629,12 @@ namespace ModbusScanner
                     remap = refill = true; break;
                 case SP_TYPE:
                     DataType t;
-                    if (Codec.TryParseType(s, out t) && t != DataType.Bool) p.Type = t;
+                    if (Codec.TryParseType(s, out t) && t != DataType.Bool && !p.IsBit) { p.Type = t; p.Order = Codec.Normalize(t, p.Order); }
                     remap = refill = true; break;
                 case SP_ORDER:
-                    foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) if (o.ToString() == s) p.Order = o;
-                    break;
+                    WordOrder wo;
+                    if (!p.IsBit && Codec.TryParseOrder(p.Type, s, out wo)) p.Order = wo;
+                    refill = true; break;
                 case SP_SCALE: if (Codec.TryParseNumber(s, out d) && d != 0) p.Scale = d; break;
                 case SP_SIM:
                     p.Sim = SimPoint.ParseSim(s);
@@ -619,8 +652,6 @@ namespace ModbusScanner
                 case SP_PER: if (Codec.TryParseNumber(s, out d) && d > 0) p.Period = d; break;
             }
             if (col == SP_ORDER || col == SP_SCALE || col == SP_TYPE) { if (p.Sim == SimKind.Fix) WritePoint(p, p.Value); }
-            if (remap) RebuildSlaveMap();
-            if (refill) BeginInvoke((Action)(() => FillSlaveGrid()));
         }
 
         // ---------- surse de registre ----------
@@ -755,6 +786,13 @@ namespace ModbusScanner
             gridSlave.ContextMenuStrip = m;
             gridSlave.CellMouseDown += (s, e) =>
             {
+                if (e.Button == MouseButtons.Left)
+                {
+                    slavePending = null;
+                    if (e.RowIndex >= 0 && SlaveMultiCol(e.ColumnIndex) && Control.ModifierKeys == Keys.None && gridSlave.SelectedRows.Count > 1 && gridSlave.Rows[e.RowIndex].Selected)
+                        slavePending = SelectedSim();
+                    return;
+                }
                 if (e.Button != MouseButtons.Right || e.RowIndex < 0) return;
                 if (!gridSlave.Rows[e.RowIndex].Selected) { gridSlave.ClearSelection(); gridSlave.Rows[e.RowIndex].Selected = true; }
             };

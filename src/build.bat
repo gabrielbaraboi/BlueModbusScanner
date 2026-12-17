@@ -8,7 +8,7 @@ if not exist "%CSC%" (
   pause
   exit /b 1
 )
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:app.ico /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:BlueModbusScanner.exe Program.cs Modbus.cs ModbusDecoder.cs Terminal.cs RegScan.cs Tags.cs ChartPanel.cs Dialogs.cs MainForm.cs MainForm.Chart.cs MainForm.Discovery.cs MainForm.Traffic.cs MainForm.Terminal.cs MainForm.Parser.cs MainForm.HexConv.cs MainForm.RegScan.cs MainForm.GridMenu.cs MainForm.Templates.cs Slave.cs MainForm.Slave.cs
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:app.ico /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:BlueModbusScanner.exe Program.cs Modbus.cs ModbusDecoder.cs Terminal.cs RegScan.cs Tags.cs ChartPanel.cs Dialogs.cs MainForm.cs MainForm.Chart.cs MainForm.Discovery.cs MainForm.Traffic.cs MainForm.Terminal.cs MainForm.Parser.cs MainForm.HexConv.cs MainForm.RegScan.cs MainForm.GridMenu.cs MainForm.GridEdit.cs MainForm.Templates.cs Slave.cs MainForm.Slave.cs
 if errorlevel 1 (
   echo.
   echo COMPILAREA A ESUAT - trimite textul de mai sus.

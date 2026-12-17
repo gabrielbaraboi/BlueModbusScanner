@@ -151,9 +151,12 @@ namespace ModbusScanner
             cbRsAddType = Ui.Combo(95);
             foreach (var x in new[] { DataType.Int16, DataType.UInt16, DataType.Hex16, DataType.Float32, DataType.Int32, DataType.UInt32 }) cbRsAddType.Items.Add(new Item<DataType>(x, Codec.Name(x)));
             cbRsAddType.SelectedIndex = 0;
-            cbRsAddOrder = Ui.Combo(70);
+            cbRsAddOrder = Ui.Combo(110);
+            cbRsAddOrder.DropDownWidth = 240;
             foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) cbRsAddOrder.Items.Add(new Item<WordOrder>(o, o.ToString()));
             cbRsAddOrder.SelectedIndex = 1;
+            Ui.FillOrders(cbRsAddOrder, Ui.Get<DataType>(cbRsAddType));
+            cbRsAddType.SelectedIndexChanged += (s, e) => Ui.FillOrders(cbRsAddOrder, Ui.Get<DataType>(cbRsAddType));
             var bAdd = new Button { Text = "Adaugă selecția în Citire / scriere", AutoSize = true };
             bAdd.Click += (s, e) => RsAddToList();
             var bCsv = new Button { Text = "Export CSV…", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };

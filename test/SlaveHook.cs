@@ -1,4 +1,4 @@
-﻿using System; using System.Collections.Generic; using System.Windows.Forms;
+using System; using System.Collections.Generic; using System.Windows.Forms;
 namespace ModbusScanner { public partial class MainForm {
   partial void DebugInit() {
     if (Environment.GetEnvironmentVariable("XSLAVE") == null) return;

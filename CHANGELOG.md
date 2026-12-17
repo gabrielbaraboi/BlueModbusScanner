@@ -1,5 +1,13 @@
 # Istoricul versiunilor
 
+## 1.7 – 17 decembrie 2026 · ergonomie
+
+- Editare pe mai multe rânduri deodată (Slave ID, Zonă, Tip, Ordine, Scală, Grafic).
+- Ordinea octeților după tip (AB / BA, ABCD / CDAB / BADC / DCBA, 8 litere la 64 de biți).
+- „Duplică pentru alte slave ID-uri” (Ctrl+D), sortare la click pe antet.
+- Scurtături: F5, Ctrl+N, Ctrl+S, Ctrl+O, Ctrl+Enter, Delete.
+- Fereastra își ține minte poziția, mărimea și ultimul tab.
+
 ## 1.6 – 17 decembrie 2026 · Slave (simulator)
 
 - Programul se poate da drept echipament: Modbus TCP, RTU over TCP sau RTU pe COM, pe unul sau mai multe ID-uri.

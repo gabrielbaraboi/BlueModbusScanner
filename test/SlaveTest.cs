@@ -1,4 +1,4 @@
-﻿using System; using System.IO; using ModbusScanner;
+using System; using System.IO; using ModbusScanner;
 class T {
   static int fails;
   static void Check(string name, bool ok) { Console.WriteLine((ok ? "OK   " : "FAIL ") + name); if (!ok) fails++; }

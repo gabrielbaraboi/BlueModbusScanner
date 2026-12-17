@@ -93,6 +93,12 @@ namespace ModbusScanner
         }
 
         partial void DebugInit(); // implementate doar in build-ul de test
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (HandleShortcut(keyData)) return true;
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
         partial void TermInit();
 
         // ================= conexiune =================
@@ -334,6 +340,7 @@ namespace ModbusScanner
             nGapRegs = new NumericUpDown { Minimum = 0, Maximum = 100, Value = 10, Width = 48 };
             nGapRegs.ValueChanged += (s, e) => poller.MaxGap = (int)nGapRegs.Value;
             var bOpen = new Button { Text = "Deschide listă ▾", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+            btnOpenList = bOpen;
             bOpen.Click += (s, e) => ShowOpenMenu(bOpen);
             var bSave = new Button { Text = "Salvează listă…", AutoSize = true };
             bSave.Click += (s, e) => SaveTemplate();
@@ -343,8 +350,12 @@ namespace ModbusScanner
             bar.Controls.Add(chkGroup); bar.Controls.Add(Lbl("max")); bar.Controls.Add(nMaxRegs); bar.Controls.Add(Lbl("reg, gol ≤")); bar.Controls.Add(nGapRegs);
             bar.Controls.Add(bOpen); bar.Controls.Add(bSave);
             var tip = new ToolTip();
-            tip.SetToolTip(bOpen, "Șabloanele salvate (în %APPDATA%\\BlueModbusScanner\\Liste) sau o listă din alt fișier.");
-            tip.SetToolTip(bSave, "Salvează lista ca șablon: ceri doar un nume, fișierul merge automat în AppData.");
+            tip.SetToolTip(bOpen, "Șabloanele salvate (în %APPDATA%\\BlueModbusScanner\\Liste) sau o listă din alt fișier.  (Ctrl+O)");
+            tip.SetToolTip(bSave, "Salvează lista ca șablon: ceri doar un nume, fișierul merge automat în AppData.  (Ctrl+S)");
+            tip.SetToolTip(btnPoll, "Pornește / oprește citirea (F5)");
+            tip.SetToolTip(btnAdd, "Adaugă registre (Ctrl+N sau Insert)");
+            tip.SetToolTip(btnDel, "Șterge rândurile selectate (Delete)");
+            tip.SetToolTip(btnWrite, "Scrie în registrul selectat (Ctrl+Enter sau dublu-click pe valoare)");
             tip.SetToolTip(chkGroup, "Registrele apropiate de pe același slave se citesc într-o singură cerere.\nDacă un bloc dă eroare de adresă, registrele lui se citesc separat automat.");
             tip.SetToolTip(nGapRegs, "Câte adrese nefolosite pot fi „sărite” într-un bloc.");
             t.Controls.Add(bar, 0, 0);
@@ -369,7 +380,9 @@ namespace ModbusScanner
             foreach (var x in Codec.RegisterTypes) cType.Items.Add(Codec.Name(x));
             grid.Columns.Add(cType);
             var cOrd = new DataGridViewComboBoxColumn { HeaderText = "Ordine", FlatStyle = FlatStyle.Flat };
-            foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) cOrd.Items.Add(o.ToString());
+            // toate etichetele posibile; fiecare rând primește apoi doar ce se potrivește tipului lui
+            cOrd.Items.Add("—"); cOrd.Items.Add("AB"); cOrd.Items.Add("BA");
+            foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) { cOrd.Items.Add(o.ToString()); cOrd.Items.Add(Codec.OrderLabel(DataType.Float64, o)); }
             grid.Columns.Add(cOrd);
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scală" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valoare", ReadOnly = true });
@@ -388,6 +401,7 @@ namespace ModbusScanner
                     grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             grid.CellValueChanged += OnCellChanged;
+            SetupGridEditing();
             grid.DataError += (s, e) => { e.ThrowException = false; };
             grid.CellDoubleClick += (s, e) =>
             {
@@ -398,6 +412,9 @@ namespace ModbusScanner
             grid.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Delete && !grid.IsCurrentCellInEditMode) { DeleteSelected(); e.Handled = true; }
+                else if (e.KeyCode == Keys.Space && !grid.IsCurrentCellInEditMode && grid.CurrentCell != null && grid.CurrentCell.ColumnIndex == ColChart)
+                { ToggleChartSelected(); e.Handled = true; }
+                else if (e.KeyCode == Keys.Enter && e.Control && !grid.IsCurrentCellInEditMode) { OpenWrite(SelectedTag()); e.Handled = true; }
             };
             t.Controls.Add(grid, 0, 1);
             SetupGridMenus();
@@ -417,12 +434,12 @@ namespace ModbusScanner
 
         Label lblHint;
         System.Windows.Forms.Timer hintTimer;
-        const string HintText = "Adrese 0-based. Dublu-click pe valoare = scriere. Click dreapta pe rând = copiere (brut HEX, valoare…); click dreapta pe antet = alegi coloanele.";
+        const string HintText = "Adrese 0-based. Cu mai multe rânduri selectate, schimbi totul deodată. Click pe antet = sortare, pe „Grafic” = bifează tot. Dublu-click pe valoare = scriere.";
 
         // mesaj scurt în bara de jos (ex. „Șablon salvat”), revine la text după 6 s
-        void SetHint(string msg)
+        void SetHint(string msg, bool info = false)
         {
-            lblHint.Text = "✓ " + msg; lblHint.ForeColor = Ui.Ok;
+            lblHint.Text = (info ? "ⓘ " : "✓ ") + msg; lblHint.ForeColor = info ? Ui.Accent : Ui.Ok;
             if (hintTimer == null)
             {
                 hintTimer = new System.Windows.Forms.Timer { Interval = 6000 };
@@ -452,15 +469,40 @@ namespace ModbusScanner
             r.Cells[ColArea].Value = AreaInfo.Short(t.Area);
             r.Cells[ColAddr].Value = t.Address.ToString(CultureInfo.InvariantCulture);
             r.Cells[ColType].Value = Codec.Name(t.Type);
-            r.Cells[ColOrder].Value = t.Order.ToString();
-            r.Cells[ColScale].Value = t.Scale.ToString("R", CultureInfo.InvariantCulture);
-            r.Cells[ColType].ReadOnly = AreaInfo.IsBit(t.Area);
-            r.Cells[ColOrder].ReadOnly = AreaInfo.IsBit(t.Area);
-            r.Cells[ColScale].ReadOnly = AreaInfo.IsBit(t.Area);
+            bool bit = AreaInfo.IsBit(t.Area);
+            SetOrderCell(r.Cells[ColOrder] as DataGridViewComboBoxCell, bit ? DataType.Bool : t.Type, t.Order);
+            r.Cells[ColScale].Value = bit ? "—" : t.Scale.ToString("R", CultureInfo.InvariantCulture);
+            r.Cells[ColType].ReadOnly = bit;
+            r.Cells[ColOrder].ReadOnly = bit;
+            r.Cells[ColScale].ReadOnly = bit;
+            r.Cells[ColAddr].ToolTipText = AddrTip(t.Area, t.Address);
+        }
+
+        // lista de ordini a unei celule depinde de tipul rândului: 16 biți → AB / BA, 64 biți → 8 litere
+        static void SetOrderCell(DataGridViewComboBoxCell c, DataType type, WordOrder o)
+        {
+            if (c == null) return;
+            var want = new List<string>();
+            if (type == DataType.Bool) want.Add("—");
+            else foreach (var x in Codec.OrdersFor(type)) want.Add(Codec.OrderLabel(type, x));
+            bool same = c.Items.Count == want.Count;
+            for (int i = 0; same && i < want.Count; i++) same = (c.Items[i] as string) == want[i];
+            if (!same) { c.Items.Clear(); foreach (var w in want) c.Items.Add(w); }
+            c.Value = Codec.OrderLabel(type, o);
+        }
+
+        // adresa 0-based + notația clasică + hex, în tooltip
+        static string AddrTip(Area a, int addr)
+        {
+            int pre = a == Area.Coil ? 0 : a == Area.DiscreteInput ? 1 : a == Area.InputRegister ? 3 : 4;
+            int n = addr + 1;
+            string modicon = n <= 9999 ? pre + n.ToString("D4") : pre + n.ToString("D5");
+            return "Adresă 0-based " + addr + "   ·   Modicon " + modicon + "   ·   hex 0x" + addr.ToString("X4");
         }
 
         void RebuildGrid()
         {
+            foreach (DataGridViewColumn c in grid.Columns) c.HeaderCell.SortGlyphDirection = SortOrder.None;
             fillingGrid = true;
             grid.Rows.Clear();
             Tag[] arr;
@@ -476,6 +518,7 @@ namespace ModbusScanner
             grid.Rows.AddRange(rows);
             fillingGrid = false;
             SyncChartSeries();
+            UpdateChartHeader();
         }
 
         void OnCellChanged(object sender, DataGridViewCellEventArgs e)
@@ -484,41 +527,78 @@ namespace ModbusScanner
             var r = grid.Rows[e.RowIndex];
             var t = r.Tag as Tag;
             if (t == null) return;
-            var v = Convert.ToString(r.Cells[e.ColumnIndex].Value, CultureInfo.InvariantCulture) ?? "";
-            bool layout = false;
-            switch (e.ColumnIndex)
+            var raw = r.Cells[e.ColumnIndex].Value;
+            var v = Convert.ToString(raw, CultureInfo.InvariantCulture) ?? "";
+            ApplyCell(t, e.ColumnIndex, v, raw);
+
+            // aceeași valoare pe toate rândurile selectate (Slave, Zonă, Tip, Ordine, Scală, Grafic)
+            var multi = multiEdit; multiEdit = null;
+            if (multi != null && multi.Contains(t) && multi.Count > 1 && MultiEditable(e.ColumnIndex))
             {
-                case ColChart: t.Chart = r.Cells[ColChart].Value is bool && (bool)r.Cells[ColChart].Value; SyncChartSeries(); break;
-                case ColName: t.Name = v.Trim(); SyncChartSeries(); break;
+                foreach (var o in multi) if (o != t) ApplyCell(o, e.ColumnIndex, v, raw);
+                fillingGrid = true;
+                foreach (DataGridViewRow row in grid.Rows) if (multi.Contains(row.Tag as Tag)) FillRow(row, (Tag)row.Tag);
+                foreach (DataGridViewRow row in grid.Rows) row.Selected = multi.Contains(row.Tag as Tag);
+                fillingGrid = false;
+                SetHint("Am schimbat " + grid.Columns[e.ColumnIndex].HeaderText + " pe " + multi.Count + " rânduri");
+            }
+            else
+            {
+                // reafiseaza valorile normalizate (ex. adresa hex -> zecimal)
+                fillingGrid = true;
+                FillRow(r, t);
+                fillingGrid = false;
+            }
+            if (e.ColumnIndex == ColChart || e.ColumnIndex == ColName) SyncChartSeries();
+            UpdateChartHeader();
+        }
+
+        static bool MultiEditable(int col)
+        {
+            return col == ColSlave || col == ColArea || col == ColType || col == ColOrder || col == ColScale || col == ColChart;
+        }
+
+        // schimbă un câmp al unui registru; întoarce false dacă valoarea nu se potrivește (ex. tip de registru pe un coil)
+        bool ApplyCell(Tag t, int col, string v, object raw)
+        {
+            bool layout = false, ok = true;
+            switch (col)
+            {
+                case ColChart: t.Chart = raw is bool ? (bool)raw : v == "True" || v == "1"; break;
+                case ColName: t.Name = v.Trim(); break;
                 case ColSlave:
                     byte sl;
-                    if (byte.TryParse(v.Trim(), out sl)) { t.Slave = sl; lastSlave = sl; layout = true; }
+                    if (byte.TryParse(v.Trim(), out sl)) { t.Slave = sl; lastSlave = sl; layout = true; } else ok = false;
                     break;
                 case ColArea:
                     foreach (var a in AreaInfo.All) if (AreaInfo.Short(a) == v) t.Area = a;
                     if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool; else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
+                    t.Order = Codec.Normalize(t.Type, t.Order);
                     layout = true; break;
                 case ColAddr:
                     int ad;
-                    if (Ui.ParseAddr(v, out ad)) { t.Address = ad; layout = true; }
+                    if (Ui.ParseAddr(v, out ad)) { t.Address = ad; layout = true; } else ok = false;
                     break;
                 case ColType:
                     DataType dt;
-                    if (Codec.TryParseType(v, out dt) && (dt == DataType.Bool) == AreaInfo.IsBit(t.Area)) { t.Type = dt; layout = true; }
+                    if (Codec.TryParseType(v, out dt) && (dt == DataType.Bool) == AreaInfo.IsBit(t.Area))
+                    {
+                        // ordinea rămâne aceeași ca sens: la 16 biți CDAB devine AB, DCBA devine BA
+                        t.Type = dt; t.Order = Codec.Normalize(dt, t.Order); layout = true;
+                    }
+                    else ok = false;
                     break;
                 case ColOrder:
-                    foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) if (o.ToString() == v) t.Order = o;
+                    WordOrder wo;
+                    if (!AreaInfo.IsBit(t.Area) && Codec.TryParseOrder(t.Type, v, out wo)) t.Order = wo; else ok = false;
                     break;
                 case ColScale:
                     double d;
-                    if (Codec.TryParseNumber(v, out d) && d != 0) t.Scale = d;
+                    if (!AreaInfo.IsBit(t.Area) && Codec.TryParseNumber(v, out d) && d != 0) t.Scale = d; else ok = false;
                     break;
             }
             if (layout) t.ResetRuntime();
-            // reafiseaza valorile normalizate (ex. adresa hex -> zecimal)
-            fillingGrid = true;
-            FillRow(r, t);
-            fillingGrid = false;
+            return ok;
         }
 
         void RefreshGrid()
@@ -535,6 +615,8 @@ namespace ModbusScanner
                 SetCell(r.Cells[ColRaw], t.RawText);
                 SetCell(r.Cells[ColStatus], t.Status);
                 SetCell(r.Cells[ColTime], t.HasValue ? t.Time.ToString("HH:mm:ss") : "");
+                var bg = t.Error ? Color.FromArgb(253, 236, 236) : Color.Empty;
+                if (r.DefaultCellStyle.BackColor != bg) r.DefaultCellStyle.BackColor = bg;
                 var col = t.Error ? Ui.Err : (t.HasValue ? Color.Empty : Ui.Muted);
                 if (r.Cells[ColStatus].Style.ForeColor != col) r.Cells[ColStatus].Style.ForeColor = col;
                 var vcol = t.Error ? Color.Gray : Ui.Accent;
@@ -679,6 +761,7 @@ namespace ModbusScanner
                 d["maxgap"] = nGapRegs.Value.ToString(CultureInfo.InvariantCulture);
                 d["slave"] = lastSlave.ToString(CultureInfo.InvariantCulture);
                 d["list.template"] = currentTemplate;
+                SaveWindowSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -721,6 +804,7 @@ namespace ModbusScanner
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);
             LoadSlaveSettings(d);
+            LoadWindowSettings(d);
             RunParser();
         }
 

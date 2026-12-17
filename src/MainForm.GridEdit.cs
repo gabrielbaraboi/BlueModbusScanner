@@ -1,0 +1,410 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Windows.Forms;
+
+namespace ModbusScanner
+{
+    // Ergonomie în tab-ul Citire / scriere: editare pe mai multe rânduri, sortare, bifă „Grafic” pentru tot,
+    // duplicare pe alte ID-uri, scurtături de tastatură, fereastra ținută minte.
+    public partial class MainForm
+    {
+        List<Tag> multiEdit;            // rândurile selectate când a început editarea unei celule
+        List<Tag> pendingMulti;         // selecția de la apăsarea mouse-ului
+        int sortCol = -1; bool sortDesc;
+        Button btnOpenList;
+
+        void SetupGridEditing()
+        {
+            foreach (DataGridViewColumn c in grid.Columns) c.SortMode = DataGridViewColumnSortMode.Programmatic;
+            // lățimi minime: eticheta de 8 litere la 64 biți și antetul cu bifă trebuie să încapă
+            var f = grid.DefaultCellStyle.Font ?? grid.Font;
+            grid.Columns[ColOrder].MinimumWidth = TextW("ABCDEFGH", f) + 26;
+            grid.Columns[ColChart].MinimumWidth = TextW("☑ Grafic", grid.ColumnHeadersDefaultCellStyle.Font ?? f) + 12;
+            grid.Columns[ColValue].SortMode = DataGridViewColumnSortMode.NotSortable;
+            grid.Columns[ColRaw].SortMode = DataGridViewColumnSortMode.NotSortable;
+            grid.Columns[ColTime].SortMode = DataGridViewColumnSortMode.NotSortable;
+            grid.Columns[ColChart].SortMode = DataGridViewColumnSortMode.NotSortable;
+            grid.Columns[ColChart].ToolTipText = "Click pe antet: bifează / debifează toate rândurile pentru grafic";
+            foreach (int c in new[] { ColName, ColSlave, ColArea, ColAddr, ColType, ColStatus })
+                grid.Columns[c].ToolTipText = "Click: sortează după " + grid.Columns[c].HeaderText.ToLowerInvariant() + " · click dreapta: alegi coloanele";
+
+            // Cu mai multe rânduri selectate, o celulă schimbată (Slave, Zonă, Tip, Ordine, Scală, Grafic)
+            // se aplică pe toate. Selecția se reține la apăsarea mouse-ului, înainte ca click-ul s-o strângă la un rând.
+            grid.CellMouseDown += (s, e) =>
+            {
+                pendingMulti = null;
+                if (e.Button != MouseButtons.Left || e.RowIndex < 0 || !MultiEditable(e.ColumnIndex)) return;
+                if (Control.ModifierKeys != Keys.None) return;
+                if (grid.SelectedRows.Count < 2 || !grid.Rows[e.RowIndex].Selected) return;
+                pendingMulti = SelectedTags();
+            };
+            grid.CellMouseUp += (s, e) =>
+            {
+                var keep = pendingMulti;
+                if (keep == null) return;
+                // păstrăm vizual selecția cât timp se alege valoarea
+                BeginInvoke((Action)(() =>
+                {
+                    if (pendingMulti != keep && multiEdit != keep) return;
+                    foreach (DataGridViewRow r in grid.Rows) if (keep.Contains(r.Tag as Tag)) r.Selected = true;
+                }));
+            };
+            grid.CellBeginEdit += (s, e) =>
+            {
+                var pm = pendingMulti; pendingMulti = null;
+                multiEdit = null;
+                if (!MultiEditable(e.ColumnIndex)) return;
+                var t = grid.Rows[e.RowIndex].Tag as Tag;
+                if (pm != null && pm.Contains(t)) { multiEdit = pm; return; }
+                if (grid.SelectedRows.Count < 2 || !grid.Rows[e.RowIndex].Selected) return;
+                multiEdit = SelectedTags();
+            };
+            grid.SelectionChanged += (s, e) =>
+            {
+                if (grid.IsCurrentCellInEditMode || fillingGrid) return;
+                int n = grid.SelectedRows.Count;
+                if (n > 1) SetHint(n + " rânduri selectate – ce schimbi la Slave / Zonă / Tip / Ordine / Scală / Grafic se aplică la toate (sau click dreapta → Setează…)", true);
+            };
+            grid.CellEndEdit += (s, e) => { if (!grid.IsCurrentCellDirty) BeginInvoke((Action)(() => multiEdit = null)); };
+
+            grid.ColumnHeaderMouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (e.ColumnIndex == ColChart) { ToggleChartAll(); return; }
+                if (grid.Columns[e.ColumnIndex].SortMode == DataGridViewColumnSortMode.Programmatic) SortBy(e.ColumnIndex);
+            };
+        }
+
+        // „Grafic” în antet arată starea: ☑ toate, ☐ niciunul, ◪ unele
+        void UpdateChartHeader()
+        {
+            if (grid == null) return;
+            int on = 0, n = 0;
+            lock (tagsLock) foreach (var t in tags) { n++; if (t.Chart) on++; }
+            string h = n == 0 || on == 0 ? "☐ Grafic" : on == n ? "☑ Grafic" : "◪ Grafic";
+            if (grid.Columns[ColChart].HeaderText != h) grid.Columns[ColChart].HeaderText = h;
+        }
+
+        void ToggleChartAll()
+        {
+            grid.EndEdit();
+            bool all = true;
+            lock (tagsLock) { foreach (var t in tags) if (!t.Chart) all = false; foreach (var t in tags) t.Chart = !all; }
+            RefreshChartCells();
+            SetHint(all ? "Am scos toate registrele de pe grafic" : "Toate registrele sunt pe grafic");
+        }
+
+        void ToggleChartSelected()
+        {
+            var sel = SelectedTags(); if (sel.Count == 0) return;
+            bool v = !sel[0].Chart;
+            foreach (var t in sel) t.Chart = v;
+            RefreshChartCells();
+        }
+
+        void SetChartSelected(bool v)
+        {
+            foreach (var t in SelectedTags()) t.Chart = v;
+            RefreshChartCells();
+        }
+
+        void RefreshChartCells()
+        {
+            fillingGrid = true;
+            foreach (DataGridViewRow r in grid.Rows) { var t = r.Tag as Tag; if (t != null) r.Cells[ColChart].Value = t.Chart; }
+            fillingGrid = false;
+            SyncChartSeries();
+            UpdateChartHeader();
+        }
+
+        // ---------- sortare ----------
+
+        void SortBy(int col)
+        {
+            grid.EndEdit();
+            if (sortCol == col) sortDesc = !sortDesc; else { sortCol = col; sortDesc = false; }
+            Comparison<Tag> cmp;
+            switch (col)
+            {
+                case ColName: cmp = (a, b) => NaturalCompare(a.Name, b.Name); break;
+                case ColSlave: cmp = (a, b) => a.Slave.CompareTo(b.Slave) != 0 ? a.Slave.CompareTo(b.Slave) : AddrKey(a).CompareTo(AddrKey(b)); break;
+                case ColArea: case ColAddr: cmp = (a, b) => AddrKey(a).CompareTo(AddrKey(b)) != 0 ? AddrKey(a).CompareTo(AddrKey(b)) : a.Slave.CompareTo(b.Slave); break;
+                case ColType: cmp = (a, b) => string.CompareOrdinal(Codec.Name(a.Type), Codec.Name(b.Type)); break;
+                case ColOrder: cmp = (a, b) => a.Order.CompareTo(b.Order); break;
+                case ColScale: cmp = (a, b) => a.Scale.CompareTo(b.Scale); break;
+                case ColStatus: cmp = (a, b) => a.Error.CompareTo(b.Error) != 0 ? b.Error.CompareTo(a.Error) : string.CompareOrdinal(a.Status ?? "", b.Status ?? ""); break;
+                default: return;
+            }
+            lock (tagsLock)
+            {
+                // sortare stabilă: la egalitate rămâne ordinea de dinainte
+                var idx = new Dictionary<Tag, int>();
+                for (int i = 0; i < tags.Count; i++) idx[tags[i]] = i;
+                bool desc = sortDesc;
+                tags.Sort((a, b) => { int c = cmp(a, b); if (desc) c = -c; return c != 0 ? c : idx[a].CompareTo(idx[b]); });
+            }
+            var sel = SelectedTags();
+            RebuildGrid();
+            foreach (DataGridViewColumn c in grid.Columns) c.HeaderCell.SortGlyphDirection = SortOrder.None;
+            grid.Columns[col].HeaderCell.SortGlyphDirection = sortDesc ? SortOrder.Descending : SortOrder.Ascending;
+            foreach (DataGridViewRow r in grid.Rows) r.Selected = sel.Contains(r.Tag as Tag);
+            UpdateChartHeader();
+        }
+
+        static long AddrKey(Tag t) { return ((long)(int)t.Area << 20) | (uint)t.Address; }
+
+        // „Curent L2” < „Curent L10”
+        static int NaturalCompare(string a, string b)
+        {
+            a = a ?? ""; b = b ?? "";
+            int i = 0, j = 0;
+            while (i < a.Length && j < b.Length)
+            {
+                if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
+                {
+                    int si = i, sj = j;
+                    while (i < a.Length && char.IsDigit(a[i])) i++;
+                    while (j < b.Length && char.IsDigit(b[j])) j++;
+                    string na = a.Substring(si, i - si).TrimStart('0'), nb = b.Substring(sj, j - sj).TrimStart('0');
+                    if (na.Length != nb.Length) return na.Length.CompareTo(nb.Length);
+                    int c = string.CompareOrdinal(na, nb);
+                    if (c != 0) return c;
+                }
+                else
+                {
+                    int c = char.ToLowerInvariant(a[i]).CompareTo(char.ToLowerInvariant(b[j]));
+                    if (c != 0) return c;
+                    i++; j++;
+                }
+            }
+            return (a.Length - i).CompareTo(b.Length - j);
+        }
+
+        // ---------- meniul „Setează pe selecție” ----------
+
+        ToolStripMenuItem BuildSelectionMenu()
+        {
+            var root = new ToolStripMenuItem("Setează pe rândurile selectate");
+            root.DropDownItems.Add("Slave ID…", null, (s, e) =>
+            {
+                var sel = SelectedTags(); if (sel.Count == 0) return;
+                var v = Prompt("Slave ID pentru " + sel.Count + " rânduri (1–247):", sel[0].Slave.ToString(CultureInfo.InvariantCulture));
+                byte b; if (v == null) return;
+                if (!byte.TryParse(v.Trim(), out b)) { MessageBox.Show(this, "ID invalid.", AboutForm.AppName); return; }
+                ApplyToSelection(ColSlave, b.ToString(CultureInfo.InvariantCulture));
+            });
+            var area = new ToolStripMenuItem("Zonă");
+            foreach (var a in AreaInfo.All) { var aa = a; area.DropDownItems.Add(AreaInfo.Short(a) + "  –  " + AreaInfo.Name(a), null, (s, e) => ApplyToSelection(ColArea, AreaInfo.Short(aa))); }
+            root.DropDownItems.Add(area);
+            var type = new ToolStripMenuItem("Tip de date");
+            foreach (var x in Codec.RegisterTypes) { var xx = x; type.DropDownItems.Add(Codec.Name(x), null, (s, e) => ApplyToSelection(ColType, Codec.Name(xx))); }
+            root.DropDownItems.Add(type);
+            var order = new ToolStripMenuItem("Ordine octeți");
+            root.DropDownItems.Add(order);
+            root.DropDownItems.Add("Scală…", null, (s, e) =>
+            {
+                var sel = SelectedTags(); if (sel.Count == 0) return;
+                var v = Prompt("Scală pentru " + sel.Count + " rânduri (ex. 0.1):", sel[0].Scale.ToString("R", CultureInfo.InvariantCulture));
+                if (v != null) ApplyToSelection(ColScale, v);
+            });
+            root.DropDownItems.Add(new ToolStripSeparator());
+            root.DropDownItems.Add("Pune pe grafic", null, (s, e) => SetChartSelected(true));
+            root.DropDownItems.Add("Scoate de pe grafic", null, (s, e) => SetChartSelected(false));
+            root.DropDownItems.Add(new ToolStripSeparator());
+            root.DropDownItems.Add("Nume cu prefix…", null, (s, e) =>
+            {
+                var sel = SelectedTags(); if (sel.Count == 0) return;
+                var v = Prompt("Text pus în fața numelui la " + sel.Count + " rânduri (ex. „TG1 ”):", "");
+                if (string.IsNullOrEmpty(v)) return;
+                foreach (var t in sel) t.Name = v + t.Name;
+                RebuildKeepSelection(sel); SyncChartSeries();
+            });
+
+            // ordinea depinde de tipurile din selecție: doar 16 biți → AB / BA
+            root.DropDownOpening += (s, e) =>
+            {
+                order.DropDownItems.Clear();
+                var sel = SelectedTags();
+                DataType rep = DataType.Float32; bool any = false, all16 = true, all64 = true;
+                foreach (var t in sel)
+                {
+                    if (AreaInfo.IsBit(t.Area)) continue;
+                    any = true;
+                    if (!Codec.Is16(t.Type)) all16 = false;
+                    if (Codec.Words(t.Type) != 4) all64 = false;
+                }
+                order.Enabled = any;
+                if (!any) return;
+                rep = all16 ? DataType.Int16 : all64 ? DataType.Float64 : DataType.Float32;
+                foreach (var o in Codec.OrdersFor(rep))
+                {
+                    var oo = o;
+                    order.DropDownItems.Add(Codec.OrderDescription(rep, o), null, (s2, e2) => ApplyToSelection(ColOrder, oo.ToString()));
+                }
+                if (!all16 && !all64)
+                    order.DropDownItems.Add(new ToolStripMenuItem("(la rândurile de 16 biți: CDAB = AB, DCBA = BA)") { Enabled = false });
+            };
+            return root;
+        }
+
+        void ApplyToSelection(int col, string value)
+        {
+            grid.EndEdit();
+            var sel = SelectedTags(); if (sel.Count == 0) return;
+            int skipped = 0;
+            foreach (var t in sel) if (!ApplyCell(t, col, value, value)) skipped++;
+            RebuildKeepSelection(sel);
+            if (col == ColChart || col == ColName) SyncChartSeries();
+            SetHint(grid.Columns[col].HeaderText + " schimbat pe " + (sel.Count - skipped) + " rânduri" + (skipped > 0 ? " (" + skipped + " nu se potriveau, ex. tip de registru pe un coil)" : ""));
+        }
+
+        void RebuildKeepSelection(List<Tag> sel)
+        {
+            int first = grid.FirstDisplayedScrollingRowIndex;
+            RebuildGrid();
+            foreach (DataGridViewRow r in grid.Rows) r.Selected = sel.Contains(r.Tag as Tag);
+            if (first >= 0 && first < grid.Rows.Count) try { grid.FirstDisplayedScrollingRowIndex = first; } catch { }
+            UpdateChartHeader();
+        }
+
+        // ---------- duplicare pe alte ID-uri / adrese ----------
+
+        void DuplicateSelected()
+        {
+            var sel = SelectedTags(); if (sel.Count == 0) return;
+            using (var f = new Form { Text = "Duplică rândurile", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
+            {
+                var t = Ui.Form2Col();
+                var tbIds = new TextBox { Width = 160, Text = (sel[0].Slave + 1).ToString(CultureInfo.InvariantCulture) };
+                var nOff = new NumericUpDown { Minimum = -65535, Maximum = 65535, Value = 0, Width = 90 };
+                var chkSuffix = new CheckBox { Text = "Adaugă „(ID n)” la nume", AutoSize = true, Checked = true };
+                Ui.Row(t, "Copii pentru slave ID:", tbIds);
+                Ui.Row(t, "Decalaj adresă / copie:", nOff);
+                t.Controls.Add(chkSuffix); t.SetColumnSpan(chkSuffix, 2);
+                var hint = new Label
+                {
+                    AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(360, 0), Margin = new Padding(0, 6, 0, 0),
+                    Text = sel.Count + " rânduri selectate. ID-uri: 2   sau   2-10   sau   3,5,7 – câte o copie pe ID.\nDecalajul se adună la adresă la fiecare copie (0 = aceleași adrese, ex. analizoare identice)."
+                };
+                t.Controls.Add(hint); t.SetColumnSpan(hint, 2);
+                var btns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 0, 0) };
+                var ok = new Button { Text = "Duplică", AutoSize = true, DialogResult = DialogResult.OK };
+                var no = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
+                btns.Controls.Add(no); btns.Controls.Add(ok);
+                t.Controls.Add(btns); t.SetColumnSpan(btns, 2);
+                f.Controls.Add(t);
+                f.AcceptButton = ok; f.CancelButton = no;
+                Ui.Fit(f, t);
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+
+                var units = new bool[256]; bool any; string err;
+                if (!ModbusSlave.ParseUnits(tbIds.Text, units, out any, out err) || any) { MessageBox.Show(this, err ?? "Scrie ID-uri concrete (ex. 2-10).", AboutForm.AppName); return; }
+                var added = new List<Tag>();
+                int k = 0;
+                for (int id = 1; id <= 247; id++)
+                {
+                    if (!units[id]) continue;
+                    k++;
+                    foreach (var o in sel)
+                    {
+                        int addr = o.Address + (int)nOff.Value * k;
+                        if (addr < 0 || addr > 65535) continue;
+                        var c = new Tag { Name = o.Name, Slave = (byte)id, Area = o.Area, Address = addr, Type = o.Type, Order = o.Order, Scale = o.Scale, Chart = false };
+                        if (chkSuffix.Checked) c.Name = StripIdSuffix(o.Name) + " (ID " + id + ")";
+                        added.Add(c);
+                    }
+                }
+                if (added.Count == 0) return;
+                lock (tagsLock) tags.AddRange(added);
+                RebuildKeepSelection(added);
+                if (added.Count > 0) try { grid.FirstDisplayedScrollingRowIndex = Math.Max(0, grid.Rows.Count - added.Count); } catch { }
+                SetHint("Am adăugat " + added.Count + " rânduri (" + k + " copii)");
+            }
+        }
+
+        static string StripIdSuffix(string n)
+        {
+            n = n ?? "";
+            int i = n.LastIndexOf(" (ID ", StringComparison.Ordinal);
+            return i > 0 && n.EndsWith(")") ? n.Substring(0, i) : n;
+        }
+
+        string Prompt(string text, string value)
+        {
+            using (var f = new Form { Text = AboutForm.AppName, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
+            {
+                var p = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Padding = new Padding(12), WrapContents = false };
+                p.Controls.Add(new Label { Text = text, AutoSize = true });
+                var tb = new TextBox { Width = 320, Text = value ?? "" };
+                p.Controls.Add(tb);
+                var b = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Width = 326, Margin = new Padding(0, 8, 0, 0) };
+                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
+                var no = new Button { Text = "Anulează", DialogResult = DialogResult.Cancel, AutoSize = true };
+                b.Controls.Add(no); b.Controls.Add(ok);
+                p.Controls.Add(b);
+                f.Controls.Add(p);
+                f.AcceptButton = ok; f.CancelButton = no;
+                f.Load += (s, e) => { p.PerformLayout(); f.ClientSize = p.GetPreferredSize(Size.Empty); tb.SelectAll(); };
+                return f.ShowDialog(this) == DialogResult.OK ? tb.Text : null;
+            }
+        }
+
+        // ---------- scurtături ----------
+
+        bool HandleShortcut(Keys k)
+        {
+            bool readTab = tabs.SelectedIndex == 0;
+            switch (k)
+            {
+                case Keys.F5: if (btnPoll.Enabled) { if (poller.Running) StopPolling(); else StartPolling(); } return true;
+                case Keys.Control | Keys.S: SaveTemplate(); return true;
+                case Keys.Control | Keys.O: tabs.SelectedIndex = 0; ShowOpenMenu(btnOpenList); return true;
+            }
+            if (!readTab || grid.IsCurrentCellInEditMode) return false;
+            switch (k)
+            {
+                case Keys.Control | Keys.N: AddTags(); return true;
+            }
+            if (!grid.ContainsFocus) return false;
+            switch (k)
+            {
+                case Keys.Insert: AddTags(); return true;
+                case Keys.Control | Keys.D: DuplicateSelected(); return true;
+                case Keys.Control | Keys.A: grid.SelectAll(); return true;
+            }
+            return false;
+        }
+
+        // ---------- fereastra ținută minte ----------
+
+        void SaveWindowSettings(Dictionary<string, string> d)
+        {
+            var b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            var ci = CultureInfo.InvariantCulture;
+            d["win"] = b.X.ToString(ci) + "," + b.Y.ToString(ci) + "," + b.Width.ToString(ci) + "," + b.Height.ToString(ci) + "," + (WindowState == FormWindowState.Maximized ? "1" : "0");
+            d["tab"] = tabs.SelectedIndex.ToString(ci);
+        }
+
+        void LoadWindowSettings(Dictionary<string, string> d)
+        {
+            string v;
+            if (d.TryGetValue("win", out v))
+            {
+                var p = v.Split(',');
+                int x, y, w, h;
+                if (p.Length >= 5 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y) && int.TryParse(p[2], out w) && int.TryParse(p[3], out h) && w >= 600 && h >= 400)
+                {
+                    var r = new Rectangle(x, y, w, h);
+                    bool visible = false;
+                    foreach (var sc in Screen.AllScreens) if (sc.WorkingArea.IntersectsWith(new Rectangle(x + 40, y + 10, 200, 40))) visible = true;
+                    if (visible) { StartPosition = FormStartPosition.Manual; Bounds = r; }
+                    if (p[4] == "1") WindowState = FormWindowState.Maximized;
+                }
+            }
+            int ti;
+            if (d.TryGetValue("tab", out v) && int.TryParse(v, out ti) && ti >= 0 && ti < tabs.TabCount) tabs.SelectedIndex = ti;
+        }
+    }
+}

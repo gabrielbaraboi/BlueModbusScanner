@@ -1,13 +1,30 @@
-﻿BlueModbus Scanner  v1.6   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.7   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.6.0.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.7.0.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.7 - ergonomie in Citire / scriere:
+ - selectezi mai multe randuri si schimbi deodata Slave ID, Zona, Tip, Ordine, Scala
+   sau Grafic: direct in celula (F2 / click) sau click dreapta -> "Seteaza pe ... randuri"
+ - click pe antetul "Grafic" bifeaza / debifeaza toate; Space bifeaza randurile selectate
+ - ordinea octetilor depinde de tip: 16 biti doar AB / BA, 32 biti ABCD / CDAB / BADC / DCBA,
+   64 biti cu 8 litere (ABCDEFGH ...); la biti nu se mai afiseaza ordine si scala
+   (la fel in fereastra Adauga, in Scriere, in Cautare registre si in Slave)
+ - "Duplica pentru alte slave ID-uri..." (Ctrl+D): copiezi randurile pe ID 2-10 etc.,
+   optional cu decalaj de adresa
+ - click pe antet = sortare (Nume, Slave, Zona, Adresa, Tip, Stare); nume sortate natural
+ - randurile cu eroare au fundal rosu deschis
+ - tooltip pe adresa: adresa 0-based, numarul Modicon (4xxxx) si hex
+ - scurtaturi: F5 porneste/opreste citirea, Ctrl+N / Insert adauga, Ctrl+S salveaza lista,
+   Ctrl+O deschide lista, Ctrl+D duplica, Ctrl+Enter scriere, Delete sterge
+ - fereastra isi tine minte pozitia, marimea si ultimul tab
+ - in Slave: aceeasi editare pe mai multe randuri (Zona, Tip, Ordine, Scala, Simulare, Min/Max/Perioada)
 
 Nou in 1.6 - tab-ul "Slave (simulator)":
  - programul se poate da drept echipament: Modbus TCP server, RTU over TCP server

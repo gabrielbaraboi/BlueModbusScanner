@@ -51,6 +51,19 @@ namespace ModbusScanner
             return c;
         }
 
+        // reface lista de ordini după tip (16 biți: AB / BA), păstrând alegerea dacă se poate
+        public static void FillOrders(ComboBox c, DataType t)
+        {
+            WordOrder cur = c.SelectedItem is Item<WordOrder> ? ((Item<WordOrder>)c.SelectedItem).Value : WordOrder.ABCD;
+            cur = Codec.Normalize(t, cur);
+            c.BeginUpdate();
+            c.Items.Clear();
+            foreach (var o in Codec.OrdersFor(t)) c.Items.Add(new Item<WordOrder>(o, Codec.OrderDescription(t, o)));
+            c.EndUpdate();
+            Select(c, cur);
+            if (c.SelectedIndex < 0 && c.Items.Count > 0) c.SelectedIndex = 0;
+        }
+
         public static void Select<T>(ComboBox c, T v)
         {
             for (int i = 0; i < c.Items.Count; i++)
@@ -124,7 +137,7 @@ namespace ModbusScanner
             tAddr = new TextBox { Width = 110, Text = "0" };
             nCount = new NumericUpDown { Minimum = 1, Maximum = 2000, Value = 10, Width = 80 };
             cType = Ui.TypeCombo(); Ui.Select(cType, type == DataType.Bool ? DataType.Int16 : type);
-            cOrder = Ui.OrderCombo(); Ui.Select(cOrder, order);
+            cOrder = Ui.OrderCombo(); Ui.Select(cOrder, order); cOrder.Width = 230;
             tName = new TextBox { Width = 200 };
             Ui.Row(t, "Slave ID:", nSlave);
             Ui.Row(t, "Zonă:", cArea);
@@ -150,6 +163,9 @@ namespace ModbusScanner
 
             EventHandler sync = (s, e) => { bool bit = AreaInfo.IsBit(Ui.Get<Area>(cArea)); cType.Enabled = !bit; cOrder.Enabled = !bit; };
             cArea.SelectedIndexChanged += sync; sync(null, null);
+            Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), order));
+            Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
+            cType.SelectedIndexChanged += (s, e) => Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
             ok.Click += (s, e) => Build();
         }
 
@@ -200,7 +216,7 @@ namespace ModbusScanner
             cArea = Ui.AreaCombo(true);
             tAddr = new TextBox { Width = 110, Text = "0" };
             cType = Ui.TypeCombo();
-            cOrder = Ui.OrderCombo();
+            cOrder = Ui.OrderCombo(); cOrder.Width = 230;
             tScale = new TextBox { Width = 80, Text = "1" };
 
             valPanel = new Panel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
@@ -259,7 +275,8 @@ namespace ModbusScanner
                 if (IsHandleCreated) refit();
             };
             cArea.SelectedIndexChanged += sync;
-            cType.SelectedIndexChanged += (s, e) => Preview();
+            Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
+            cType.SelectedIndexChanged += (s, e) => { Ui.FillOrders(cOrder, Ui.Get<DataType>(cType)); Preview(); };
             cOrder.SelectedIndexChanged += (s, e) => Preview();
             tVal.TextChanged += (s, e) => Preview();
             tScale.TextChanged += (s, e) => Preview();

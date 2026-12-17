@@ -24,10 +24,20 @@ namespace ModbusScanner
                 foreach (var t in SelectedTags()) if (t.RawText.Length > 0) sb.Append(t.RawText).Append(' ');
                 if (sb.Length > 0) SendToHex(sb.ToString().Trim());
             });
-            gridMenu.Items.Add("Scriere…", null, (s, e) => { var t = SelectedTag(); if (t != null && client != null) OpenWrite(t); });
+            var miWrite = new ToolStripMenuItem("Scriere…", null, (s, e) => { var t = SelectedTag(); if (t != null && client != null) OpenWrite(t); }) { ShortcutKeyDisplayString = "Ctrl+Enter" };
+            gridMenu.Items.Add(miWrite);
             gridMenu.Items.Add(new ToolStripSeparator());
-            gridMenu.Items.Add("Șterge rândurile selectate", null, (s, e) => DeleteSelected());
-            gridMenu.Opening += (s, e) => { gridMenu.Items[6].Enabled = client != null; };
+            var miSet = BuildSelectionMenu();
+            gridMenu.Items.Add(miSet);
+            gridMenu.Items.Add(new ToolStripMenuItem("Duplică pentru alte slave ID-uri…", null, (s, e) => DuplicateSelected()) { ShortcutKeyDisplayString = "Ctrl+D" });
+            gridMenu.Items.Add(new ToolStripSeparator());
+            gridMenu.Items.Add(new ToolStripMenuItem("Șterge rândurile selectate", null, (s, e) => DeleteSelected()) { ShortcutKeyDisplayString = "Del" });
+            gridMenu.Opening += (s, e) =>
+            {
+                miWrite.Enabled = client != null;
+                int n = grid.SelectedRows.Count;
+                miSet.Text = n > 1 ? "Setează pe cele " + n + " rânduri selectate" : "Setează pe rândul selectat";
+            };
             grid.ContextMenuStrip = gridMenu;
 
             // click dreapta pe un rand nesel. il selecteaza (ca in Explorer)
@@ -123,10 +133,11 @@ namespace ModbusScanner
         void DefaultGridWidths()
         {
             float k = DpiScale();
-            int[] w = { 48, 180, 48, 92, 62, 86, 66, 52, 160, 110, 0, 150 };
-            for (int c = 0; c < w.Length && c < grid.Columns.Count; c++) if (w[c] > 0) grid.Columns[c].Width = (int)(w[c] * k);
+            int[] w = { 66, 180, 48, 92, 62, 86, 0, 52, 160, 110, 0, 150 };
+            for (int c = 0; c < w.Length && c < grid.Columns.Count; c++) if (w[c] > 0) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, (int)(w[c] * k));
             var f = grid.DefaultCellStyle.Font ?? grid.Font;
             grid.Columns[ColTime].Width = Math.Max((int)(72 * k), TextW("00:00:00", f));
+            grid.Columns[ColOrder].Width = Math.Max((int)(66 * k), TextW("ABCDEFGH", f) + (int)(26 * k));
             grid.Columns[ColValue].Width = Math.Max(grid.Columns[ColValue].Width, TextW("-1234567.890", grid.Columns[ColValue].DefaultCellStyle.Font ?? f));
         }
 
@@ -152,7 +163,7 @@ namespace ModbusScanner
         {
             var p = csv.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             if (p.Length != grid.Columns.Count) return;
-            for (int c = 0; c < p.Length; c++) { int w; if (int.TryParse(p[c], out w) && w >= 20 && w <= 3000) grid.Columns[c].Width = w; }
+            for (int c = 0; c < p.Length; c++) { int w; if (int.TryParse(p[c], out w) && w >= 20 && w <= 3000) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, w); }
         }
 
         void ApplyHiddenGridColumns(string csv)

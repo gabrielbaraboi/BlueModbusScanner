@@ -546,6 +546,63 @@ namespace ModbusScanner
             }
         }
 
+        // ---- ordinea octeților, după tipul de date ----
+        // 16 biți: doar AB / BA (în spate: ABCD / BADC). 64 biți: 8 litere. Biți: nu are sens.
+        public static bool Is16(DataType t) { return t != DataType.Bool && Words(t) == 1; }
+
+        public static WordOrder[] OrdersFor(DataType t)
+        {
+            if (t == DataType.Bool) return new[] { WordOrder.ABCD };
+            if (Is16(t)) return new[] { WordOrder.ABCD, WordOrder.BADC };
+            return new[] { WordOrder.ABCD, WordOrder.CDAB, WordOrder.BADC, WordOrder.DCBA };
+        }
+
+        // aduce ordinea la una din cele valabile pentru tip (CDAB la 16 biți = AB, DCBA = BA)
+        public static WordOrder Normalize(DataType t, WordOrder o)
+        {
+            if (Is16(t)) return ByteSwap(o) ? WordOrder.BADC : WordOrder.ABCD;
+            return o;
+        }
+
+        public static string OrderLabel(DataType t, WordOrder o)
+        {
+            if (t == DataType.Bool) return "—";
+            o = Normalize(t, o);
+            if (Is16(t)) return o == WordOrder.BADC ? "BA" : "AB";
+            if (Words(t) == 4)
+                switch (o)
+                {
+                    case WordOrder.CDAB: return "GHEFCDAB";
+                    case WordOrder.BADC: return "BADCFEHG";
+                    case WordOrder.DCBA: return "HGFEDCBA";
+                    default: return "ABCDEFGH";
+                }
+            return o.ToString();
+        }
+
+        // text lung, pentru liste din ferestre
+        public static string OrderDescription(DataType t, WordOrder o)
+        {
+            var l = OrderLabel(t, o);
+            if (Is16(t)) return o == WordOrder.BADC || o == WordOrder.DCBA ? l + " (octeți inversați)" : l + " (normal)";
+            switch (Normalize(t, o))
+            {
+                case WordOrder.CDAB: return l + " (low primul – Xinje, Delta)";
+                case WordOrder.BADC: return l + " (octeți inversați)";
+                case WordOrder.DCBA: return l + " (tot inversat)";
+                default: return l + " (normal, high primul)";
+            }
+        }
+
+        public static bool TryParseOrder(DataType t, string s, out WordOrder o)
+        {
+            s = (s ?? "").Trim();
+            int sp = s.IndexOf(' '); if (sp > 0) s = s.Substring(0, sp);
+            foreach (var x in OrdersFor(t)) if (string.Equals(OrderLabel(t, x), s, StringComparison.OrdinalIgnoreCase)) { o = x; return true; }
+            foreach (WordOrder x in Enum.GetValues(typeof(WordOrder))) if (string.Equals(x.ToString(), s, StringComparison.OrdinalIgnoreCase)) { o = Normalize(t, x); return true; }
+            o = WordOrder.ABCD; return false;
+        }
+
         static bool WordSwap(WordOrder o) { return o == WordOrder.CDAB || o == WordOrder.DCBA; }
         static bool ByteSwap(WordOrder o) { return o == WordOrder.BADC || o == WordOrder.DCBA; }
         static ushort Swap(ushort x) { return (ushort)((x << 8) | (x >> 8)); }
