@@ -21,7 +21,7 @@ namespace ModbusScanner
         readonly List<RadioButton> navButtons = new List<RadioButton>();
         readonly List<FlowLayoutPanel> navBoxes = new List<FlowLayoutPanel>();
         readonly List<Label> navGroupLabels = new List<Label>();
-        Label lblNavStatus;
+        NavPill lblNavStatus;
         Button btnNavHelp;
         ToolTip navTip;
         int navActiveGroup = -1;
@@ -77,13 +77,7 @@ namespace ModbusScanner
                 (g == NavToolsGroup ? (Control)navRight : navLeft).Controls.Add(BuildNavGroup(g, h));
 
             // starea conexiunii principale: se vede pe orice tab, și pe Terminal / Slave, unde sus e bara lor
-            lblNavStatus = new Label
-            {
-                AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Height = h + 4, Width = 140,
-                Margin = new Padding(0, 2, 8, 2), Padding = new Padding(8, 0, 8, 0), BackColor = SystemColors.Window, ForeColor = Ui.Muted,
-                Cursor = Cursors.Hand, Text = "○ Neconectat"
-            };
-            lblNavStatus.Paint += (s, e) => { using (var p = new Pen(NavLine)) e.Graphics.DrawRectangle(p, 0, 0, lblNavStatus.Width - 1, lblNavStatus.Height - 1); };
+            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 8, 2), ForeColor = Ui.Muted, Text = "○ Neconectat", Line = NavLine };
             lblNavStatus.Click += (s, e) => tabs.SelectedIndex = 0;
             navTip.SetToolTip(lblNavStatus, "Conexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
             navRight.Controls.Add(lblNavStatus);
@@ -227,29 +221,39 @@ namespace ModbusScanner
         void UpdateNavStatus()
         {
             if (lblNavStatus == null) return;
-            string txt; Color col;
-            if (!Connected) { txt = "○ Neconectat"; col = Ui.Muted; }
-            else
-            {
-                // scurt, ca să încapă lângă tab-uri: „● 192.168.5.143:502 · 12 / 12 OK · 38 ms”
-                txt = link == Link.Talking ? "● " + connDescription.Replace("TCP ", "").Replace("RTU over TCP ", "RTU/TCP ") : lblConn.Text.Replace(" – ", " · ");
-                col = lblConn.ForeColor;
-                // nu lblLinkStats.Visible: pe Terminal / Slave bara principală e ascunsă și eticheta ar spune „invizibil”
-                if (lblLinkStats != null && (poller.Cycles > 0 || poller.Busy) && lblLinkStats.Text.Length > 0)
-                {
-                    txt += "  ·  " + lblLinkStats.Text.TrimStart('●', ' ');
-                    if (lblLinkStats.ForeColor != Ui.Ok && col == Ui.Ok) col = lblLinkStats.ForeColor;
-                }
-                else if (!poller.Running) txt += "  ·  citirea oprită";
-            }
+            Color col;
+            string txt = NavStatusText(out col);
             if (lblNavStatus.Text != txt)
             {
                 lblNavStatus.Text = txt;
-                int w = Math.Min(320, Math.Max(120, TextRenderer.MeasureText(txt, lblNavStatus.Font).Width + lblNavStatus.Padding.Horizontal + 4));
+                int w = Math.Min(340, Math.Max(140, TextRenderer.MeasureText(txt, lblNavStatus.Font).Width + 22));
                 if (lblNavStatus.Width != w) lblNavStatus.Width = w;
                 navTip.SetToolTip(lblNavStatus, (Connected ? lblConn.Text : txt) + "\nConexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
             }
             if (lblNavStatus.ForeColor != col) lblNavStatus.ForeColor = col;
+        }
+
+        // scurt, ca să încapă lângă tab-uri: „● 192.168.5.143:502 · 12 / 12 OK · 38 ms”, „○ COM5 19200 8E1 · citirea oprită”
+        string NavStatusText(out Color col)
+        {
+            if (!Connected) { col = Ui.Muted; return "○ Neconectat"; }
+            col = lblConn.ForeColor;
+            string where = connDescription.StartsWith("TCP ") ? connDescription.Substring(4) : connDescription;
+            // nu lblLinkStats.Visible: pe Terminal / Slave bara principală e ascunsă și eticheta ar spune „invizibil”
+            bool stats = lblLinkStats != null && (poller.Running || poller.Busy) && poller.Cycles > 0 && lblLinkStats.Text.Length > 0;
+            string what;
+            switch (link)
+            {
+                case Link.Lost: return "⚠ " + where + " · legătura pierdută";
+                case Link.Silent: what = "niciun răspuns"; break;
+                case Link.Talking: what = null; break;
+                default: what = poller.Running ? "aștept răspuns" : null; break;
+            }
+            string sym = link == Link.Talking || link == Link.Silent ? "●" : "○";
+            string tail = stats ? lblLinkStats.Text.TrimStart('●', ' ') : what ?? (poller.Running ? "" : "citirea oprită");
+            if (stats && lblLinkStats.ForeColor != Ui.Ok && col == Ui.Ok) col = lblLinkStats.ForeColor;
+            if (what != null && stats) tail = what + "  ·  " + tail;
+            return sym + " " + where + (tail.Length > 0 ? "  ·  " + tail : "");
         }
 
         // ---------- semne de activitate pe tab-uri ----------
@@ -467,6 +471,31 @@ namespace ModbusScanner
         }
     }
 
+    // Starea conexiunii principale, în dreapta navigării: chenar subțire și text pe mijloc, pe verticală
+    class NavPill : Control
+    {
+        public Color Line = Color.Gray;
+
+        public NavPill()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false);
+            BackColor = SystemColors.Window; Cursor = Cursors.Hand;
+        }
+
+        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+        protected override void OnForeColorChanged(EventArgs e) { Invalidate(); base.OnForeColorChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+            using (var p = new Pen(Line)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(9, 0, Math.Max(1, Width - 16), Height), ForeColor, BackColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+        }
+    }
+
     // Un tab din bara de navigare: pictogramă, nume și, în dreapta, semnul de activitate (punct sau pastilă cu text).
     // Desenat de mână, ca să arate la fel peste tot și să nu își schimbe lățimea.
     class NavButton : RadioButton
@@ -514,7 +543,8 @@ namespace ModbusScanner
             int left = PadX, right = Width - PadX - BadgeRoom;
             int tw = TextRenderer.MeasureText(Text, Font).Width;
             int cw = tw + (HasIcon ? IconPx + IconGap : 0);
-            int x = left + Math.Max(0, (right - left - cw) / 2);
+            // fără semn: pictograma și textul la mijlocul tab-ului; cu semn: la mijlocul locului rămas
+            int x = Badge == null && !detached ? Math.Max(left, (Width - cw) / 2) : left + Math.Max(0, (right - left - cw) / 2);
             if (HasIcon)
             {
                 var img = Checked ? (icoSel ?? (icoSel = Glyphs.Make(Glyph, IconPx, Color.White))) : (icoNormal ?? (icoNormal = Glyphs.Make(Glyph, IconPx, IconColor)));

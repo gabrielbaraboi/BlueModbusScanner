@@ -1,5 +1,11 @@
 # Istoricul versiunilor
 
+## 1.9.5 – 18 decembrie 2026
+
+- Starea conexiunii din dreapta navigării, mai scurtă și pe mijloc: „● 192.168.5.143:502 · 12 / 12 OK”, „citirea oprită”.
+- Pictograma și numele stau la mijlocul tab-ului.
+- „?” încape mereu lângă starea conexiunii.
+
 ## 1.9.4 – 18 decembrie 2026 · navigarea
 
 - Grup nou UNELTE (Parser, HEX), în dreapta; DIAGNOZĂ = Trafic, Terminal.

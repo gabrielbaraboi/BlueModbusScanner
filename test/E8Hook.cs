@@ -139,7 +139,10 @@ namespace ModbusScanner { public partial class MainForm {
     K(detachedForms.Count == 0 && !NavButtonFor(4).Detached && !NavButtonFor(7).Detached, "9: la închiderea programului ferestrele separate se închid, tab-urile revin");
     K(!IsDetachable0(), "9: Citire / scriere rămâne mereu în fereastra principală");
 
-    StopPolling(); Disconnect(); sl.Stop();
+    StopPolling(); Pump(300); UpdateNavStatus();
+    K(lblNavStatus.Text.Substring(2).StartsWith("127.0.0.1:5541") && lblNavStatus.Text.EndsWith("citirea oprită") && lblNavStatus.Width <= 340
+      && SX(btnNavHelp) + btnNavHelp.Width <= SX(nav) + nav.Width, "2: conectat, citirea oprită → „" + lblNavStatus.Text + "”, încape cu „?” lângă (" + lblNavStatus.Width + " px)");
+    Disconnect(); sl.Stop();
     chkSkipDead.Checked = true;   // setările rămân între rulări: lăsăm opțiunea cum e implicit
   }
 
