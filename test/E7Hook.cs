@@ -17,6 +17,7 @@ namespace ModbusScanner { public partial class MainForm {
     if (mode == "shot") { WindowState = FormWindowState.Normal; Bounds = new Rectangle(196, 96, 1200, 780); tabs.SelectedIndex = int.Parse(Environment.GetEnvironmentVariable("XTAB") ?? "0"); Pump(800); return; }
   }
 
+  Message dummyMsg;
   int ScreenY(Control c) { return c.PointToScreen(Point.Empty).Y - PointToScreen(Point.Empty).Y; }
 
   // poziția navigării, a zonei de lucru și înălțimea ei pe fiecare tab
@@ -56,39 +57,56 @@ namespace ModbusScanner { public partial class MainForm {
     bool same; var pos = Positions(out same);
     K(same, "1500 px: navigarea / zona de lucru / înălțimea ei identice pe toate tab-urile – " + pos);
     tabs.SelectedIndex = 0; Pump(150);
-    int gapNav = ScreenY(nav) - (ScreenY(connFlow) + connFlow.Height);
-    K(gapNav >= 0 && gapNav <= 14, "Între bara Conexiune și navigare: " + gapNav + " px");
-    var bars = grid.Parent.Controls; Control top = null;
+    int gapNav = ScreenY(nav) - (ScreenY(connHost) + connHost.Height);
+    K(gapNav >= 0 && gapNav <= 14, "Între bara de sus și navigare: " + gapNav + " px");
+    Control top = null;
     foreach (Control c in grid.Parent.Controls) if (c != grid && c.Visible && c.Bottom <= grid.Top + 1 && (top == null || c.Bottom > top.Bottom)) top = c;
     int gapGrid = top == null ? -1 : grid.Top - top.Bottom;
     K(gapGrid >= 0 && gapGrid <= 14, "Între bara cu filtrul și tabel: " + gapGrid + " px");
-    int compactH = 0, fullH = connFlow.Height + connFlow.Margin.Vertical;
-    tabs.SelectedIndex = 5; Pump(200); compactH = connCompact.Height + connCompact.Margin.Vertical;
-    K(compactH == fullH, "Bara strânsă (Terminal) are aceeași înălțime ca bara întreagă: " + compactH + " / " + fullH + " px");
+
+    // ---------- 1.9.2: sus, conexiunea tab-ului ----------
+    tabs.SelectedTab = terminalPage; Pump(150);
+    K(termConnRow.Visible && termConnRow.Parent == connHost && !connFlow.Visible && cbTMode.Visible && btnTOpen.Visible, "Terminal: sus e conexiunea Terminalului (Mod, IP, Conectează)");
+    K(ScreenY(btnTOpen) < ScreenY(nav), "Terminal: butonul Conectează e deasupra navigării");
+    tabs.SelectedTab = slavePage; Pump(150);
+    K(slaveConnRow.Visible && slaveConnRow.Parent == connHost && cbSMode.Visible && btnSStart.Visible && tbSUnits.Visible && ScreenY(btnSStart) < ScreenY(nav), "Slave: sus e conexiunea Slave-ului (Mod, Port, ID-uri, Pornește slave)");
+    tabs.SelectedIndex = 7; Pump(150);
+    K(connFlow.Visible && !termConnRow.Visible && !slaveConnRow.Visible, "Parser: sus bara Conexiune principală");
+    tabs.SelectedIndex = 8; Pump(150);
+    K(connFlow.Visible, "HEX: sus bara Conexiune principală");
+    K(btnTFromMain.Text.Contains("conexiunea principală") && btnSFromMain.Text.Contains("conexiunea principală"), "Butonul „Din conexiunea principală” la Terminal și Slave");
+    var titles = new List<string>(); foreach (Control c in termConnRow.Controls) { titles.Add(c.Text); break; } foreach (Control c in slaveConnRow.Controls) { titles.Add(c.Text); break; }
+    K(titles.Count == 2 && titles[0] == "Terminal" && titles[1] == "Slave", "Barele au titlul lor: " + string.Join(", ", titles.ToArray()));
+
+    // ---------- SIMULARE ----------
+    var labels = new List<string>(); int slaveBtnIdx = -1, k = 0;
+    foreach (Control c in nav.Controls) { var rb = c as RadioButton; if (rb == null) labels.Add(c.Text); else if ((int)rb.Tag == 6) slaveBtnIdx = k; k++; }
+    K(string.Join(" ", labels.ToArray()) == "LUCRU CĂUTARE DIAGNOZĂ SIMULARE" && slaveBtnIdx == nav.Controls.Count - 1, "Navigare: LUCRU · CĂUTARE · DIAGNOZĂ · SIMULARE, Slave ultimul");
+    var seq = new List<int>(); tabs.SelectedIndex = 0;
+    for (int n = 0; n < 9; n++) { ProcessCmdKey(ref dummyMsg, Keys.Control | Keys.Tab); Pump(30); seq.Add(tabs.SelectedIndex); }
+    K(string.Join(",", seq.ConvertAll(x => x.ToString()).ToArray()) == "1,2,3,4,5,7,8,6,0", "Ctrl+Tab în ordinea din navigare: " + string.Join(",", seq.ConvertAll(x => x.ToString()).ToArray()));
+    ProcessCmdKey(ref dummyMsg, Keys.Control | Keys.Shift | Keys.Tab); Pump(30);
+    K(tabs.SelectedIndex == 6, "Ctrl+Shift+Tab de pe Citire → Slave (ultimul)");
     tabs.SelectedIndex = 0; Pump(150);
 
-    // ---------- fereastră îngustă: bara Conexiune pe două rânduri, tot aceleași poziții ----------
-    Bounds = new Rectangle(0, 0, 760, 800); Pump(500);
-    tabs.SelectedIndex = 0; Pump(200);
-    int fullNarrow = connFlow.Height;
-    K(fullNarrow > 40, "760 px: bara Conexiune pe mai multe rânduri (" + fullNarrow + " px), fără spațiu gol în plus");
+    // ---------- fereastră îngustă: barele pe mai multe rânduri, tot aceleași poziții ----------
+    Bounds = new Rectangle(0, 0, 900, 800); Pump(500);
     pos = Positions(out same);
-    K(same, "760 px: aceleași poziții pe toate tab-urile – " + pos);
-    gapNav = ScreenY(nav) - (ScreenY(connFlow) + connFlow.Height);
-    K(gapNav >= 0 && gapNav <= 14, "760 px: între bara Conexiune și navigare " + gapNav + " px");
-
-    // înapoi la lățime mare: înălțimea scade la loc
+    K(same, "900 px: aceleași poziții pe toate tab-urile – " + pos);
+    tabs.SelectedIndex = 0; Pump(200);
+    int hostNarrow = connHost.Height;
+    gapNav = ScreenY(nav) - (ScreenY(connHost) + connHost.Height);
+    K(gapNav >= 0 && gapNav <= 14, "900 px: între bara de sus și navigare " + gapNav + " px");
     Bounds = new Rectangle(0, 0, 1500, 900); Pump(500);
     tabs.SelectedIndex = 0; Pump(200);
-    K(connFlow.Height < fullNarrow, "Fereastra lărgită din nou: bara Conexiune revine pe un rând (" + connFlow.Height + " px)");
+    K(connHost.Height < hostNarrow, "Fereastra lărgită din nou: bara de sus revine pe un rând (" + connHost.Height + " < " + hostNarrow + " px)");
     pos = Positions(out same);
     K(same, "1500 px din nou: aceleași poziții – " + pos);
 
-    // pornire direct pe un tab cu bara strânsă (Terminal), fără să fi văzut bara întreagă
-    connFullHeight = 0; tabs.SelectedIndex = 6; Pump(200);
-    int est = connCompact.Height + connCompact.Margin.Vertical;
-    tabs.SelectedIndex = 0; Pump(200);
-    int real = connFlow.Height + connFlow.Margin.Vertical;
-    K(Math.Abs(est - real) <= 2, "Estimarea înălțimii barei (pornire pe Slave): " + est + " px, reală " + real + " px");
+    // pornire direct pe Slave, fără să fi văzut celelalte bare: aceeași înălțime după ce le vezi
+    tabs.SelectedTab = slavePage; Pump(200);
+    int hs = connHost.Height;
+    tabs.SelectedIndex = 0; Pump(200); tabs.SelectedTab = terminalPage; Pump(200);
+    K(Math.Abs(hs - connHost.Height) <= 2, "Pornire pe Slave: bara de sus are " + hs + " px, apoi pe Terminal " + connHost.Height + " px");
   }
 }}

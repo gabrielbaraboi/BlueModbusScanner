@@ -1,13 +1,24 @@
-﻿BlueModbus Scanner  v1.9.1   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.9.2   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.9.1.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.9.2.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.9.2:
+ - Sus sta mereu conexiunea tab-ului deschis: pe Terminal si Slave, bara lor de conexiune
+   (Mod, IP / COM, Conecteaza / Porneste slave) urca sus, in locul barei principale.
+   Pe toate celelalte tab-uri (si pe Parser, HEX) sus e bara Conexiune principala.
+ - Slave are grupul lui in navigare: LUCRU · CAUTARE · DIAGNOZA · SIMULARE.
+   Ctrl+Tab merge in ordinea din navigare.
+ - Bara de sus are aceeasi inaltime pe toate tab-urile (si pe fereastra ingusta).
+ - Butonul "Din Conexiune" de la Terminal / Slave se numeste acum "Din conexiunea principala".
+ - Daca programul pornea direct pe Terminal / Slave (ultimul tab folosit), navigarea arata
+   Citire / scriere: corectat.
 
 Nou in 1.9.1 (corectura de asezare):
  - Fara spatiul gol mare sub bara Conexiune si deasupra tabelului (pe Windows, barele de

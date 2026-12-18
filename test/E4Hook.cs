@@ -76,15 +76,17 @@ namespace ModbusScanner { public partial class MainForm {
     int s7 = 0; lock (tagsLock) foreach (var x in tags) if (x.Slave == 7) s7++;
     K(stayed && errShown != null && errShown.StartsWith("Slave ID: un număr 1…247"), "C4/A7: ID greșit → fereastra rămâne, cu „" + errShown + "”");
     K(s7 == 2, "C4: Slave ID 7 pe ambele rânduri");
-    // ---------- P4 ----------
+    // ---------- P4 (din 1.9.2: sus stă conexiunea tab-ului) ----------
     tabs.SelectedTab = ownConnPages[0]; Pump(50);
-    K(!connFlow.Visible && connCompact.Visible && lblCompactNote.Text.Contains("are conexiunea lui") && lblCompactState.Text == "neconectată", "P4: Terminal → bara strânsă: " + lblCompactState.Text + " " + lblCompactNote.Text);
+    K(!connFlow.Visible && termConnRow.Visible && termConnRow.Parent == connHost, "P4: Terminal → sus conexiunea Terminalului");
+    tabs.SelectedTab = ownConnPages[1]; Pump(50);
+    K(!connFlow.Visible && slaveConnRow.Visible && slaveConnRow.Parent == connHost, "P4: Slave → sus conexiunea Slave-ului");
     tabs.SelectedTab = noConnPages[0]; Pump(50);
-    K(connCompact.Visible && lblCompactNote.Text.Contains("nu comunică"), "P4: Parser → „nu comunică”");
+    K(connFlow.Visible && !termConnRow.Visible && !slaveConnRow.Visible, "P4: Parser → bara Conexiune principală");
     tabs.SelectedIndex = 2; Pump(50);
-    K(connFlow.Visible && !connCompact.Visible, "P4: Căutare dispozitive folosește bara → întreagă");
+    K(connFlow.Visible, "P4: Căutare dispozitive → bara Conexiune principală");
     tabs.SelectedIndex = 0; Pump(50);
-    K(connFlow.Visible && !connCompact.Visible, "P4: Citire / scriere → întreagă");
+    K(connFlow.Visible && !termConnRow.Visible, "P4: Citire / scriere → bara Conexiune principală");
     // ---------- A10 ----------
     Ui.Select(cbConn, Conn.Rtu); UpdateConnUi(); cbPort.Text = "COM7"; cbBaud.Text = "9600"; Ui.Select(cbParity, System.IO.Ports.Parity.None); cbStop.SelectedIndex = 1;
     TermFromMain();
@@ -138,7 +140,6 @@ namespace ModbusScanner { public partial class MainForm {
     Undo(); paused = 0; lock (tagsLock) foreach (var x in tags) if (x.Paused) paused++;
     K(paused == 0, "A13: pauza pe ID se anulează cu Ctrl+Z");
     StopPolling(); Disconnect(); sl.Stop();
-    UpdateCompactBar();
 
     // ---------- B11 ----------
     tabs.SelectedTab = slavePage;

@@ -95,6 +95,7 @@ namespace ModbusScanner
 
             // ---- rând 1: conexiune ----
             var r1 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            slaveConnRow = r1;   // urcă în bara de sus (AttachTabConnRows)
             cbSMode = Ui.Combo(150);
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.Tcp, "Modbus TCP (server)"));
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.RtuOverTcp, "RTU over TCP (server)"));
@@ -102,9 +103,9 @@ namespace ModbusScanner
             cbSMode.SelectedIndex = 0;
             cbSMode.SelectedIndexChanged += (s, e) => UpdateSlaveUi();
             r1.Controls.Add(Lbl("Mod:")); r1.Controls.Add(cbSMode);
-            btnSFromMain = new Button { Text = "↓ Din Conexiune", AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
+            btnSFromMain = new Button { Text = "Din conexiunea principală", AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
             btnSFromMain.Click += (s, e) => SlaveFromMain();
-            new ToolTip().SetToolTip(btnSFromMain, "Copiază setările din bara Conexiune de sus: portul COM, baud, paritatea (sau portul TCP, ca simulatorul să asculte unde se conectează bara).");
+            new ToolTip().SetToolTip(btnSFromMain, "Copiază setările conexiunii principale (bara Conexiune de pe Citire / scriere): portul COM, baud, paritatea (sau portul TCP, ca simulatorul să asculte unde se conectează bara).");
             r1.Controls.Add(btnSFromMain);
 
             pSTcp = Flow();

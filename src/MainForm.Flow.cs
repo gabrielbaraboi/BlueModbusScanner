@@ -92,74 +92,115 @@ namespace ModbusScanner
             if (empty) PlaceEmptyState();
         }
 
-        // ---------- P4: bara Conexiune pe taburile care nu o folosesc ----------
-        // Terminal și Slave au conexiunea lor, Parser și HEX nu comunică: acolo bara de sus se strânge într-un rând
-        // estompat care doar spune starea conexiunii principale, ca să nu fie două butoane „Conectează”.
+        // ---------- bara de sus: conexiunea tab-ului deschis ----------
+        // Sus stă mereu bara de conexiune pe care o folosește tab-ul: Terminal și Slave își au acolo conexiunea lor,
+        // toate celelalte (inclusiv Parser și HEX, care nu comunică) bara Conexiune principală.
+        // Zona are aceeași înălțime pe toate tab-urile: navigarea și zona de lucru nu se mută.
 
         TabPage[] ownConnPages = new TabPage[0], noConnPages = new TabPage[0];
-        FlowLayoutPanel connFlow, connCompact;
-        Label lblCompactState, lblCompactNote;
+        FlowLayoutPanel connFlow;
+        WrapFlow termConnRow, slaveConnRow;
+        Panel connHost;
+        readonly List<FlowLayoutPanel> connBars = new List<FlowLayoutPanel>();
+        bool connSyncQueued;
 
         Control WrapConnection(Control flow)
         {
             connFlow = (FlowLayoutPanel)flow;
-            var wrap = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
-            wrap.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            wrap.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            wrap.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            wrap.Controls.Add(flow, 0, 0);
-            connCompact = new WrapFlow { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Visible = false, Margin = new Padding(0, 4, 0, 8) };
-            connCompact.Controls.Add(new Label { Text = "Conexiunea principală:", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 4, 0) });
-            lblCompactState = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 12, 0) };
-            lblCompactNote = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 0), Font = new Font(Font, FontStyle.Italic) };
-            connCompact.Controls.Add(lblCompactState); connCompact.Controls.Add(lblCompactNote);
-            wrap.Controls.Add(connCompact, 0, 1);
-            connFlow.SizeChanged += (s, e) => { if (connFlow.Visible && connFlow.Height > 0) connFullHeight = connFlow.Height + connFlow.Margin.Vertical; };
+            connFlow.Dock = DockStyle.Top; connFlow.Margin = new Padding(0);
+            connHost = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(0, 0, 0, 6), Height = 40 };
+            connHost.Controls.Add(connFlow);
+            connBars.Add(connFlow);
+            connHost.Resize += (s, e) => QueueConnSync();
+            Shown += (s, e) => SyncConnHost();
+            connFlow.SizeChanged += (s, e) => QueueConnSync();
             BuildRecentButton();   // B4
             BuildLinkStats();      // B3
-            return wrap;
+            return connHost;
         }
 
-        bool CompactPage { get { return tabs != null && (Array.IndexOf(ownConnPages, tabs.SelectedTab) >= 0 || Array.IndexOf(noConnPages, tabs.SelectedTab) >= 0); } }
+        // rândul de conexiune al Terminalului / Slave-ului urcă din tab în bara de sus, cu titlul lui
+        void AttachTabConnRow(WrapFlow row, string title)
+        {
+            if (row.Parent != null) row.Parent.Controls.Remove(row);
+            var t = new Label { Text = title, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 6, 6, 0) };
+            row.Controls.Add(t); row.Controls.SetChildIndex(t, 0);
+            row.Dock = DockStyle.Top; row.Margin = new Padding(0); row.Padding = connFlow.Padding; row.Visible = false;
+            connHost.Controls.Add(row);
+            connBars.Add(row);
+            row.SizeChanged += (s, e) => QueueConnSync();
+        }
+
+        void AttachTabConnRows()
+        {
+            AttachTabConnRow(termConnRow, "Terminal");
+            AttachTabConnRow(slaveConnRow, "Slave");
+            UpdateConnBarMode();
+        }
+
+        FlowLayoutPanel ActiveConnBar
+        {
+            get
+            {
+                if (tabs != null && ownConnPages.Length == 2)
+                {
+                    if (tabs.SelectedTab == ownConnPages[0] && termConnRow != null) return termConnRow;
+                    if (tabs.SelectedTab == ownConnPages[1] && slaveConnRow != null) return slaveConnRow;
+                }
+                return connFlow;
+            }
+        }
 
         void UpdateConnBarMode()
         {
-            if (connFlow == null) return;
-            bool compact = CompactPage;
-            // bara strânsă ia exact înălțimea barei întregi: navigarea și tab-ul rămân pe aceeași poziție pe toate paginile
-            if (connFlow.Visible && connFlow.Height > 0) connFullHeight = connFlow.Height + connFlow.Margin.Vertical;
-            int fullH = connFullHeight > 0 ? connFullHeight : EstimateConnHeight();
-            int minH = Math.Max(0, fullH - connCompact.Margin.Vertical);
-            if (connCompact.MinimumSize.Height != minH) connCompact.MinimumSize = new Size(0, minH);
-            if (compact)
-            {
-                lblCompactNote.Text = Array.IndexOf(ownConnPages, tabs.SelectedTab) >= 0
-                    ? "·   Tab-ul acesta are conexiunea lui, mai jos – bara de sus nu îl afectează."
-                    : "·   Tab-ul acesta nu comunică.";
-                UpdateCompactBar();
-            }
-            if (connFlow.Visible == compact) connFlow.Visible = !compact;
-            if (connCompact.Visible != compact) connCompact.Visible = compact;
+            if (connHost == null) return;
+            var active = ActiveConnBar;
+            foreach (var b in connBars) if (b != active && b.Visible) b.Visible = false;
+            if (!active.Visible) active.Visible = true;
+            SyncConnHost();
         }
 
-        int connFullHeight;
+        void QueueConnSync()
+        {
+            if (connSyncQueued || !IsHandleCreated) return;
+            connSyncQueued = true;
+            BeginInvoke((Action)(() => { connSyncQueued = false; SyncConnHost(); }));
+        }
 
-        // înălțimea barei Conexiune pe un rând, înainte ca ea să fi fost afișată (programul pornește pe Terminal, de ex.)
-        int EstimateConnHeight()
+        // înălțimea zonei = cea mai înaltă dintre bare la lățimea de acum. Barele ascunse se măsoară și ele
+        // (arătate o clipă, fără desenare), ca zona să nu se schimbe când treci de pe un tab pe altul.
+        void SyncConnHost()
+        {
+            if (connHost == null) return;
+            int w = connHost.ClientSize.Width;
+            if (w <= 0) return;
+            var active = ActiveConnBar;
+            int h = 0;
+            connHost.SuspendLayout();
+            try
+            {
+                foreach (var b in connBars)
+                {
+                    bool show = b != active && !b.Visible && connHost.Visible;
+                    if (show) b.Visible = true;
+                    int bh = connHost.Visible ? b.GetPreferredSize(new Size(w, 0)).Height : EstimateRowHeight(b);
+                    if (show) b.Visible = false;
+                    h = Math.Max(h, bh);
+                }
+            }
+            finally { connHost.ResumeLayout(false); }
+            h += connHost.Padding.Vertical;
+            if (connHost.Height != h) connHost.Height = h;
+            else connHost.PerformLayout();
+        }
+
+        // înălțimea unei bare pe un singur rând, înainte ca ea să fi fost afișată
+        static int EstimateRowHeight(FlowLayoutPanel bar)
         {
             int h = 0;
-            foreach (Control c in connFlow.Controls)
+            foreach (Control c in bar.Controls)
                 if (!(c is Panel)) h = Math.Max(h, c.GetPreferredSize(Size.Empty).Height + c.Margin.Vertical);
-            return h + connFlow.Padding.Vertical + connFlow.Margin.Vertical;
-        }
-
-        void UpdateCompactBar()
-        {
-            if (connCompact == null || !connCompact.Visible && !CompactPage) return;
-            string txt = Connected ? lblConn.Text : "neconectată";
-            var col = Connected ? lblConn.ForeColor : Ui.Muted;
-            if (lblCompactState.Text != txt) lblCompactState.Text = txt;
-            if (lblCompactState.ForeColor != col) lblCompactState.ForeColor = col;
+            return h + bar.Padding.Vertical;
         }
 
         // ---------- A12: „Rânduri ▾” – meniul de click dreapta, și pentru cine nu folosește click dreapta ----------
@@ -378,14 +419,15 @@ namespace ModbusScanner
         readonly List<RadioButton> navButtons = new List<RadioButton>();
         bool navSync;
 
-        static readonly string[] NavGroupNames = { "Lucru", "Căutare", "Diagnoză" };
+        static readonly string[] NavGroupNames = { "Lucru", "Căutare", "Diagnoză", "Simulare" };
         static readonly string[] NavGroupTips =
         {
             "Ce folosești zilnic: citești, scrii, urmărești pe grafic și loghezi.",
             "Când nu știi încă setările sau adresele: găsește dispozitivele de pe linie și registrele care răspund.",
-            "Când ceva nu merge: cadrele pe fir, terminal brut, simulator slave, decodor de cadre, convertor HEX."
+            "Când ceva nu merge: cadrele pe fir, terminal brut, decodor de cadre, convertor HEX.",
+            "Programul se dă drept echipament Modbus (slave): testezi un SCADA, un HMI sau un PLC fără aparatul real."
         };
-        static readonly int[][] NavGroupTabs = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5, 6, 7, 8 } };
+        static readonly int[][] NavGroupTabs = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5, 7, 8 }, new[] { 6 } };
         static readonly string[] NavNames = { "Citire / scriere", "Grafic și logare", "Dispozitive", "Registre", "Trafic", "Terminal", "Slave", "Parser", "HEX" };
 
         Control WrapTabsWithNav()
@@ -430,10 +472,24 @@ namespace ModbusScanner
             tabs.SizeMode = TabSizeMode.Fixed;
             tabs.ItemSize = new Size(0, 1);
             tabs.SelectedIndexChanged += (s, e) => SyncNav();
+            // tab-ul salvat se alege înainte ca fereastra să existe, când TabControl nu anunță schimbarea:
+            // la afișare, navigarea și bara de sus se potrivesc cu tab-ul deschis
+            Shown += (s, e) => { SyncNav(); UpdateConnBarMode(); };
             body.Controls.Add(nav, 0, 0);
             body.Controls.Add(tabs, 0, 1);
             SyncNav();
             return body;
+        }
+
+        // Ctrl+Tab / Ctrl+Shift+Tab: în ordinea din navigare (Slave e ultimul, la SIMULARE)
+        void NavStep(int dir)
+        {
+            var order = new List<int>();
+            foreach (var g in NavGroupTabs) foreach (int i in g) if (i < tabs.TabPages.Count) order.Add(i);
+            if (order.Count == 0) return;
+            int k = order.IndexOf(tabs.SelectedIndex);
+            k = k < 0 ? 0 : (k + dir + order.Count) % order.Count;
+            tabs.SelectedIndex = order[k];
         }
 
         void SyncNav()

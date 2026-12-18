@@ -29,7 +29,7 @@ namespace ModbusScanner
             R("Caută", '\uE721'), R("Despre", '\uE946'), R("Citire ▾", '\uE713'),
             R("Rânduri", '\uE8FD'), R("Afișaj mare", '\uE7F4'), R("Coloane", '\uE8FD'),
             R("Folosește și conectează", '\uE71B'), R("Conectează", '\uE71B'), R("Deconectează", '\uE71B'),
-            R("Din Conexiune", '\uE896'), R("Parser", '\uE72A'), R("Terminal", '\uE72A'),
+            R("Din conexiunea principală", '\uE896'), R("Parser", '\uE72A'), R("Terminal", '\uE72A'),
             R("Anulează", '\uE7A7'), R("Pune pe pauză", '\uE769'), R("Refă", '\uE7A6'), R("Jurnalul", '\uE81C'), R("Istoric", '\uE81C'),
         };
 

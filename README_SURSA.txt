@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.9.1 - cod sursa
+BlueModbus Scanner v1.9.2 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -22,14 +22,15 @@ STRUCTURA
                           conexiuni recente, conexiunea in sablon (cu simulatorul slave)
               E6Hook.cs = teste 1.9.0 (etapa 6): interval de citire pe rand, afisaj mare,
                           navigarea grupata pe LUCRU / CAUTARE / DIAGNOZA
-              E7Hook.cs = teste 1.9.1: asezarea - fara spatii goale, aceleasi pozitii pe toate tab-urile,
-                          fereastra ingusta / lata (WrapFlow din Dialogs.cs)
+              E7Hook.cs = teste 1.9.1 - 1.9.2: asezarea - fara spatii goale, aceleasi pozitii pe toate
+                          tab-urile, fereastra ingusta / lata (WrapFlow din Dialogs.cs); bara de sus a
+                          Terminalului / Slave-ului, grupul SIMULARE, Ctrl+Tab in ordinea navigarii
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.9.1.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.9.2.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -54,7 +55,7 @@ FISIERELE DIN src\
                           salvarea automata si semnalul "lista s-a schimbat" (Persist),
                           bara de stare, istoricul si starea legaturii (Status),
                           Foloseste si conecteaza / Enter / tabel gol / port ocupat /
-                          navigarea grupata pe tab-uri (Flow),
+                          navigarea grupata pe tab-uri / bara de sus a fiecarui tab (Flow),
                           FC16, statistici, conexiuni recente, conexiunea in sablon (Links),
                           afisajul mare pentru valori (BigDisplay)
 

@@ -63,6 +63,7 @@ namespace ModbusScanner
 
             // ---- rand 1: conexiune ----
             var r1 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            termConnRow = r1;   // urcă în bara de sus (AttachTabConnRows)
             cbTMode = Ui.Combo(110);
             cbTMode.Items.Add(new Item<TermMode>(TermMode.TcpClient, "TCP Client"));
             cbTMode.Items.Add(new Item<TermMode>(TermMode.TcpServer, "TCP Server"));
@@ -71,9 +72,9 @@ namespace ModbusScanner
             cbTMode.SelectedIndex = 0;
             cbTMode.SelectedIndexChanged += (s, e) => UpdateTermUi();
             r1.Controls.Add(Lbl("Mod:")); r1.Controls.Add(cbTMode);
-            btnTFromMain = new Button { Text = "↓ Din Conexiune", AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
+            btnTFromMain = new Button { Text = "Din conexiunea principală", AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
             btnTFromMain.Click += (s, e) => TermFromMain();
-            new ToolTip().SetToolTip(btnTFromMain, "Copiază setările din bara Conexiune de sus: portul COM, baud, paritatea (sau IP-ul și portul TCP).");
+            new ToolTip().SetToolTip(btnTFromMain, "Copiază setările conexiunii principale (bara Conexiune de pe Citire / scriere): portul COM, baud, paritatea (sau IP-ul și portul TCP).");
             r1.Controls.Add(btnTFromMain);
 
             pTClient = Flow();

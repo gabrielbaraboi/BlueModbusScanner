@@ -85,6 +85,7 @@ namespace ModbusScanner
             tabs.TabPages.Add(pParser);
             tabs.TabPages.Add(pHex);
             ownConnPages = new[] { pTerm, pSlave }; noConnPages = new[] { pParser, pHex };
+            AttachTabConnRows();   // Terminal și Slave: conexiunea lor sus, în locul barei principale
             tabs.SelectedIndexChanged += (s, e) => UpdateConnBarMode();
             var body = WrapTabsWithNav();   // C2: taburile grupate pe flux
             root.Controls.Add(body, 0, 1);
@@ -95,7 +96,7 @@ namespace ModbusScanner
             poller.CycleDone += OnCycleDone;
 
             uiTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateCompactBar(); UpdateLinkStats(); };
+            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateLinkStats(); };
             uiTimer.Start();
 
             InitAutoSave();

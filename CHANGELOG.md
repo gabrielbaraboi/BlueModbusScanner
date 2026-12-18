@@ -1,5 +1,12 @@
 # Istoricul versiunilor
 
+## 1.9.2 – 18 decembrie 2026
+
+- Sus stă mereu conexiunea tab-ului: pe Terminal și Slave bara lor (Mod, IP / COM, Conectează / Pornește slave) urcă în locul celei principale.
+- Slave are grupul lui, SIMULARE; Ctrl+Tab merge în ordinea din navigare.
+- „Din Conexiune” devine „Din conexiunea principală”.
+- Corectat: pornit direct pe Terminal / Slave, navigarea arăta Citire / scriere.
+
 ## 1.9.1 – 18 decembrie 2026
 
 - Fără spațiul gol mare de sub bara Conexiune și de deasupra tabelului (barele erau măsurate greșit pe Windows).

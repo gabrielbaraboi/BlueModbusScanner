@@ -114,11 +114,12 @@ namespace ModbusScanner { public partial class MainForm {
     // ---------- C2: taburi grupate ----------
     K(navButtons.Count == 9 && tabs.ItemSize.Height <= 1, "C2: 9 taburi în rândul de navigare, antetul vechi ascuns");
     int labels = 0; foreach (Control c in nav.Controls) if (c is Label) labels++;
-    K(labels == 3, "C2: trei grupuri: Lucru · Căutare · Diagnoză");
+    K(labels == 4, "C2: patru grupuri: Lucru · Căutare · Diagnoză · Simulare (din 1.9.2)");
     navButtons[3].Checked = true; Pump(50);
     K(tabs.SelectedIndex == 3, "C2: click pe „Registre” → tabul Căutare registre");
     tabs.SelectedIndex = 6; Pump(50);
-    K(navButtons[6].Checked && !navButtons[3].Checked && navButtons[6].Text == "Slave", "C2: tabul schimbat din cod → navigarea urmează");
+    RadioButton slaveBtn = null; foreach (var b in navButtons) if ((int)b.Tag == 6) slaveBtn = b;
+    K(slaveBtn != null && slaveBtn.Checked && !navButtons[3].Checked && slaveBtn.Text == "Slave", "C2: tabul schimbat din cod → navigarea urmează");
     tabs.SelectedIndex = 0;
     lock (tagsLock) tags.Clear(); RebuildGrid(); SaveAutoList();
   }

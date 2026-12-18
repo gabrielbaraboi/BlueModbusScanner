@@ -394,6 +394,8 @@ namespace ModbusScanner
                 case Keys.F6: if (readTab || !poller.Running) { ReadOnce(); return true; } return false;
                 case Keys.Control | Keys.S: SaveCurrent(); return true;
                 case Keys.F11: ShowBigDisplay(); return true;
+                case Keys.Control | Keys.Tab: NavStep(+1); return true;
+                case Keys.Control | Keys.Shift | Keys.Tab: NavStep(-1); return true;
                 case Keys.Control | Keys.Shift | Keys.S: SaveTemplate(); return true;
                 case Keys.Control | Keys.O: tabs.SelectedIndex = 0; ShowOpenMenu(btnOpenList); return true;
                 case Keys.Control | Keys.F:
