@@ -65,11 +65,9 @@ namespace ModbusScanner
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(root);
 
-            root.Controls.Add(WrapConnection(BuildConnection()), 0, 0);
-            var btnAbout = new Button { Text = "ⓘ Despre", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(6, 3, 0, 0) };
-            btnAbout.Click += (s, e) => ShowAbout();
-            new ToolTip().SetToolTip(btnAbout, "Versiune, autor, manual (F1)");
-            root.Controls.Add(btnAbout, 1, 0);
+            var top = WrapConnection(BuildConnection());
+            root.Controls.Add(top, 0, 0);
+            root.SetColumnSpan(top, 2);   // „Despre” e acum „?” în capătul navigării
             KeyPreview = true;
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowAbout(); } };
 
@@ -96,7 +94,7 @@ namespace ModbusScanner
             poller.CycleDone += OnCycleDone;
 
             uiTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateLinkStats(); };
+            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateLinkStats(); UpdateNavStatus(); UpdateNavBadges(); };
             uiTimer.Start();
 
             InitAutoSave();
@@ -112,6 +110,7 @@ namespace ModbusScanner
             UpdateTitle();
             Shown += (s, e) => { if (!string.IsNullOrEmpty(StartupFile)) OpenAnyFile(StartupFile); };
             FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); if (client != null) client.Close(); ShutdownTerminal(); StopSlave(); };
+            FormClosing += (s, e) => CloseDetachedWindows();   // după salvarea setărilor (care țin minte ferestrele separate)
             DebugInit();
             TermInit();
             Glyphs.ApplyAll(this);            // B10: aceleași pictograme pentru aceleași acțiuni
@@ -1115,6 +1114,7 @@ namespace ModbusScanner
                 SaveAddSettings(d);
                 SaveLinkSettings(d);
                 SaveBigSettings(d);
+                SaveNavSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1163,6 +1163,7 @@ namespace ModbusScanner
             LoadAddSettings(d);
             LoadLinkSettings(d);
             LoadBigSettings(d);
+            LoadNavSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

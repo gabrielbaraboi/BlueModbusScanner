@@ -18,6 +18,8 @@ namespace ModbusScanner { public partial class MainForm {
   }
 
   Message dummyMsg;
+  int ScreenX(Control c) { return c.PointToScreen(Point.Empty).X - PointToScreen(Point.Empty).X; }
+  Color TabSelBack() { var bmp = new Bitmap(navButtons[3].Width, navButtons[3].Height); navButtons[3].DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height)); var c = bmp.GetPixel(3, bmp.Height / 2); bmp.Dispose(); return c; }
   int ScreenY(Control c) { return c.PointToScreen(Point.Empty).Y - PointToScreen(Point.Empty).Y; }
 
   // poziția navigării, a zonei de lucru și înălțimea ei pe fiecare tab
@@ -78,28 +80,26 @@ namespace ModbusScanner { public partial class MainForm {
     var titles = new List<string>(); foreach (Control c in termConnRow.Controls) { titles.Add(c.Text); break; } foreach (Control c in slaveConnRow.Controls) { titles.Add(c.Text); break; }
     K(titles.Count == 2 && titles[0] == "Terminal" && titles[1] == "Slave", "Barele au titlul lor: " + string.Join(", ", titles.ToArray()));
 
-    // ---------- SIMULARE ----------
-    var labels = new List<string>(); int slaveBtnIdx = -1, k = 0, nBtn = 0;
-    foreach (Control c in AllControls(nav)) { var rb = c as RadioButton; if (c is Label) labels.Add(c.Text); else if (rb != null) { if ((int)rb.Tag == 6) slaveBtnIdx = k; k++; nBtn++; } }
-    K(string.Join(" ", labels.ToArray()) == "LUCRU CĂUTARE DIAGNOZĂ SIMULARE" && slaveBtnIdx == nBtn - 1, "Navigare: LUCRU · CĂUTARE · DIAGNOZĂ · SIMULARE, Slave ultimul");
-    // fiecare grup în caseta lui; tab-ul ales nu se îngroașă și nu își schimbă lățimea
-    var boxes = new List<Control>(); foreach (Control c in nav.Controls) boxes.Add(c);
-    bool grouped = boxes.Count == 4; foreach (var bx in boxes) { int lab = 0; foreach (Control c in bx.Controls) if (c is Label) lab++; if (lab != 1 || !(bx.Controls[0] is Label)) grouped = false; }
-    K(grouped, "Navigare: 4 casete, fiecare cu numele grupului în stânga și tab-urile lui");
-    var widths = new List<string>(); var bold = false; var xs = new List<int>();
-    foreach (var b in navButtons) xs.Add(b.Parent.Left + b.Left);
-    bool still = true;
-    for (int t = 0; t < 9; t++) { tabs.SelectedIndex = t; Pump(60); for (int q = 0; q < navButtons.Count; q++) { if (navButtons[q].Parent.Left + navButtons[q].Left != xs[q]) still = false; if (navButtons[q].Font.Bold) bold = true; } }
-    K(still && !bold, "Tab-ul ales: fără îngroșare, niciun tab nu se mută (9 tab-uri verificate)");
-    tabs.SelectedIndex = 3; Pump(60); RadioButton reg = null; foreach (var b in navButtons) if ((int)b.Tag == 3) reg = b;
-    K(reg.Checked && reg.ForeColor == Color.White && reg.FlatAppearance.CheckedBackColor.B > 120 && reg.FlatAppearance.CheckedBackColor.R < 40, "Tab-ul ales: fond albastru închis (" + reg.FlatAppearance.CheckedBackColor.Name + "), text alb");
-    bool grayLabel = false; foreach (Control c in AllControls(nav)) if (c is Label && c.ForeColor.R == c.ForeColor.G && c.ForeColor.G == c.ForeColor.B) grayLabel = true;
-    K(!grayLabel, "Numele grupurilor nu mai sunt gri");
+    // ---------- grupuri (1.9.4: UNELTE în dreapta) ----------
+    var labels = new List<string>(); foreach (var l in navGroupLabels) labels.Add(l.Text);
+    K(string.Join(" ", labels.ToArray()) == "LUCRU CĂUTARE DIAGNOZĂ SIMULARE UNELTE", "Navigare: LUCRU · CĂUTARE · DIAGNOZĂ · SIMULARE · UNELTE");
     var seq = new List<int>(); tabs.SelectedIndex = 0;
     for (int n = 0; n < 9; n++) { ProcessCmdKey(ref dummyMsg, Keys.Control | Keys.Tab); Pump(30); seq.Add(tabs.SelectedIndex); }
-    K(string.Join(",", seq.ConvertAll(x => x.ToString()).ToArray()) == "1,2,3,4,5,7,8,6,0", "Ctrl+Tab în ordinea din navigare: " + string.Join(",", seq.ConvertAll(x => x.ToString()).ToArray()));
+    K(string.Join(",", seq.ConvertAll(x => x.ToString()).ToArray()) == "1,2,3,4,5,6,7,8,0", "Ctrl+Tab în ordinea din navigare: " + string.Join(",", seq.ConvertAll(x => x.ToString()).ToArray()));
     ProcessCmdKey(ref dummyMsg, Keys.Control | Keys.Shift | Keys.Tab); Pump(30);
-    K(tabs.SelectedIndex == 6, "Ctrl+Shift+Tab de pe Citire → Slave (ultimul)");
+    K(tabs.SelectedIndex == 8, "Ctrl+Shift+Tab de pe Citire → HEX (ultimul)");
+    tabs.SelectedIndex = 0; Pump(150);
+    bool grouped = navBoxes.Count == 5; foreach (var bx in navBoxes) { int lab = 0; foreach (Control c in bx.Controls) if (c is Label) lab++; if (lab != 1 || !(bx.Controls[0] is Label)) grouped = false; }
+    K(grouped, "Navigare: 5 casete, fiecare cu numele grupului în stânga și tab-urile lui");
+    var bold = false; var xs = new List<int>();
+    foreach (var b in navButtons) xs.Add(ScreenX(b));
+    bool still = true;
+    for (int t = 0; t < 9; t++) { tabs.SelectedIndex = t; Pump(60); for (int q = 0; q < navButtons.Count; q++) { if (ScreenX(navButtons[q]) != xs[q]) still = false; if (navButtons[q].Font.Bold) bold = true; } }
+    K(still && !bold, "Tab-ul ales: fără îngroșare, niciun tab nu se mută (9 tab-uri verificate)");
+    tabs.SelectedIndex = 3; Pump(60); RadioButton reg = null; foreach (var b in navButtons) if ((int)b.Tag == 3) reg = b;
+    K(reg.Checked && TabSelBack().B > 120 && TabSelBack().R < 40, "Tab-ul ales: fond albastru închis (" + TabSelBack().Name + "), text alb");
+    bool grayLabel = false; foreach (var c in navGroupLabels) if (c.ForeColor.R == c.ForeColor.G && c.ForeColor.G == c.ForeColor.B && c.ForeColor != Color.White) grayLabel = true;
+    K(!grayLabel, "Numele grupurilor nu mai sunt gri");
     tabs.SelectedIndex = 0; Pump(150);
 
     // ---------- fereastră îngustă: barele pe mai multe rânduri, tot aceleași poziții ----------

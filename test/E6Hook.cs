@@ -113,8 +113,8 @@ namespace ModbusScanner { public partial class MainForm {
 
     // ---------- C2: taburi grupate ----------
     K(navButtons.Count == 9 && tabs.ItemSize.Height <= 1, "C2: 9 taburi în rândul de navigare, antetul vechi ascuns");
-    int labels = 0; foreach (Control c in AllControls(nav)) if (c is Label) labels++;
-    K(labels == 4, "C2: patru grupuri: Lucru · Căutare · Diagnoză · Simulare (din 1.9.2)");
+    int labels = navGroupLabels.Count;
+    K(labels == 5, "C2: cinci grupuri: Lucru · Căutare · Diagnoză · Simulare · Unelte (din 1.9.4)");
     navButtons[3].Checked = true; Pump(50);
     K(tabs.SelectedIndex == 3, "C2: click pe „Registre” → tabul Căutare registre");
     tabs.SelectedIndex = 6; Pump(50);

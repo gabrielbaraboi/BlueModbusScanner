@@ -1,5 +1,14 @@
 # Istoricul versiunilor
 
+## 1.9.4 – 18 decembrie 2026 · navigarea
+
+- Grup nou UNELTE (Parser, HEX), în dreapta; DIAGNOZĂ = Trafic, Terminal.
+- Starea conexiunii principale în capătul navigării, vizibilă pe orice tab; click = Citire / scriere.
+- Semne pe tab-uri: erori pe Citire, logare pe Grafic, procent la căutări, Terminal conectat, Slave pornit cu numărul de mastere.
+- Grupul tab-ului deschis cu chenar albastru dublu; pictograme pe tab-uri.
+- Orice tab (în afară de Citire / scriere) se poate muta într-o fereastră separată; ferestrele se redeschid la pornire.
+- „Despre” devine „?” în capătul navigării.
+
 ## 1.9.3 – 18 decembrie 2026
 
 - Fiecare grup din navigare într-o casetă cu chenar, cu numele scris închis, nu gri.

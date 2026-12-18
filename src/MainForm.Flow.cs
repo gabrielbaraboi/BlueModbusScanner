@@ -144,8 +144,8 @@ namespace ModbusScanner
             {
                 if (tabs != null && ownConnPages.Length == 2)
                 {
-                    if (tabs.SelectedTab == ownConnPages[0] && termConnRow != null) return termConnRow;
-                    if (tabs.SelectedTab == ownConnPages[1] && slaveConnRow != null) return slaveConnRow;
+                    if (tabs.SelectedTab == ownConnPages[0] && termConnRow != null && termConnRow.Parent == connHost) return termConnRow;
+                    if (tabs.SelectedTab == ownConnPages[1] && slaveConnRow != null && slaveConnRow.Parent == connHost) return slaveConnRow;
                 }
                 return connFlow;
             }
@@ -155,7 +155,7 @@ namespace ModbusScanner
         {
             if (connHost == null) return;
             var active = ActiveConnBar;
-            foreach (var b in connBars) if (b != active && b.Visible) b.Visible = false;
+            foreach (var b in connBars) if (b != active && b.Visible && b.Parent == connHost) b.Visible = false;
             if (!active.Visible) active.Visible = true;
             SyncConnHost();
         }
@@ -181,6 +181,7 @@ namespace ModbusScanner
             {
                 foreach (var b in connBars)
                 {
+                    if (b.Parent != connHost) continue;   // bara unui tab mutat în fereastră separată
                     bool show = b != active && !b.Visible && connHost.Visible;
                     if (show) b.Visible = true;
                     int bh = connHost.Visible ? b.GetPreferredSize(new Size(w, 0)).Height : EstimateRowHeight(b);
@@ -409,130 +410,6 @@ namespace ModbusScanner
             foreach (DataGridViewColumn c in gridSlave.Columns) c.HeaderCell.SortGlyphDirection = SortOrder.None;
             gridSlave.Columns[col].HeaderCell.SortGlyphDirection = slaveSortDesc ? SortOrder.Descending : SortOrder.Ascending;
             Notify("Slave: sortat după " + gridSlave.Columns[col].HeaderText + "  (Ctrl+Z = anulează)", Lv.Ok, false);
-        }
-
-        // ---------- C2: taburile grupate pe flux ----------
-        // Un singur rând de navigare, cu cele 9 taburi în trei grupuri: Lucru · Căutare · Diagnoză.
-        // Nimic nu dispare și ordinea rămâne; antetul vechi al taburilor se ascunde (Ctrl+Tab merge în continuare).
-
-        FlowLayoutPanel nav;
-        readonly List<RadioButton> navButtons = new List<RadioButton>();
-        bool navSync;
-
-        static readonly string[] NavGroupNames = { "Lucru", "Căutare", "Diagnoză", "Simulare" };
-        static readonly string[] NavGroupTips =
-        {
-            "Ce folosești zilnic: citești, scrii, urmărești pe grafic și loghezi.",
-            "Când nu știi încă setările sau adresele: găsește dispozitivele de pe linie și registrele care răspund.",
-            "Când ceva nu merge: cadrele pe fir, terminal brut, decodor de cadre, convertor HEX.",
-            "Programul se dă drept echipament Modbus (slave): testezi un SCADA, un HMI sau un PLC fără aparatul real."
-        };
-        static readonly Color NavSelBack = Color.FromArgb(0, 90, 158);       // tab ales: albastru închis, text alb
-        static readonly Color NavHoverBack = Color.FromArgb(220, 232, 246);
-        static readonly Color NavGroupBack = Color.FromArgb(228, 235, 244);  // celula cu numele grupului
-        static readonly Color NavGroupText = Color.FromArgb(25, 55, 95);
-        static readonly Color NavLine = Color.FromArgb(140, 160, 185);       // chenarul grupului
-        static readonly int[][] NavGroupTabs = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5, 7, 8 }, new[] { 6 } };
-        static readonly string[] NavNames = { "Citire / scriere", "Grafic și logare", "Dispozitive", "Registre", "Trafic", "Terminal", "Slave", "Parser", "HEX" };
-
-        Control WrapTabsWithNav()
-        {
-            var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            nav = new WrapFlow { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 4) };
-            var tip = new ToolTip { AutoPopDelay = 12000 };
-            // fiecare grup e o casetă cu chenar: în stânga numele grupului, apoi tab-urile lui.
-            // Tab-ul ales: fond albastru închis, text alb, aceeași grosime a literelor – nimic nu se mută.
-            var groupFont = new Font(Font.FontFamily, 7.5f, FontStyle.Bold);
-            int h = TextRenderer.MeasureText("Ag", Font).Height + 10;
-            for (int g = 0; g < NavGroupNames.Length; g++)
-            {
-                var box = new FlowLayoutPanel
-                {
-                    AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(1),
-                    Margin = new Padding(0, 2, 10, 2), BackColor = SystemColors.Window
-                };
-                var name = NavGroupNames[g].ToUpperInvariant();
-                var gl = new Label
-                {
-                    Text = name, AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Font = groupFont,
-                    ForeColor = NavGroupText, BackColor = NavGroupBack, Margin = new Padding(0, 0, 1, 0),
-                    Size = new Size(TextRenderer.MeasureText(name, groupFont).Width + 14, h)
-                };
-                tip.SetToolTip(gl, NavGroupTips[g]);
-                box.Controls.Add(gl);
-                foreach (int idx in NavGroupTabs[g])
-                {
-                    if (idx >= tabs.TabPages.Count) continue;
-                    var b = new RadioButton
-                    {
-                        Text = NavNames[idx], Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, AutoSize = false, Tag = idx,
-                        Margin = new Padding(0), Padding = new Padding(0), TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand,
-                        UseVisualStyleBackColor = false, BackColor = SystemColors.Window, ForeColor = SystemColors.ControlText,
-                        // lățimea se socotește pe textul îngroșat: chiar dacă fontul s-ar schimba, vecinii nu se mută
-                        Size = new Size(TextRenderer.MeasureText(NavNames[idx], new Font(Font, FontStyle.Bold)).Width + 22, h)
-                    };
-                    b.FlatAppearance.BorderSize = 0;
-                    b.FlatAppearance.CheckedBackColor = NavSelBack;
-                    b.FlatAppearance.MouseOverBackColor = NavHoverBack;
-                    b.FlatAppearance.MouseDownBackColor = NavHoverBack;
-                    b.CheckedChanged += (s, e) =>
-                    {
-                        var rb = (RadioButton)s;
-                        rb.ForeColor = rb.Checked ? Color.White : SystemColors.ControlText;
-                        rb.BackColor = rb.Checked ? NavSelBack : SystemColors.Window;   // și unde CheckedBackColor nu e respectat
-                        rb.FlatAppearance.MouseOverBackColor = rb.Checked ? NavSelBack : NavHoverBack;
-                        rb.FlatAppearance.MouseDownBackColor = rb.FlatAppearance.MouseOverBackColor;
-                        if (rb.Checked && !navSync) tabs.SelectedIndex = (int)rb.Tag;
-                    };
-                    tip.SetToolTip(b, NavGroupNames[g] + " › " + tabs.TabPages[idx].Text + "   (Ctrl+Tab = tabul următor)");
-                    navButtons.Add(b);
-                    box.Controls.Add(b);
-                }
-                // chenarul grupului și linia dintre numele grupului și tab-uri
-                box.Paint += (s, e) =>
-                {
-                    var p = (Control)s;
-                    using (var pen = new Pen(NavLine))
-                    {
-                        e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
-                        if (p.Controls.Count > 0) { int x = p.Controls[0].Right; e.Graphics.DrawLine(pen, x, 0, x, p.Height - 1); }
-                    }
-                };
-                nav.Controls.Add(box);
-            }
-            // antetul TabControl-ului devine 1 pixel: navigarea de mai sus îl înlocuiește
-            tabs.Appearance = TabAppearance.FlatButtons;
-            tabs.SizeMode = TabSizeMode.Fixed;
-            tabs.ItemSize = new Size(0, 1);
-            tabs.SelectedIndexChanged += (s, e) => SyncNav();
-            // tab-ul salvat se alege înainte ca fereastra să existe, când TabControl nu anunță schimbarea:
-            // la afișare, navigarea și bara de sus se potrivesc cu tab-ul deschis
-            Shown += (s, e) => { SyncNav(); UpdateConnBarMode(); };
-            body.Controls.Add(nav, 0, 0);
-            body.Controls.Add(tabs, 0, 1);
-            SyncNav();
-            return body;
-        }
-
-        // Ctrl+Tab / Ctrl+Shift+Tab: în ordinea din navigare (Slave e ultimul, la SIMULARE)
-        void NavStep(int dir)
-        {
-            var order = new List<int>();
-            foreach (var g in NavGroupTabs) foreach (int i in g) if (i < tabs.TabPages.Count) order.Add(i);
-            if (order.Count == 0) return;
-            int k = order.IndexOf(tabs.SelectedIndex);
-            k = k < 0 ? 0 : (k + dir + order.Count) % order.Count;
-            tabs.SelectedIndex = order[k];
-        }
-
-        void SyncNav()
-        {
-            navSync = true;
-            try { foreach (var b in navButtons) { bool on = (int)b.Tag == tabs.SelectedIndex; if (b.Checked != on) b.Checked = on; } }
-            finally { navSync = false; }
         }
 
         // ---------- A2: Folosește și conectează ----------

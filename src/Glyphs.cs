@@ -13,7 +13,8 @@ namespace ModbusScanner
     {
         static Font iconFont;
         static bool tried;
-        public static string ForceFont = null;   // doar pentru teste
+        static string forceFont;
+        public static string ForceFont { get { return forceFont; } set { forceFont = value; tried = false; iconFont = null; } }   // doar pentru teste
 
         // acțiune → glif; regula se aplică după textul butonului / meniului, fără simbolurile de la început
         static readonly KeyValuePair<string, char>[] Rules =

@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.9.3 - cod sursa
+BlueModbus Scanner v1.9.4 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -26,12 +26,14 @@ STRUCTURA
                           tab-urile, fereastra ingusta / lata (WrapFlow din Dialogs.cs); bara de sus a
                           Terminalului / Slave-ului, grupul SIMULARE, Ctrl+Tab in ordinea navigarii,
                           casetele grupurilor, tab-ul ales fara ingrosare
+              E8Hook.cs = teste 1.9.4: navigarea - UNELTE, starea conexiunii, semne de activitate,
+                          erori, grupul activ, pictograme, tab-uri in fereastra separata, "?"
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.9.3.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.9.4.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -56,7 +58,8 @@ FISIERELE DIN src\
                           salvarea automata si semnalul "lista s-a schimbat" (Persist),
                           bara de stare, istoricul si starea legaturii (Status),
                           Foloseste si conecteaza / Enter / tabel gol / port ocupat /
-                          navigarea grupata pe tab-uri / bara de sus a fiecarui tab (Flow),
+                          bara de sus a fiecarui tab (Flow),
+                          navigarea: grupuri, semne, starea conexiunii, ferestre separate (Nav),
                           FC16, statistici, conexiuni recente, conexiunea in sablon (Links),
                           afisajul mare pentru valori (BigDisplay)
 
