@@ -92,7 +92,7 @@ namespace ModbusScanner
             poller.CycleDone += OnCycleDone;
 
             uiTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateCompactBar(); };
+            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateCompactBar(); UpdateLinkStats(); };
             uiTimer.Start();
 
             InitAutoSave();
@@ -323,6 +323,8 @@ namespace ModbusScanner
                     connDescription = s.Describe();
                     connSettings = s;
                     ResetLinkTracking();
+                    poller.ResetStats();   // B3: statisticile pornesc de la conectare
+                    AddRecent(s);          // B4
                     UpdateLinkStatus();   // „Port deschis” până la primul răspuns, apoi „Comunică”
                     Notify(s.Type == Conn.Rtu ? "Port deschis: " + s.Describe() + " – aștept primul răspuns de la aparat." : "Conectat: " + s.Describe());
                     UpdateTitle();
@@ -567,7 +569,8 @@ namespace ModbusScanner
             r.Cells[ColType].Value = Codec.Name(t.Type);
             bool bit = AreaInfo.IsBit(t.Area);
             SetOrderCell(r.Cells[ColOrder] as DataGridViewComboBoxCell, bit ? DataType.Bool : t.Type, t.Order);
-            r.Cells[ColScale].Value = bit ? "—" : t.Scale.ToString("R", CultureInfo.InvariantCulture);
+            r.Cells[ColScale].Value = bit ? "—" : Scaling.Show(t);
+            r.Cells[ColScale].ToolTipText = bit ? "" : Scaling.Help;
             r.Cells[ColType].ReadOnly = bit;
             r.Cells[ColOrder].ReadOnly = bit;
             r.Cells[ColScale].ReadOnly = bit;
@@ -758,7 +761,10 @@ namespace ModbusScanner
                     break;
                 case ColScale:
                     double d;
-                    if (!AreaInfo.IsBit(t.Area) && TryParseScale(v, out d)) t.Scale = d; else { ok = false; cellError = "Scală: un număr diferit de 0 (ex. 0.1), sau „/10”."; }
+                    double off; string range;
+                    if (v.Trim() == Scaling.Show(t)) break;   // neschimbat
+                    if (!AreaInfo.IsBit(t.Area) && Scaling.TryParse(v, out d, out off, out range)) { t.Scale = d; t.Offset = off; t.Range = range; }
+                    else { ok = false; cellError = Scaling.Help; }
                     break;
             }
             if (layout) t.ResetRuntime();
@@ -950,6 +956,7 @@ namespace ModbusScanner
             using (var d = new WriteDialog(() => client, t, lastSlave))
             {
                 d.ConnText = connDescription;
+                if (WriteMulti) d.Multi = true;   // P7
                 d.Done = (msg, ok) => Notify(msg, !ok ? Lv.Error : msg.Contains("✓") || msg.Contains("broadcast") ? Lv.Ok : Lv.Warn);
                 d.ShowDialog(this);
                 if (d.UsedSlave >= 0) lastSlave = d.UsedSlave;
@@ -1028,6 +1035,7 @@ namespace ModbusScanner
                 lock (tagsLock) { tags.Clear(); tags.AddRange(l); }
                 RebuildGrid();
                 SetCurrentList(path);
+                OfferListConnection(path, Path.GetFileNameWithoutExtension(path));   // B5
                 Notify("Listă deschisă: " + Path.GetFileName(path) + "  (" + Ui.Count(l.Count, "registru", "registre") + ")");
             }
             catch (Exception ex) { Notify("Nu pot deschide " + Path.GetFileName(path) + ": " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -1038,7 +1046,7 @@ namespace ModbusScanner
             using (var d = new SaveFileDialog { Filter = "Listă de registre (*.mbl)|*.mbl", FileName = "lista.mbl" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { lock (tagsLock) TagIO.Save(d.FileName, tags); SetCurrentList(d.FileName); Notify("Listă salvată: " + d.FileName); }
+                try { lock (tagsLock) TagIO.Save(d.FileName, tags, currentListConn); SetCurrentList(d.FileName); Notify("Listă salvată: " + d.FileName); }
                 catch (Exception ex) { Notify("Nu pot salva " + Path.GetFileName(d.FileName) + ": " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
@@ -1068,6 +1076,7 @@ namespace ModbusScanner
                 d["list.path"] = currentPath;
                 SaveWindowSettings(d);
                 SaveAddSettings(d);
+                SaveLinkSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1114,6 +1123,7 @@ namespace ModbusScanner
             int sl;
             if (d.TryGetValue("slave", out v) && int.TryParse(v, out sl)) lastSlave = sl;
             LoadAddSettings(d);
+            LoadLinkSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

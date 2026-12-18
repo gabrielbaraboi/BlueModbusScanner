@@ -104,6 +104,7 @@ namespace ModbusScanner { public partial class MainForm {
     K(gridMenu.Visible && cols, "A12: deschide meniul rândurilor, cu „Coloane…” la final");
     gridMenu.Close(); Pump(100);
     // ---------- B9 ----------
+    chkGroup.Checked = true; chkSkipDead.Checked = true; nMaxRegs.Value = 100; nGapRegs.Value = 10;
     K(chkGroup.Parent != btnReadOpts.Parent && chkSkipDead.Parent != btnReadOpts.Parent, "B9: opțiunile rare au ieșit din bară");
     K(lblReadOpts.Text.StartsWith("grupat, max ") && lblReadOpts.Text.Contains("sare ID-urile care nu răspund"), "B9: rezumat în bară: " + lblReadOpts.Text);
     nMaxRegs.Value = 60; chkSkipDead.Checked = false;

@@ -114,6 +114,8 @@ namespace ModbusScanner
             lblCompactNote = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 0), Font = new Font(Font, FontStyle.Italic) };
             connCompact.Controls.Add(lblCompactState); connCompact.Controls.Add(lblCompactNote);
             wrap.Controls.Add(connCompact, 0, 1);
+            BuildRecentButton();   // B4
+            BuildLinkStats();      // B3
             return wrap;
         }
 
@@ -221,7 +223,7 @@ namespace ModbusScanner
             // o fereastră mică, fără bară de titlu mare, care se închide când dai click în altă parte (sau Esc)
             readOptsForm = new Form
             {
-                Text = "Opțiuni de citire", FormBorderStyle = FormBorderStyle.FixedToolWindow, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
+                Text = "Opțiuni de citire și scriere", FormBorderStyle = FormBorderStyle.FixedToolWindow, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
                 MinimizeBox = false, MaximizeBox = false, KeyPreview = true, Font = Font, AutoScaleMode = AutoScaleMode.Dpi
             };
             readOptsForm.Controls.Add(readOptsPanel);

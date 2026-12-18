@@ -100,7 +100,7 @@ namespace ModbusScanner { public partial class MainForm {
     WhenOpen("Adaugă registre", f => {
       addrText = Find<TextBox>(f, t => t.Width == 110 && t.Text.Length > 0 && !t.Text.StartsWith("4")).Text;
       cnt = Find<NumericUpDown>(f, n => n.Maximum == 2000).Value; slaveV = Find<NumericUpDown>(f, n => n.Maximum == 255).Value;
-      var tsc = Find<TextBox>(f, t => t.Width == 80); tsc.Text = "/10";
+      var tsc = Find<TextBox>(f, t => t.Width == 150); tsc.Text = "/10";
       Find<NumericUpDown>(f, n => n.Maximum == 2000).Value = 4;
       Application.DoEvents();
       sumText = Find<Label>(f, l => l.Text.StartsWith("Se adaugă")).Text;

@@ -1,5 +1,14 @@
 # Istoricul versiunilor
 
+## 1.8.5 – 18 decembrie 2026 · etapa 5 a auditului UX
+
+- „Scrie mereu cu FC16 / FC15”, pentru aparatele care nu acceptă FC06 / FC05; la excepția 01 mesajul spune s-o bifezi.
+- Reîncercări la timeout (0…3), pentru linii RS485 cu zgomot.
+- Rezumatul legăturii („● 12 / 12 OK · 38 ms”) și statistici pe fiecare slave ID: cereri, timeout-uri, CRC, excepții, timpi de răspuns.
+- Scală pe domeniu: 0…27648 → 0…10 sau 4000;20000;0;100, la citire și la scriere.
+- „Recente”: ultimele 8 conexiuni reușite, cu nume.
+- Șablonul poate ține minte și conexiunea; la deschidere întreabă dacă o aplică.
+
 ## 1.8.4 – 18 decembrie 2026 · etapa 4 a auditului UX
 
 - Pe Terminal, Slave, Parser și HEX bara de sus se strângea pe un rând (înlocuită în 1.9.2).

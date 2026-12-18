@@ -48,7 +48,7 @@ namespace ModbusScanner
                 else
                 {
                     string err;
-                    var w = Codec.Encode(t.Type, t.Order, t.Scale, text, out err);
+                    var w = Scaling.Encode(t, text, out err);   // B7: și cu domeniu (0…27648 → 0…10)
                     if (w == null) { errors.Add(t.DisplayName + ": " + err); continue; }
                     ops.Add(new WriteOp { Tag = t, Words = w, Shown = text });
                 }
@@ -88,6 +88,7 @@ namespace ModbusScanner
             if (c == null) return;
             Notify("Se scrie…", Lv.Info, false);
             string conn = connDescription;
+            bool multi = WriteMulti;   // P7
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var fails = new List<string>();
@@ -98,18 +99,18 @@ namespace ModbusScanner
                     string result;
                     try
                     {
-                        if (op.Coil) c.WriteCoil(t.Slave, t.Address, op.On);
-                        else if (op.Words.Length == 1) c.WriteReg(t.Slave, t.Address, op.Words[0]);
+                        if (op.Coil) { if (multi) c.WriteCoils(t.Slave, t.Address, new[] { op.On }); else c.WriteCoil(t.Slave, t.Address, op.On); }
+                        else if (op.Words.Length == 1 && !multi) c.WriteReg(t.Slave, t.Address, op.Words[0]);
                         else c.WriteRegs(t.Slave, t.Address, op.Words);
                         ok++;
                         result = "OK";
                     }
                     catch (Exception ex)
                     {
-                        fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message);
+                        fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message + WriteHint(ex, multi));
                         result = "EROARE: " + ex.Message;
                     }
-                    WriteLog.Add(conn, t.Slave, t.Area, t.Address, t.DisplayName, op.Shown + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " " + t.Unit : ""), false, op.Coil ? null : op.Words, op.On, result);
+                    WriteLog.Add(conn, t.Slave, t.Area, t.Address, t.DisplayName, op.Shown + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " " + t.Unit : ""), multi, op.Coil ? null : op.Words, op.On, result);
                 }
                 // citim înapoi, ca să vezi imediat ce a rămas în echipament
                 if (ok > 0 && !poller.Running)
@@ -147,13 +148,7 @@ namespace ModbusScanner
                 var t = op.Tag;
                 sb.Append("• ").Append(t.DisplayName).Append("  —  ").Append(AreaInfo.Short(t.Area)).Append(' ').Append(t.Address)
                   .Append(" (").Append(Ui.Modicon(t.Area, t.Address)).Append(") @").Append(t.Slave).Append("  →  ").Append(op.Shown);
-                if (op.Coil) sb.Append(op.On ? "   [FC05 FF00]" : "   [FC05 0000]");
-                else
-                {
-                    sb.Append("   [").Append(op.Words.Length == 1 ? "FC06" : "FC16");
-                    foreach (var w in op.Words) sb.Append(' ').Append(w.ToString("X4"));
-                    sb.Append(']');
-                }
+                sb.Append("   [").Append(WriteLog.Function(t.Area, WriteMulti, op.Coil ? null : op.Words, op.On)).Append(']');
                 sb.Append("\n");
             }
             using (var f = new Form

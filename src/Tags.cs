@@ -20,6 +20,8 @@ namespace ModbusScanner
         public string Unit = "";     // unitatea de măsură (V, A, kWh…), doar pentru afișare / export
         public bool Paused;          // pe pauză: nu se citește
         public int Decimals = -1;    // zecimale afișate în tabel: -1 = automat (după tip), 0…6
+        public double Offset;        // B7: valoare = brut × Scale + Offset
+        public string Range = "";    // B7: domeniul din care vin Scale și Offset, „brutMin;brutMax;valMin;valMax” (gol = doar factor)
 
 
         // stare la rulare (scrisa de firul de citire)
@@ -54,14 +56,14 @@ namespace ModbusScanner
         public void CopyDefFrom(Tag o)
         {
             Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
-            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals;
+            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals; Offset = o.Offset; Range = o.Range;
         }
 
         public Tag CloneDef() { var t = new Tag(); t.CopyDefFrom(this); return t; }
 
         public bool SameLayout(Tag o)
         {
-            return Slave == o.Slave && Area == o.Area && Address == o.Address && Type == o.Type && Order == o.Order && Scale == o.Scale;
+            return Slave == o.Slave && Area == o.Area && Address == o.Address && Type == o.Type && Order == o.Order && Scale == o.Scale && Offset == o.Offset;
         }
 
         public string DisplayName { get { return Name.Length > 0 ? Name : AutoName(); } }
@@ -71,23 +73,46 @@ namespace ModbusScanner
     {
         const string Header = "#ModbusScanner list v1";
 
-        public static void Save(string path, IList<Tag> tags)
+        public const string ConnPrefix = "#Conexiune\t";
+
+        // B5: conn = conexiunea salvată odată cu lista (un rând de comentariu, ignorat de versiunile vechi); null = fără
+        public static void Save(string path, IList<Tag> tags, string conn = null)
         {
-            SafeFile.WriteAllText(path, Serialize(tags), new UTF8Encoding(true));
+            var text = Serialize(tags);
+            if (!string.IsNullOrEmpty(conn))
+            {
+                int nl = text.IndexOf('\n');
+                text = text.Substring(0, nl + 1) + ConnPrefix + Clean(conn) + Environment.NewLine + text.Substring(nl + 1);
+            }
+            SafeFile.WriteAllText(path, text, new UTF8Encoding(true));
+        }
+
+        public static string ReadConnection(string path)
+        {
+            try
+            {
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    if (line.StartsWith(ConnPrefix)) return line.Substring(ConnPrefix.Length).Trim();
+                    if (line.Length > 0 && line[0] != '#') break;
+                }
+            }
+            catch { }
+            return null;
         }
 
         public static string Serialize(IList<Tag> tags)
         {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
-            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale");
+            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu");
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
                 sb.Append(Clean(t.Name)).Append('\t').Append(t.Slave).Append('\t').Append((int)t.Area).Append('\t')
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
-                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).AppendLine();
+                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).Append('\t').Append(Clean(t.Range)).AppendLine();
             }
             return sb.ToString();
         }
@@ -117,6 +142,7 @@ namespace ModbusScanner
                 if (f.Length > 8) t.Unit = f[8].Trim();
                 if (f.Length > 9) t.Paused = f[9] == "1";
                 if (f.Length > 10 && int.TryParse(f[10], out i) && i >= 0 && i <= 6) t.Decimals = i;
+                if (f.Length > 11 && f[11].Trim().Length > 0) Scaling.ApplyRange(t, f[11].Trim());
                 if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
                 else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
                 list.Add(t);
@@ -139,6 +165,37 @@ namespace ModbusScanner
         // ID-urile care nu răspund se sar o vreme, ca un dispozitiv mort să nu încetinească tot ciclul
         public volatile bool SkipDead = true;
         public volatile int SkipSeconds = 10;
+        // B6: de câte ori se repetă o cerere care a dat timeout, doar în citirea ciclică (0 = ca înainte)
+        public volatile int Retries = 0;
+
+        // B3: statistici pe slave ID, doar numărate (cererile nu se schimbă)
+        public class SlaveStat
+        {
+            public byte Id; public long Requests, Ok, Timeouts, Crc, Exceptions, Other, Retries, TotalMs; public int MaxMs;
+            public DateTime LastOk = DateTime.MinValue; public string LastError = "";
+            public SlaveStat Copy() { return (SlaveStat)MemberwiseClone(); }
+        }
+        readonly Dictionary<byte, SlaveStat> stats = new Dictionary<byte, SlaveStat>();
+
+        public List<SlaveStat> GetStats()
+        {
+            var l = new List<SlaveStat>();
+            lock (stats) foreach (var kv in stats) l.Add(kv.Value.Copy());
+            l.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return l;
+        }
+
+        public void ResetStats() { lock (stats) stats.Clear(); }
+
+        void Count(byte slave, Action<SlaveStat> f)
+        {
+            lock (stats)
+            {
+                SlaveStat st;
+                if (!stats.TryGetValue(slave, out st)) { st = new SlaveStat { Id = slave }; stats[slave] = st; }
+                f(st);
+            }
+        }
 
         public event Action<Tag[], DateTime, long> CycleDone; // tag-uri, momentul, durata ms
         public long Cycles;
@@ -192,7 +249,7 @@ namespace ModbusScanner
         {
             var arr = new Tag[list.Count];
             list.CopyTo(arr, 0);
-            foreach (var b in Plan(arr, true)) ReadBlock(b, true);
+            foreach (var b in Plan(arr, true)) ReadBlock(b, true, 0);
         }
 
         void Loop()
@@ -318,7 +375,7 @@ namespace ModbusScanner
                     foreach (var t in b.Tags) { t.Error = true; t.Status = msg; }
                     continue;
                 }
-                var r = ReadBlock(b, true);
+                var r = ReadBlock(b, true, Retries);
                 if (r == Outcome.Timeout)
                 {
                     st.Fails++;
@@ -328,61 +385,80 @@ namespace ModbusScanner
             }
         }
 
-        Outcome ReadBlock(Block b, bool allowSplit)
+        // retries: B6 – la timeout cererea se repetă de atâtea ori înainte ca rândurile să fie marcate cu eroare
+        Outcome ReadBlock(Block b, bool allowSplit, int retries)
         {
             int count = b.End - b.Start + 1;
-            try
+            for (int attempt = 0; ; attempt++)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                if (AreaInfo.IsBit(b.Area))
+                try
                 {
-                    var bits = Client.ReadBits(b.Slave, b.Area, b.Start, count);
-                    int ms = (int)sw.ElapsedMilliseconds;
-                    var now = DateTime.Now;
-                    foreach (var t in b.Tags)
+                    if (AreaInfo.IsBit(b.Area))
                     {
-                        bool v = bits[t.Address - b.Start];
-                        Store(t, v ? 1 : 0, v ? "1  (ON)" : "0  (OFF)", v ? "1" : "0", null, now, ms);
+                        var bits = Client.ReadBits(b.Slave, b.Area, b.Start, count);
+                        int ms = (int)sw.ElapsedMilliseconds;
+                        CountOk(b.Slave, ms);
+                        var now = DateTime.Now;
+                        foreach (var t in b.Tags)
+                        {
+                            bool v = bits[t.Address - b.Start];
+                            Store(t, v ? 1 : 0, v ? "1  (ON)" : "0  (OFF)", v ? "1" : "0", null, now, ms);
+                        }
                     }
-                }
-                else
-                {
-                    var regs = Client.ReadRegs(b.Slave, b.Area, b.Start, count);
-                    int ms = (int)sw.ElapsedMilliseconds;
-                    var now = DateTime.Now;
-                    foreach (var t in b.Tags)
+                    else
                     {
-                        int off = t.Address - b.Start;
-                        string txt;
-                        double v = Codec.Decode(regs, off, t.Type, t.Order, t.Scale, out txt);
-                        var raw = new ushort[t.Words];
-                        Array.Copy(regs, off, raw, 0, raw.Length);
-                        var sb = new StringBuilder();
-                        for (int i = 0; i < raw.Length; i++) { if (i > 0) sb.Append(' '); sb.Append(raw[i].ToString("X4")); }
-                        Store(t, v, txt, sb.ToString(), raw, now, ms);
-                    }
-                }
-                return Outcome.Ok;
-            }
-            catch (ModbusException ex)
-            {
-                // blocul a cuprins o adresa nemapata: citim fiecare tag separat de acum incolo
-                if (allowSplit && b.Tags.Count > 1 && (ex.Code == 2 || ex.Code == 3 || ex.Code == 4))
-                {
-                    foreach (var t in b.Tags)
-                    {
-                        t.Solo = true;
-                        ReadBlock(new Block { Slave = t.Slave, Area = t.Area, Start = t.Address, End = t.End, Tags = new List<Tag> { t } }, false);
+                        var regs = Client.ReadRegs(b.Slave, b.Area, b.Start, count);
+                        int ms = (int)sw.ElapsedMilliseconds;
+                        CountOk(b.Slave, ms);
+                        var now = DateTime.Now;
+                        foreach (var t in b.Tags)
+                        {
+                            int off = t.Address - b.Start;
+                            string txt;
+                            double v = Codec.Decode(regs, off, t.Type, t.Order, t.Scale, out txt);
+                            // B7: scalare pe domeniu (brut 0…27648 → 0…10 bar) = factor + offset
+                            if (t.Offset != 0 && t.Type != DataType.Hex16 && t.Type != DataType.Bin16) { v += t.Offset; txt = Codec.Fmt(v); }
+                            var raw = new ushort[t.Words];
+                            Array.Copy(regs, off, raw, 0, raw.Length);
+                            var sb = new StringBuilder();
+                            for (int i = 0; i < raw.Length; i++) { if (i > 0) sb.Append(' '); sb.Append(raw[i].ToString("X4")); }
+                            Store(t, v, txt, sb.ToString(), raw, now, ms);
+                        }
                     }
                     return Outcome.Ok;
                 }
-                MarkError(b, ex.Message);
-                return Outcome.Ok;   // a răspuns, chiar dacă cu excepție
+                catch (ModbusException ex)
+                {
+                    Count(b.Slave, st => { st.Requests++; st.Exceptions++; st.LastError = ex.Message; });
+                    // blocul a cuprins o adresa nemapata: citim fiecare tag separat de acum incolo
+                    if (allowSplit && b.Tags.Count > 1 && (ex.Code == 2 || ex.Code == 3 || ex.Code == 4))
+                    {
+                        foreach (var t in b.Tags)
+                        {
+                            t.Solo = true;
+                            ReadBlock(new Block { Slave = t.Slave, Area = t.Area, Start = t.Address, End = t.End, Tags = new List<Tag> { t } }, false, retries);
+                        }
+                        return Outcome.Ok;
+                    }
+                    MarkError(b, ex.Message);
+                    return Outcome.Ok;   // a răspuns, chiar dacă cu excepție
+                }
+                catch (TimeoutException ex)
+                {
+                    Count(b.Slave, st => { st.Requests++; st.Timeouts++; st.LastError = ex.Message; });
+                    if (attempt < retries && (running || oneShot)) { Count(b.Slave, st => st.Retries++); continue; }
+                    MarkError(b, ex.Message); return Outcome.Timeout;
+                }
+                catch (CrcException ex) { Count(b.Slave, st => { st.Requests++; st.Crc++; st.LastError = ex.Message; }); MarkError(b, ex.Message); return Outcome.Other; }
+                catch (IOException ex) { Count(b.Slave, st => { st.Requests++; st.Other++; st.LastError = ex.Message; }); MarkError(b, ex.Message); return Outcome.Link; }
+                catch (Exception ex) { Count(b.Slave, st => { st.Requests++; st.Other++; st.LastError = ex.Message; }); MarkError(b, ex.Message); return Outcome.Link; }
             }
-            catch (TimeoutException ex) { MarkError(b, ex.Message); return Outcome.Timeout; }
-            catch (CrcException ex) { MarkError(b, ex.Message); return Outcome.Other; }
-            catch (IOException ex) { MarkError(b, ex.Message); return Outcome.Link; }
-            catch (Exception ex) { MarkError(b, ex.Message); return Outcome.Link; }
+        }
+
+        void CountOk(byte slave, int ms)
+        {
+            Count(slave, st => { st.Requests++; st.Ok++; st.TotalMs += ms; if (ms > st.MaxMs) st.MaxMs = ms; st.LastOk = DateTime.Now; });
         }
 
         static void Store(Tag t, double v, string txt, string rawText, ushort[] raw, DateTime now, int ms)

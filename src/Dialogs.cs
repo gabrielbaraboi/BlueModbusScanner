@@ -404,7 +404,8 @@ namespace ModbusScanner
             Ui.Row(t, "Ordine octeți:", cOrder);
             var scaleRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             scaleRow.Controls.Add(tScale);
-            scaleRow.Controls.Add(new Label { Text = "valoare = brut × scală  (ex. 0.1 sau /10)", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 4, 0, 0) });
+            tScale.Width = 150;
+            scaleRow.Controls.Add(new Label { Text = "0.1, /10 sau domeniu: 0…27648 → 0…10", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 4, 0, 0) });
             Ui.Row(t, "Scală:", scaleRow);
             Ui.Row(t, "Unitate / stări (opțional):", tUnit);
             Ui.Row(t, "Nume (opțional):", tName);
@@ -472,7 +473,8 @@ namespace ModbusScanner
             int last = addr + (n - 1) * step + step - 1;
             if (last > 65535) return "Intervalul depășește adresa 65535 (ar ajunge la " + last + ").";
             double sc;
-            if (!bit && !MainForm.TryParseScale(tScale.Text, out sc)) return "Scală: un număr diferit de 0 (ex. 0.1), sau „/10”.";
+            double so; string sr;
+            if (!bit && !Scaling.TryParse(tScale.Text, out sc, out so, out sr)) return Scaling.Help;
             ok = true;
             string what = bit ? Ui.Count(n, area == Area.Coil ? "coil" : "intrare discretă", area == Area.Coil ? "coil-uri" : "intrări discrete")
                               : n + " × " + Codec.Name(type) + (Codec.Is16(type) ? "" : " " + Codec.OrderLabel(type, Ui.Get<WordOrder>(cOrder)));
@@ -504,12 +506,12 @@ namespace ModbusScanner
             var type = AreaInfo.IsBit(area) ? DataType.Bool : Ui.Get<DataType>(cType);
             int step = AreaInfo.IsBit(area) ? 1 : Codec.Words(type);
             int n = (int)nCount.Value;
-            double scale = 1;
-            if (!AreaInfo.IsBit(area)) MainForm.TryParseScale(tScale.Text, out scale);
+            double scale = 1, offset = 0; string range = "";
+            if (!AreaInfo.IsBit(area)) Scaling.TryParse(tScale.Text, out scale, out offset, out range);
             string baseName = tName.Text.Trim();
             for (int i = 0; i < n; i++)
             {
-                var tg = new Tag { Slave = (byte)nSlave.Value, Area = area, Address = addr + i * step, Type = type, Order = Ui.Get<WordOrder>(cOrder), Unit = tUnit.Text.Trim(), Scale = scale };
+                var tg = new Tag { Slave = (byte)nSlave.Value, Area = area, Address = addr + i * step, Type = type, Order = Ui.Get<WordOrder>(cOrder), Unit = tUnit.Text.Trim(), Scale = scale, Offset = offset, Range = range };
                 tg.Name = baseName.Length == 0 ? tg.AutoName() : (n == 1 ? baseName : baseName + " " + (i + 1));
                 Result.Add(tg);
             }
@@ -548,7 +550,8 @@ namespace ModbusScanner
             tAddr = new TextBox { Width = 110, Text = "0" };
             cType = Ui.TypeCombo();
             cOrder = Ui.OrderCombo(); cOrder.Width = 230;
-            tScale = new TextBox { Width = 80, Text = "1" };
+            tScale = new TextBox { Width = 150, Text = "1" };
+            new ToolTip().SetToolTip(tScale, Scaling.Help);
 
             valPanel = new Panel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
             tVal = new TextBox { Width = 200, Font = new Font("Consolas", 12f) };
@@ -598,7 +601,7 @@ namespace ModbusScanner
                 tAddr.Text = tag.Address.ToString(CultureInfo.InvariantCulture);
                 if (!AreaInfo.IsBit(tag.Area)) Ui.Select(cType, tag.Type);
                 Ui.Select(cOrder, tag.Order);
-                tScale.Text = tag.Scale.ToString("R", CultureInfo.InvariantCulture);
+                tScale.Text = Scaling.Show(tag);
                 if (tag.HasValue && !AreaInfo.IsBit(tag.Area) && tag.Type != DataType.Bin16) tVal.Text = tag.ValueText;
                 if (tag.HasValue && AreaInfo.IsBit(tag.Area)) { rOn.Checked = tag.Value == 0; rOff.Checked = tag.Value != 0; }
             }
@@ -624,6 +627,16 @@ namespace ModbusScanner
             Shown += (s, e) => { if (tVal.Visible) { tVal.Focus(); tVal.SelectAll(); } };
         }
 
+        // B7: factor sau domeniu (0…27648 → 0…10)
+        bool ScaleSpec(out double factor, out double offset, out bool range)
+        {
+            string r;
+            bool ok = Scaling.TryParse(tScale.Text, out factor, out offset, out r);
+            if (!ok) { factor = 1; offset = 0; }
+            range = r.Length > 0;
+            return ok;
+        }
+
         double Scale()
         {
             double d;
@@ -632,7 +645,9 @@ namespace ModbusScanner
 
         ushort[] Words(out string err)
         {
-            return Codec.Encode(Ui.Get<DataType>(cType), Ui.Get<WordOrder>(cOrder), Scale(), tVal.Text, out err);
+            double f, o; bool range;
+            if (!ScaleSpec(out f, out o, out range)) { err = Scaling.Help; return null; }
+            return Scaling.Encode(Ui.Get<DataType>(cType), Ui.Get<WordOrder>(cOrder), f, o, range, tVal.Text, out err);
         }
 
         void Preview()
@@ -659,13 +674,14 @@ namespace ModbusScanner
             bool multi = chkMulti.Checked;
             bool on = rOn.Checked;
             ushort[] words = null;
-            DataType type = DataType.Int16; WordOrder order = WordOrder.ABCD; double scale = 1;
+            DataType type = DataType.Int16; WordOrder order = WordOrder.ABCD; double scale = 1, offset = 0;
             if (!AreaInfo.IsBit(area))
             {
                 string err;
                 words = Words(out err);
                 if (words == null) { Show(err, false); return; }
-                type = Ui.Get<DataType>(cType); order = Ui.Get<WordOrder>(cOrder); scale = Scale();
+                type = Ui.Get<DataType>(cType); order = Ui.Get<WordOrder>(cOrder);
+                bool rg; ScaleSpec(out scale, out offset, out rg);
             }
             bWrite.Enabled = false;
             lRes.ForeColor = Ui.Muted; lRes.Text = "Se scrie…";
@@ -702,7 +718,8 @@ namespace ModbusScanner
                         else
                         {
                             var r = client.ReadRegs(slave, Area.HoldingRegister, addr, words.Length);
-                            Codec.Decode(r, 0, type, order, scale, out back);
+                            double bv = Codec.Decode(r, 0, type, order, scale, out back);
+                            if (offset != 0) back = Codec.Fmt(bv + offset);
                             same = true;
                             for (int i = 0; i < words.Length; i++) if (r[i] != words[i]) same = false;
                         }
@@ -720,6 +737,7 @@ namespace ModbusScanner
             });
         }
 
+        public bool Multi { set { chkMulti.Checked = value; } }
         public int UsedSlave = -1;   // ultimul ID în care s-a scris (fereastra principală îl ține minte); -1 = niciunul
 
         void Show(string msg, bool ok) { Show(ok ? "✓ " + msg : msg, ok ? Ui.Ok : Ui.Err); }

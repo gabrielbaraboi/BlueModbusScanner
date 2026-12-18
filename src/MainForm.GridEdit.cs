@@ -238,8 +238,8 @@ namespace ModbusScanner
             root.DropDownItems.Add("Scală…", null, (s, e) =>
             {
                 var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Ui.Prompt(this, "Scală", "Scală pentru " + sel.Count + " rânduri (ex. 0.1 sau /10):", sel[0].Scale.ToString("R", CultureInfo.InvariantCulture),
-                    x => { double dd; return TryParseScale(x, out dd) ? null : "Scală: un număr diferit de 0 (ex. 0.1), sau „/10”."; });
+                var v = Ui.Prompt(this, "Scală", "Scală pentru " + sel.Count + " rânduri: un factor (0.1, /10) sau un domeniu brut → valoare (0…27648 → 0…10):", Scaling.Show(sel[0]),
+                    x => { double dd, oo; string rr; return Scaling.TryParse(x, out dd, out oo, out rr) ? null : Scaling.Help; });
                 if (v != null) ApplyToSelection(ColScale, v);
             });
             root.DropDownItems.Add("Unitate…", null, (s, e) =>

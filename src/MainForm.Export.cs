@@ -159,7 +159,7 @@ namespace ModbusScanner
                     x.Cell(R, 4, HartaKind(t.Area), XlsxSheet.SData);
                     x.Cell(R, 5, HartaType(t), XlsxSheet.SData);
                     x.Cell(R, 6, values, XlsxSheet.SData);
-                    x.Cell(R, 7, Join(bit ? "" : ScaleNote(t.Scale, false), OrderNote(t)), XlsxSheet.SData);
+                    x.Cell(R, 7, Join(bit ? "" : (Scaling.Describe(t) ?? ScaleNote(t.Scale, false)), OrderNote(t)), XlsxSheet.SData);
                     x.Cell(R, 8, "", XlsxSheet.SSpacer);
                     x.Cell(R, 9, "", XlsxSheet.SData);
                     if (writable && AreaInfo.Writable(t.Area))
@@ -168,7 +168,7 @@ namespace ModbusScanner
                         x.Cell(R, 11, HartaKind(t.Area), XlsxSheet.SData);
                         x.Cell(R, 12, HartaType(t), XlsxSheet.SData);
                         x.Cell(R, 13, values, XlsxSheet.SData);
-                        x.Cell(R, 14, Join(bit ? "" : ScaleNote(t.Scale, true), OrderNote(t)), XlsxSheet.SData);
+                        x.Cell(R, 14, Join(bit ? "" : (Scaling.Describe(t) ?? ScaleNote(t.Scale, true)), OrderNote(t)), XlsxSheet.SData);
                     }
                     else for (int c = 10; c <= 14; c++) x.Cell(R, c, "", XlsxSheet.SData);
                     x.Cell(R, 15, "", XlsxSheet.SSpacer);

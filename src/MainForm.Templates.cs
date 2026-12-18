@@ -20,6 +20,7 @@ namespace ModbusScanner
             currentPath = path ?? "";
             currentTemplate = currentPath.Length > 0 ? Path.GetFileNameWithoutExtension(currentPath) : "";
             savedListText = currentPath.Length > 0 ? ListText() : null;
+            if (currentPath.Length == 0) currentListConn = null;
             UpdateTitle();
         }
 
@@ -31,7 +32,7 @@ namespace ModbusScanner
             if (string.IsNullOrEmpty(path) && currentTemplate.Length > 0) path = TemplatePath(currentTemplate);
             currentPath = path ?? "";
             savedListText = null;
-            try { if (currentPath.Length > 0 && File.Exists(currentPath)) savedListText = TagIO.Serialize(TagIO.Load(currentPath)); } catch { }
+            try { if (currentPath.Length > 0 && File.Exists(currentPath)) { savedListText = TagIO.Serialize(TagIO.Load(currentPath)); currentListConn = TagIO.ReadConnection(currentPath); } } catch { }
             UpdateTitle();
         }
 
@@ -43,7 +44,7 @@ namespace ModbusScanner
             if (count == 0) { Notify("Lista e goală – nu o salvez peste „" + currentTemplate + "”. Folosește Salvează ca… dacă vrei asta.", Lv.Warn, false); return; }
             try
             {
-                lock (tagsLock) TagIO.Save(currentPath, tags);
+                lock (tagsLock) TagIO.Save(currentPath, tags, currentListConn);   // B5: păstrează conexiunea din fișier
                 savedListText = ListText();
                 UpdateTitle();
                 Notify("Salvat în „" + currentTemplate + "”  (" + Ui.Count(count, "registru", "registre") + ")  ·  Ctrl+Shift+S = salvează ca…");
@@ -136,6 +137,7 @@ namespace ModbusScanner
                 lock (tagsLock) { tags.Clear(); tags.AddRange(l); }
                 RebuildGrid();
                 SetCurrentList(TemplatePath(name));
+                OfferListConnection(TemplatePath(name), name);   // B5
                 Notify("Șablon deschis: " + name + "  (" + Ui.Count(l.Count, "registru", "registre") + ")");
             }
             catch (Exception ex) { Notify("Nu pot deschide șablonul „" + name + "”: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -173,6 +175,13 @@ namespace ModbusScanner
                     Text = count + " registre. Se salvează în:\n" + TemplatesDir + "\nAlege un nume din listă ca să-l suprascrii."
                 };
                 t.Controls.Add(info); t.SetColumnSpan(info, 2);
+                // B5: opțional, și conexiunea – un coleg care deschide șablonul o poate aplica dintr-un click
+                var connText = CurrentConnText();
+                var cs = ConnParse(connText);
+                var chkConn = new CheckBox { AutoSize = true, Margin = new Padding(3, 0, 3, 6), Enabled = cs != null,
+                    Text = cs != null ? "Salvează și conexiunea: " + cs.Describe() : "Salvează și conexiunea (alege-o întâi în bara de sus)",
+                    Checked = cs != null && currentListConn != null };
+                t.Controls.Add(chkConn); t.SetColumnSpan(chkConn, 2);
 
                 var btns = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
                 var bCancel = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -194,7 +203,8 @@ namespace ModbusScanner
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     try
                     {
-                        lock (tagsLock) TagIO.Save(path, tags);
+                        currentListConn = chkConn.Checked ? connText : null;
+                        lock (tagsLock) TagIO.Save(path, tags, currentListConn);
                         SetCurrentList(path);
                         Notify("Șablon salvat: " + name + "  (" + Ui.Count(count, "registru", "registre") + ")");
                         f.DialogResult = DialogResult.OK;
