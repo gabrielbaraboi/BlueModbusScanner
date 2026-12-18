@@ -36,7 +36,7 @@ namespace ModbusScanner
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             t.Controls.Add(left, 0, 0);
 
-            var o1 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var o1 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             cbPProto = Ui.Combo(110);
             cbPProto.Items.Add(new Item<FrameProto>(FrameProto.Auto, "Auto"));
             cbPProto.Items.Add(new Item<FrameProto>(FrameProto.Rtu, "Modbus RTU"));
@@ -68,7 +68,7 @@ namespace ModbusScanner
             chkPLines.CheckedChanged += (s, e) => RunParser();
             left.Controls.Add(tbPIn, 0, 2);
 
-            var o2 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
+            var o2 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
             var bEx = new Button { Text = "Exemplu", AutoSize = true };
             bEx.Click += (s, e) => tbPIn.Text =
                 "TX  01 03 00 00 00 0A C5 CD\r\nRX  01 03 14 00 00 00 0A 00 14 00 1E 00 28 00 32 00 3C 00 46 00 50 00 5A 80 F3\r\n" +

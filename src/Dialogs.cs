@@ -7,6 +7,64 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
+    // Bară de butoane care trece pe rândul următor când nu încape (FlowLayoutPanel cu WrapContents).
+    // Pe Windows, TableLayoutPanel îl măsoară uneori cu o lățime aproape 0: fiecare control ar sta pe rândul lui,
+    // iar rândul AutoSize rămâne mult prea înalt (spațiu gol mare deasupra / dedesubt, diferit de la un tab la altul).
+    // Aici înălțimea se calculează mereu pentru lățimea reală pe care o va avea bara.
+    class WrapFlow : FlowLayoutPanel
+    {
+        int lastW = -1;
+        bool relayoutQueued;
+
+        public WrapFlow() { AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; WrapContents = true; }
+
+        // lățimea celulei în care stă bara (fără marginile ei)
+        internal int AvailableWidth(Size proposed)
+        {
+            int w = 0;
+            var p = Parent;
+            if (p != null)
+            {
+                var tl = p as TableLayoutPanel;
+                if (tl != null && tl.ColumnCount > 1)
+                {
+                    var ws = tl.GetColumnWidths();
+                    var pos = tl.GetPositionFromControl(this);
+                    int span = Math.Max(1, tl.GetColumnSpan(this));
+                    if (pos.Column >= 0) for (int i = pos.Column; i < Math.Min(ws.Length, pos.Column + span); i++) w += ws[i];
+                }
+                else w = p.DisplayRectangle.Width;
+                w -= Margin.Horizontal;
+            }
+            if (w < 40) w = proposed.Width > 40 && proposed.Width < 30000 ? proposed.Width : (Width > 40 ? Width : 30000);
+            return w;
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            int w = AvailableWidth(proposedSize);
+            var s = base.GetPreferredSize(new Size(w, 0));
+            return new Size(Math.Min(s.Width, w), s.Height);
+        }
+
+        // lățimea s-a schimbat (fereastră mărită / micșorată): dacă bara are acum alt număr de rânduri,
+        // părinții își refac așezarea, ca rândul lor să aibă exact înălțimea barei
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (Width == lastW || Width <= 0) return;
+            lastW = Width;
+            int h = base.GetPreferredSize(new Size(Width, 0)).Height;
+            if (h == Height || relayoutQueued || !IsHandleCreated) return;
+            relayoutQueued = true;
+            BeginInvoke((Action)(() =>
+            {
+                relayoutQueued = false;
+                for (var c = Parent; c != null; c = c.Parent) { c.PerformLayout(); if (c is Form) break; }
+            }));
+        }
+    }
+
     class Item<T>
     {
         public T Value; public string Text;

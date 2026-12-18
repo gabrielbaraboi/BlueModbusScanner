@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.9.0 - cod sursa
+BlueModbus Scanner v1.9.1 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -22,12 +22,14 @@ STRUCTURA
                           conexiuni recente, conexiunea in sablon (cu simulatorul slave)
               E6Hook.cs = teste 1.9.0 (etapa 6): interval de citire pe rand, afisaj mare,
                           navigarea grupata pe LUCRU / CAUTARE / DIAGNOZA
+              E7Hook.cs = teste 1.9.1: asezarea - fara spatii goale, aceleasi pozitii pe toate tab-urile,
+                          fereastra ingusta / lata (WrapFlow din Dialogs.cs)
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.9.0.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.9.1.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -39,7 +41,8 @@ FISIERELE DIN src\
   Slave.cs                simulatorul de slave: server TCP / RTU over TCP / serial, functiile Modbus
   Tags.cs                 registrele din lista, citirea ciclica (poller), fisierele .mbl
   ChartPanel.cs           graficul
-  Dialogs.cs              ferestrele Adauga / Scriere / Despre + helperi de interfata (Ui.Ask = intrebare cu butoane)
+  Dialogs.cs              ferestrele Adauga / Scriere / Despre + helperi de interfata (Ui.Ask = intrebare cu butoane,
+                          WrapFlow = bara de butoane care trece pe randul urmator, masurata corect)
   SafeFile.cs             scrierea sigura a fisierelor (.tmp + inlocuire + copie in "Copii de rezerva")
   SingleInstance.cs       fereastra principala: fisierele deschise cu dublu-click merg in ea
   WriteLog.cs             jurnalul scrierilor (scrieri.log)

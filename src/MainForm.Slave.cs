@@ -94,7 +94,7 @@ namespace ModbusScanner
             page.Controls.Add(t);
 
             // ---- rând 1: conexiune ----
-            var r1 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var r1 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             cbSMode = Ui.Combo(150);
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.Tcp, "Modbus TCP (server)"));
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.RtuOverTcp, "RTU over TCP (server)"));
@@ -144,7 +144,7 @@ namespace ModbusScanner
             t.Controls.Add(r1, 0, 0);
 
             // ---- rând 2: comportament / defecte ----
-            var r2 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 2) };
+            var r2 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 2) };
             chkSStrict = new CheckBox { Text = "Excepție 02 la adrese care nu sunt în tabel", AutoSize = true, Margin = new Padding(6, 6, 14, 0) };
             chkSStrict.CheckedChanged += (s, e) => ApplySlaveOptions();
             nSMaxRegs = new NumericUpDown { Minimum = 1, Maximum = 125, Value = 125, Width = 55 };
@@ -173,7 +173,7 @@ namespace ModbusScanner
             t.Controls.Add(r2, 0, 1);
 
             // ---- rând 3: registre ----
-            var r3 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 2) };
+            var r3 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 2) };
             var bAdd = new Button { Text = "+ Adaugă…", AutoSize = true };
             bAdd.Click += (s, e) => SlaveAdd();
             var bFromRead = new Button { Text = "Din Citire / scriere", AutoSize = true };

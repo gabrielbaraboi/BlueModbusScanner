@@ -114,7 +114,7 @@ namespace ModbusScanner
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             t.Controls.Add(right, 1, 0);
 
-            pRsCols = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            pRsCols = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             pRsCols.Controls.Add(new Label { Text = "Coloane:", AutoSize = true, Margin = new Padding(0, 4, 4, 0) });
             foreach (var c in rsCols)
             {
@@ -147,7 +147,7 @@ namespace ModbusScanner
             gridRs.ContextMenuStrip = menu;
             right.Controls.Add(gridRs, 0, 1);
 
-            var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 0) };
+            var bottom = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 0) };
             cbRsAddType = Ui.Combo(95);
             foreach (var x in new[] { DataType.Int16, DataType.UInt16, DataType.Hex16, DataType.Float32, DataType.Int32, DataType.UInt32 }) cbRsAddType.Items.Add(new Item<DataType>(x, Codec.Name(x)));
             cbRsAddType.SelectedIndex = 0;

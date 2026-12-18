@@ -110,7 +110,7 @@ namespace ModbusScanner
                 Text = "Am găsit " + (rows.Count - (headerRow >= 0 ? headerRow + 1 : 0)) + " rânduri și " + cols + " coloane. Verifică ce conține fiecare coloană – am ghicit după antet:"
             }, 0, 0);
 
-            var mapPanel = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
+            var mapPanel = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
             for (int c = 0; c < cols; c++)
             {
                 var box = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 10, 4) };
@@ -125,7 +125,7 @@ namespace ModbusScanner
             }
             root.Controls.Add(mapPanel, 0, 1);
 
-            var opts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 4) };
+            var opts = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 4) };
             chkHeader = new CheckBox { Text = headerRow >= 0 ? "Antet pe rândul " + (headerRow + 1) : "Prima linie e antet", AutoSize = true, Checked = headerRow >= 0, Margin = new Padding(0, 5, 16, 0) };
             chkHeader.CheckedChanged += (s, e) => { if (chkHeader.Checked && headerRow < 0) headerRow = 0; if (!chkHeader.Checked) headerRow = -1; Recalc(); };
             opts.Controls.Add(chkHeader);
@@ -144,7 +144,7 @@ namespace ModbusScanner
             opts.Controls.Add(cModel);
             root.Controls.Add(opts, 0, 2);
 
-            var defs = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
+            var defs = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
             defs.Controls.Add(new Label { Text = "Unde lipsește din tabel:   Slave ID", AutoSize = true, Margin = new Padding(0, 5, 4, 0) });
             nSlave = new NumericUpDown { Minimum = 0, Maximum = 255, Value = 1, Width = 60 };
             nSlave.ValueChanged += (s, e) => Recalc();

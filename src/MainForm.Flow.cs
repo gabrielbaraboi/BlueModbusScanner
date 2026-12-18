@@ -108,12 +108,13 @@ namespace ModbusScanner
             wrap.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             wrap.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             wrap.Controls.Add(flow, 0, 0);
-            connCompact = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Visible = false, Margin = new Padding(0, 4, 0, 8) };
+            connCompact = new WrapFlow { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Visible = false, Margin = new Padding(0, 4, 0, 8) };
             connCompact.Controls.Add(new Label { Text = "Conexiunea principală:", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 4, 0) });
             lblCompactState = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 12, 0) };
             lblCompactNote = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 0), Font = new Font(Font, FontStyle.Italic) };
             connCompact.Controls.Add(lblCompactState); connCompact.Controls.Add(lblCompactNote);
             wrap.Controls.Add(connCompact, 0, 1);
+            connFlow.SizeChanged += (s, e) => { if (connFlow.Visible && connFlow.Height > 0) connFullHeight = connFlow.Height + connFlow.Margin.Vertical; };
             BuildRecentButton();   // B4
             BuildLinkStats();      // B3
             return wrap;
@@ -125,6 +126,11 @@ namespace ModbusScanner
         {
             if (connFlow == null) return;
             bool compact = CompactPage;
+            // bara strânsă ia exact înălțimea barei întregi: navigarea și tab-ul rămân pe aceeași poziție pe toate paginile
+            if (connFlow.Visible && connFlow.Height > 0) connFullHeight = connFlow.Height + connFlow.Margin.Vertical;
+            int fullH = connFullHeight > 0 ? connFullHeight : EstimateConnHeight();
+            int minH = Math.Max(0, fullH - connCompact.Margin.Vertical);
+            if (connCompact.MinimumSize.Height != minH) connCompact.MinimumSize = new Size(0, minH);
             if (compact)
             {
                 lblCompactNote.Text = Array.IndexOf(ownConnPages, tabs.SelectedTab) >= 0
@@ -134,6 +140,17 @@ namespace ModbusScanner
             }
             if (connFlow.Visible == compact) connFlow.Visible = !compact;
             if (connCompact.Visible != compact) connCompact.Visible = compact;
+        }
+
+        int connFullHeight;
+
+        // înălțimea barei Conexiune pe un rând, înainte ca ea să fi fost afișată (programul pornește pe Terminal, de ex.)
+        int EstimateConnHeight()
+        {
+            int h = 0;
+            foreach (Control c in connFlow.Controls)
+                if (!(c is Panel)) h = Math.Max(h, c.GetPreferredSize(Size.Empty).Height + c.Margin.Vertical);
+            return h + connFlow.Padding.Vertical + connFlow.Margin.Vertical;
         }
 
         void UpdateCompactBar()
@@ -377,7 +394,7 @@ namespace ModbusScanner
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            nav = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 4) };
+            nav = new WrapFlow { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 4) };
             var tip = new ToolTip { AutoPopDelay = 12000 };
             var accentBack = Color.FromArgb(222, 233, 250);
             for (int g = 0; g < NavGroupNames.Length; g++)

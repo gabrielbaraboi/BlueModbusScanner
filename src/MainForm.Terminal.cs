@@ -62,7 +62,7 @@ namespace ModbusScanner
             page.Controls.Add(t);
 
             // ---- rand 1: conexiune ----
-            var r1 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var r1 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             cbTMode = Ui.Combo(110);
             cbTMode.Items.Add(new Item<TermMode>(TermMode.TcpClient, "TCP Client"));
             cbTMode.Items.Add(new Item<TermMode>(TermMode.TcpServer, "TCP Server"));
@@ -125,7 +125,7 @@ namespace ModbusScanner
             t.Controls.Add(r1, 0, 0);
 
             // ---- rand 2: afisare ----
-            var r2 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 2) };
+            var r2 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 2) };
             cbTView = Ui.Combo(100);
             cbTView.Items.Add("HEX"); cbTView.Items.Add("Text"); cbTView.Items.Add("HEX + Text");
             cbTView.SelectedIndex = 0;
@@ -204,7 +204,7 @@ namespace ModbusScanner
                 bottom.Controls.Add(tbTSend[i], 0, i); bottom.Controls.Add(chkTHex[i], 1, i); bottom.Controls.Add(b, 2, i);
             }
             tbTSend[0].Text = "01 03 00 00 00 0A";
-            var opts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
+            var opts = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
             cbTFraming = Ui.Combo(190);
             cbTFraming.Items.Add("Fără (octeții exact cum sunt)");
             cbTFraming.Items.Add("Modbus RTU (+ CRC automat)");

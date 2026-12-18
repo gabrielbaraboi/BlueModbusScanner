@@ -1,5 +1,10 @@
 # Istoricul versiunilor
 
+## 1.9.1 – 18 decembrie 2026
+
+- Fără spațiul gol mare de sub bara Conexiune și de deasupra tabelului (barele erau măsurate greșit pe Windows).
+- Bara de sus are aceeași înălțime pe toate tab-urile: navigarea și zona de lucru nu se mai mută.
+
 ## 1.9.0 – 18 decembrie 2026 · etapa 6 a auditului UX
 
 - Interval de citire pe fiecare rând (ex. contorul o dată pe minut, tensiunile la fiecare ciclu); salvat în .mbl.

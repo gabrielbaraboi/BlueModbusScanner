@@ -57,7 +57,7 @@ namespace ModbusScanner
             hexDelay.Tick += (s, e) => { hexDelay.Stop(); AnalyzeHex(); };
             tbHexIn.TextChanged += (s, e) => { hexDelay.Stop(); hexDelay.Start(); };
             left.Controls.Add(tbHexIn);
-            var opt = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var opt = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             cbHexStep = Ui.Combo(240);
             cbHexStep.Items.Add("valori 32/64 biți din 4 în 4 octeți");
             cbHexStep.Items.Add("valori 32/64 biți din 2 în 2 octeți");

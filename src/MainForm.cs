@@ -132,7 +132,7 @@ namespace ModbusScanner
 
         Control BuildConnection()
         {
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 0, 0, 6), Padding = new Padding(0, 2, 0, 2) };
+            var flow = new WrapFlow { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Margin = new Padding(0, 0, 0, 6), Padding = new Padding(0, 2, 0, 2) };
             var title = new Label { Text = "Conexiune", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 6, 6, 0) };
             flow.Controls.Add(title);
 
@@ -381,8 +381,8 @@ namespace ModbusScanner
             bars.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             bars.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bars.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var bar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0) };
-            var bar2 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
+            var bar = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0) };
+            var bar2 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
             btnPoll = new Button { Text = "▶  Pornește citirea", AutoSize = true, Enabled = false };
             btnPoll.Click += (s, e) => { if (poller.Running) StopPolling(); else StartPolling(); };
             nInterval = new NumericUpDown { Minimum = 50, Maximum = 600000, Value = 1000, Increment = 100, Width = 75 };
