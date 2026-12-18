@@ -645,7 +645,7 @@ namespace ModbusScanner
             {
                 rtbTerm.SelectionStart = rtbTerm.TextLength;
                 rtbTerm.SelectionLength = 0;
-                rtbTerm.SelectionColor = s.Key;
+                rtbTerm.SelectionColor = Theme.Fore(s.Key);
                 rtbTerm.AppendText(s.Value);
             }
             if (userSel) { rtbTerm.SelectionStart = selStart; rtbTerm.SelectionLength = selLen; }

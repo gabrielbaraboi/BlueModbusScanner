@@ -74,10 +74,11 @@ namespace ModbusScanner
 
     static class Ui
     {
-        public static readonly Color Accent = Color.FromArgb(0, 102, 153);
-        public static readonly Color Err = Color.FromArgb(190, 30, 30);
-        public static readonly Color Ok = Color.FromArgb(30, 130, 60);
-        public static readonly Color Muted = Color.FromArgb(105, 105, 105);
+        // culorile de text: gândite pentru fundal alb, mai deschise la tema închisă
+        public static Color Accent { get { return Theme.Fore(Color.FromArgb(0, 102, 153)); } }
+        public static Color Err { get { return Theme.Fore(Color.FromArgb(190, 30, 30)); } }
+        public static Color Ok { get { return Theme.Fore(Color.FromArgb(30, 130, 60)); } }
+        public static Color Muted { get { return Theme.Muted; } }
 
         public static ComboBox Combo(int width)
         {
@@ -204,7 +205,7 @@ namespace ModbusScanner
             t.Controls.Add(c);
         }
 
-        public static readonly Color Warn = Color.FromArgb(196, 98, 0);
+        public static Color Warn { get { return Theme.Fore(Color.FromArgb(196, 98, 0)); } }
 
         // „1 registru”, „12 registre”, „40 de registre”, „101 registre”
         public static string Count(int n, string one, string many)
@@ -218,7 +219,7 @@ namespace ModbusScanner
         // Întoarce indicele butonului apăsat. Ultimul buton e „Anulează”: răspunde și la Esc și la închiderea ferestrei.
         public static int Ask(IWin32Window owner, string title, string text, string note, int defaultButton, params string[] buttons)
         {
-            using (var f = new Form())
+            using (var f = new AppForm())
             {
                 f.Text = title;
                 f.Font = new Font("Segoe UI", 9.5f);
@@ -252,7 +253,7 @@ namespace ModbusScanner
         // cu o eroare fereastra rămâne deschisă și spune ce valoare e corectă. null = Anulează.
         public static string Prompt(IWin32Window owner, string title, string text, string value, Func<string, string> validate = null)
         {
-            using (var f = new Form())
+            using (var f = new AppForm())
             {
                 f.Text = title;
                 f.Font = new Font("Segoe UI", 9.5f);
@@ -416,7 +417,7 @@ namespace ModbusScanner
     }
 
     // ---------------- adaugare registre ----------------
-    class AddDialog : Form
+    class AddDialog : AppForm
     {
         NumericUpDown nSlave, nCount;
         TextBox tAddr, tName, tModicon, tPlc, tUnit, tScale;
@@ -578,7 +579,7 @@ namespace ModbusScanner
     }
 
     // ---------------- scriere ----------------
-    class WriteDialog : Form
+    class WriteDialog : AppForm
     {
         readonly Func<ModbusClient> getClient;
         public string ConnText = "";            // conexiunea, pentru jurnalul scrierilor
@@ -819,7 +820,7 @@ namespace ModbusScanner
     using System.Windows.Forms;
 
     // Fereastra "Despre": versiune, autor, manual, folderul cu setări.
-    class AboutForm : Form
+    class AboutForm : AppForm
     {
         public const string AppName = "BlueModbus Scanner";
         public const string Author = "Gabriel Baraboi";
@@ -883,6 +884,14 @@ namespace ModbusScanner
             bFolder.Click += (s, e) => Open(Program.DataDir);
             var bOk = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK, Margin = new Padding(16, 3, 0, 3) };
             btns.Controls.Add(bManual); btns.Controls.Add(bFolder); btns.Controls.Add(bOk);
+            // 1.10: scalarea Windows (125 %, 150 %): mărimile fixe cresc odată cu textul; se poate opri dacă arată ciudat
+            var chkDpi = new CheckBox
+            {
+                Text = "Mărește listele și câmpurile odată cu scalarea Windows (" + (int)Math.Round(Theme.Dpi * 100) + " % acum; se aplică la repornire)",
+                AutoSize = true, Checked = !Theme.DpiAwareOff, Margin = new Padding(0, 4, 0, 8)
+            };
+            chkDpi.CheckedChanged += (s, e) => { Theme.DpiAwareOff = !chkDpi.Checked; var mf = Owner as MainForm; if (mf != null) mf.SaveSettingsNow(); };
+            col.Controls.Add(chkDpi);
             col.Controls.Add(btns);
             t.Controls.Add(col, 1, 0);
 

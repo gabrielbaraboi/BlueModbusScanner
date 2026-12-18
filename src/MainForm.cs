@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    public partial class MainForm : Form
+    public partial class MainForm : AppForm
     {
         // conexiune
         ComboBox cbConn, cbPort, cbBaud, cbParity, cbData, cbStop;
@@ -113,6 +113,7 @@ namespace ModbusScanner
             FormClosing += (s, e) => CloseDetachedWindows();   // după salvarea setărilor (care țin minte ferestrele separate)
             DebugInit();
             TermInit();
+            SetupLook();                      // 1.10: tabele, butoane, separatoare, fundal alb
             Glyphs.ApplyAll(this);            // B10: aceleași pictograme pentru aceleași acțiuni
             Glyphs.ApplyTo(gridMenu.Items);
         }
@@ -460,7 +461,7 @@ namespace ModbusScanner
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect, EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
             };
-            grid.DefaultCellStyle.Font = new Font("Consolas", 10f);
+            grid.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);   // 1.10: text normal; cifrele (valoare, brut) rămân monospațiu
             grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Grafic" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Nume" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Slave" });
@@ -491,7 +492,8 @@ namespace ModbusScanner
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Stare", ReadOnly = true });
             foreach (int c in ColHiddenByDefault) grid.Columns[c].Visible = false;
             foreach (DataGridViewColumn c in grid.Columns) { c.Resizable = DataGridViewTriState.True; c.MinimumWidth = 30; }
-            grid.Columns[ColValue].DefaultCellStyle.Font = new Font("Consolas", 10.5f, FontStyle.Bold);
+            grid.Columns[ColValue].DefaultCellStyle.Font = new Font("Consolas", 11f, FontStyle.Bold);
+            foreach (int c in new[] { ColRaw, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.Font = new Font("Consolas", 9.75f);
             grid.Columns[ColValue].DefaultCellStyle.ForeColor = Ui.Accent;
             foreach (int c in new[] { ColValue, ColRaw, ColStatus, ColTime, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);
             foreach (int c in new[] { ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.ForeColor = Ui.Muted;
@@ -588,7 +590,7 @@ namespace ModbusScanner
             r.Cells[ColModicon].ToolTipText = AddrTip(t.Area, t.Address);
             r.Cells[ColPlc].Value = Plc.Label(Plc.Get(AddrSync.PlcIndex), t.Area, t.Address);
             r.Cells[ColValue].ReadOnly = !AreaInfo.Writable(t.Area);
-            var fore = t.Paused ? Color.FromArgb(150, 150, 150) : Color.Empty;
+            var fore = t.Paused ? Theme.PausedText : Color.Empty;
             if (r.DefaultCellStyle.ForeColor != fore) r.DefaultCellStyle.ForeColor = fore;
         }
 
@@ -795,7 +797,6 @@ namespace ModbusScanner
             return Codec.TryParseNumber(v, out d) && d != 0 && !double.IsNaN(d) && !double.IsInfinity(d);
         }
 
-        static readonly Color ErrBack = Color.FromArgb(253, 236, 236), ChangedBack = Color.FromArgb(255, 243, 176);
 
         // un timeout pe ID 0 sau 248…255 își spune cauza
         string StatusText(Tag t)
@@ -833,14 +834,14 @@ namespace ModbusScanner
                         SetCell(r.Cells[ColMin], FmtDec(t, t.Min));
                         SetCell(r.Cells[ColMax], FmtDec(t, t.Max));
                         bool err = t.Error && !t.Paused;
-                        var bg = err ? ErrBack : Color.Empty;
-                        if (r.DefaultCellStyle.BackColor != bg) r.DefaultCellStyle.BackColor = bg;
+                        // 1.10: rândul cu eroare nu mai e roz – are bară roșie în stânga și punct roșu în Stare
+                        if (r.DefaultCellStyle.BackColor != Color.Empty) r.DefaultCellStyle.BackColor = Color.Empty;
                         // valoare schimbată de curând: fundal galben 1,5 s – vezi imediat ce se mișcă
-                        var vb = highlightChanges && !err && (now - t.Changed).TotalMilliseconds < 1500 ? ChangedBack : Color.Empty;
+                        var vb = highlightChanges && !err && (now - t.Changed).TotalMilliseconds < 1500 ? Theme.Changed1 : Color.Empty;
                         if (vc.Style.BackColor != vb) vc.Style.BackColor = vb;
                         var col = err ? Ui.Err : (t.HasValue && !t.Paused ? Color.Empty : Ui.Muted);
                         if (r.Cells[ColStatus].Style.ForeColor != col) r.Cells[ColStatus].Style.ForeColor = col;
-                        var vcol = err || t.Paused ? Color.Gray : Ui.Accent;
+                        var vcol = err || t.Paused ? Theme.PausedText : Ui.Accent;
                         if (vc.Style.ForeColor != vcol) vc.Style.ForeColor = vcol;
                         if (!string.Equals(vc.Tag as string, t.RawText)) { vc.Tag = t.RawText; vc.ToolTipText = ValueTip(t); }
                     }
@@ -1115,6 +1116,7 @@ namespace ModbusScanner
                 SaveLinkSettings(d);
                 SaveBigSettings(d);
                 SaveNavSettings(d);
+                SaveLookSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);

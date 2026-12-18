@@ -182,8 +182,7 @@ namespace ModbusScanner
         // Lățimile sunt în pixeli; pe ecrane cu scalare 125% / 150% fontul crește, deci le înmulțim cu factorul DPI.
         static float DpiScale()
         {
-            try { using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) return Math.Max(1f, g.DpiX / 96f); }
-            catch { return 1f; }
+            return Theme.Dpi;   // aceeași scalare ca restul ferestrei (setată la pornire)
         }
 
         int TextW(string sample, System.Drawing.Font f)
@@ -216,7 +215,8 @@ namespace ModbusScanner
         string GridWidths()
         {
             var l = new List<string>();
-            foreach (DataGridViewColumn c in grid.Columns) l.Add(c.Width.ToString());
+            // lățimi „la 100 %”: aceleași coloane și pe un ecran cu altă scalare
+            foreach (DataGridViewColumn c in grid.Columns) l.Add(((int)Math.Round(c.Width / Theme.Dpi)).ToString());
             return string.Join(",", l.ToArray());
         }
 
@@ -228,7 +228,7 @@ namespace ModbusScanner
             for (int i = 0; i < p.Length; i++)
             {
                 int w, c = fromV17 ? ColFromV17[i] : fromV18 ? ColFromV18(i) : fromV184 ? ColFromV184(i) : i;
-                if (int.TryParse(p[i], out w) && w >= 20 && w <= 3000) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, w);
+                if (int.TryParse(p[i], out w) && w >= 20 && w <= 3000) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, (int)Math.Round(w * Theme.Dpi));
             }
         }
 

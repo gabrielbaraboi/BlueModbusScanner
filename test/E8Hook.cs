@@ -146,6 +146,20 @@ namespace ModbusScanner { public partial class MainForm {
     chkSkipDead.Checked = true;   // setările rămân între rulări: lăsăm opțiunea cum e implicit
   }
 
+  void ChartScene() {
+    StopPolling(); Pump(300);
+    chart.Series.Clear(); chart.Window = TimeSpan.FromMinutes(1);
+    var now = DateTime.Now; var names = new[] { "Tensiune L1 (V)", "Tensiune L2 (V)", "Curent L1 (A)" };
+    for (int j = 0; j < 3; j++) {
+      var s = new Series { Name = names[j], Color = ChartPanel.ColorFor(j) };
+      for (int i = 0; i < 240; i++) { double x = i / 240.0; s.Add(now.AddSeconds(-60 + i * 0.25), j < 2 ? 228 + j * 3 + 2.5 * Math.Sin(x * 9 + j) : 215 + 8 * Math.Sin(x * 5) + 3 * x); }
+      chart.Series.Add(s);
+    }
+    chart.SetPaused(true);
+    typeof(ChartPanel).GetField("mouseX", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(chart, (int)(chart.Width * 0.55));
+    chart.Invalidate();
+  }
+
   bool IsDetachable0() { return DetachTab(0) != null; }
 
   void ShotE8() {
@@ -159,6 +173,8 @@ namespace ModbusScanner { public partial class MainForm {
     scanning = true; pbScan.Maximum = 100; pbScan.Value = 62;
     tabs.SelectedIndex = int.Parse(Environment.GetEnvironmentVariable("XTAB") ?? "3");
     RemeasureNav();
+    if ((Environment.GetEnvironmentVariable("XDARK") != null) != Theme.Dark) ToggleTheme();
+    if (tabs.SelectedIndex == 1) ChartScene();
     Pump(1500);
   }
 }}

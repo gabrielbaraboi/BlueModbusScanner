@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.9.5 - cod sursa
+BlueModbus Scanner v1.10.0 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -28,12 +28,14 @@ STRUCTURA
                           casetele grupurilor, tab-ul ales fara ingrosare
               E8Hook.cs = teste 1.9.4: navigarea - UNELTE, starea conexiunii, semne de activitate,
                           erori, grupul activ, pictograme, tab-uri in fereastra separata, "?"
+              E9Hook.cs = teste 1.10: aspectul - tabelul, starea randului, butoanele, separatoarele,
+                          fundalul alb, tema inchisa (dus-intors), scalarea (BMS_DPI=1.5 XE9=dpi), graficul
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.9.5.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.10.0.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -52,6 +54,8 @@ FISIERELE DIN src\
   WriteLog.cs             jurnalul scrierilor (scrieri.log)
   Glyphs.cs               pictogramele din fontul Windows (Segoe MDL2 / Fluent)
   Scaling.cs              scala unui rand: factor sau domeniu (0...27648 -> 0...10)
+  Theme.cs                aspectul: tema deschisa / inchisa, tabele, butoane, meniuri, scalarea Windows,
+                          AppForm = baza tuturor ferestrelor (primesc tema si scalarea la deschidere)
   MainForm.cs             fereastra principala, conexiunea, tab-ul Citire / scriere, setari
   MainForm.*.cs           cate un fisier pe tab (Chart, Discovery, Traffic, Terminal, Slave, Parser,
                           HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates),
@@ -60,6 +64,7 @@ FISIERELE DIN src\
                           Foloseste si conecteaza / Enter / tabel gol / port ocupat /
                           bara de sus a fiecarui tab (Flow),
                           navigarea: grupuri, semne, starea conexiunii, ferestre separate (Nav),
+                          aspectul ferestrei principale: tabel, separatoare, comutatorul de tema (Look),
                           FC16, statistici, conexiuni recente, conexiunea in sablon (Links),
                           afisajul mare pentru valori (BigDisplay)
 

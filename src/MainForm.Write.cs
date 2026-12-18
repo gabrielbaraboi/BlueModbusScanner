@@ -151,7 +151,7 @@ namespace ModbusScanner
                 sb.Append("   [").Append(WriteLog.Function(t.Area, WriteMulti, op.Coil ? null : op.Words, op.On)).Append(']');
                 sb.Append("\n");
             }
-            using (var f = new Form
+            using (var f = new AppForm
             {
                 Text = "Confirmă scrierea", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
                 MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi

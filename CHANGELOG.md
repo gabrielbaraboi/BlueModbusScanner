@@ -1,5 +1,17 @@
 # Istoricul versiunilor
 
+## 1.10.0 – 18 decembrie 2026 · aspect
+
+- Tabelul: text normal, iar valoarea, brutul și Min / Max cu cifre monospațiu. Valoarea e mai mare și îngroșată, unitatea în gri. Rânduri mai înalte, linii fine, antet plat, selecție albastru deschis.
+- Săgeata ▾ a listelor din tabel (Zonă, Tip, Ordine) apare doar pe celula curentă.
+- Starea rândului: punct verde / roșu / gri în coloana Stare și bară roșie (gri la pauză) în stânga, în loc de rânduri roz.
+- Butoane plate cu chenar subțire; acțiunea principală plină: „Pornește citirea” verde, „Conectează” albastru (și la Terminal, Slave, căutări, logare).
+- Bara Citire / scriere împărțită în grupuri: citire | rânduri | listă | import / export.
+- Zona de lucru albă, barele de sus și de jos gri.
+- Temă închisă pentru tot programul (butonul ◐), ținută minte.
+- Scalare Windows 125–150 %: listele, câmpurile și coloanele cresc odată cu textul; se poate opri din Despre.
+- Graficul: grilă discretă, legenda în dreapta, linie verticală sub mouse cu punct pe fiecare serie și ora pe axă.
+
 ## 1.9.5 – 18 decembrie 2026
 
 - Starea conexiunii din dreapta navigării, mai scurtă și pe mijloc: „● 192.168.5.143:502 · 12 / 12 OK”, „citirea oprită”.

@@ -130,7 +130,7 @@ namespace ModbusScanner
                 RowHeadersVisible = false, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false
             };
-            gridScan.DefaultCellStyle.Font = new Font("Consolas", 10f);
+            gridScan.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridScan.Columns.Add("s", "Setări"); gridScan.Columns[0].Width = 200;
             gridScan.Columns.Add("i", "ID"); gridScan.Columns[1].Width = 50;
             gridScan.Columns.Add("r", "Rezultat"); gridScan.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;

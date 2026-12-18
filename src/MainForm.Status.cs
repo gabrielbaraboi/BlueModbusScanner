@@ -27,7 +27,7 @@ namespace ModbusScanner
         Event shown;
         HistoryForm historyForm;
 
-        static readonly Color WarnColor = Color.FromArgb(196, 98, 0);
+        static Color WarnColor { get { return Ui.Warn; } }
 
         static string LvIcon(Lv lv) { return lv == Lv.Ok ? "✓" : lv == Lv.Info ? "ⓘ" : "⚠"; }
         static Color LevelColor(Lv lv) { return lv == Lv.Ok ? Ui.Ok : lv == Lv.Info ? Ui.Accent : lv == Lv.Warn ? WarnColor : Ui.Err; }
@@ -132,7 +132,7 @@ namespace ModbusScanner
 
         // ---------- fereastra cu tot istoricul ----------
 
-        class HistoryForm : Form
+        class HistoryForm : AppForm
         {
             readonly ListView list;
 

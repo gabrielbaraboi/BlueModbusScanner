@@ -237,7 +237,7 @@ namespace ModbusScanner
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Max", Width = 64 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Perioadă s", Width = 70 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scris de master", Width = 170, ReadOnly = true });
-            gridSlave.DefaultCellStyle.Font = new Font("Consolas", 10f);
+            gridSlave.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.Font = new Font("Consolas", 10.5f, FontStyle.Bold);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.ForeColor = Ui.Accent;
             gridSlave.Columns[SP_VAL].DefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);

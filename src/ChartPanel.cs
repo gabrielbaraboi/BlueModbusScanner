@@ -55,8 +55,9 @@ namespace ModbusScanner
         public ChartPanel()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.Work;
             Font = new Font("Segoe UI", 9f);
+            Theme.Skip(this);   // își desenează singur culorile temei
         }
 
         public void SetPaused(bool p) { Paused = p; pausedAt = DateTime.Now; Invalidate(); }
@@ -74,15 +75,19 @@ namespace ModbusScanner
             return s * mag;
         }
 
+        // 1.10: grilă discretă, legenda în dreapta (nume + valoare), linie verticală care urmează mouse-ul,
+        // cu un punct pe fiecare serie și ora jos; culorile urmează tema
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(BackColor);
+            var back = Theme.Work;
+            g.Clear(back);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var ci = CultureInfo.InvariantCulture;
-            var grid = new Pen(Color.FromArgb(232, 232, 232));
-            var axis = new Pen(Color.FromArgb(170, 170, 170));
-            var textBrush = new SolidBrush(Color.FromArgb(90, 90, 90));
+            var grid = new Pen(Theme.GridLine);
+            var axis = new Pen(Theme.Line);
+            var textBrush = new SolidBrush(Theme.Muted);
+            float k = Theme.Dpi;
 
             DateTime end = Paused ? pausedAt : DateTime.Now;
             long t1 = end.Ticks, t0 = (end - Window).Ticks;
@@ -107,11 +112,24 @@ namespace ModbusScanner
             double step = NiceStep(max - min, Math.Max(2, Height / 50));
             min = Math.Floor(min / step) * step; max = Math.Ceiling(max / step) * step;
 
-            // marginea stanga dupa latimea etichetelor
-            int left = 40;
+            // cursorul: ora de sub mouse și indicele fiecărei serii
+            int left = (int)(40 * k);
             for (double y = min; y <= max + step / 2; y += step)
-                left = Math.Max(left, (int)g.MeasureString(Fmt(y, step), Font).Width + 10);
-            var plot = new Rectangle(left, 10, Math.Max(10, Width - left - 14), Math.Max(10, Height - 10 - 26));
+                left = Math.Max(left, (int)g.MeasureString(Fmt(y, step), Font).Width + (int)(10 * k));
+
+            // legenda din dreapta: lățimea după cel mai lung nume + valoare
+            var nameFont = Font;
+            var valFont = new Font(Font, FontStyle.Bold);
+            int rowH = (int)(nameFont.Height * 1.25f + 4 * k);
+            int legendW = 0;
+            if (Series.Count > 0)
+            {
+                foreach (var s in Series)
+                    legendW = Math.Max(legendW, (int)Math.Max(g.MeasureString(s.Name, nameFont).Width, g.MeasureString(LastValue(s), valFont).Width + 40 * k));
+                legendW = (int)Math.Min(Math.Max(legendW + 30 * k, 150 * k), 300 * k);
+                if (Width - left - legendW < 260 * k) legendW = 0;   // fereastră îngustă: legenda peste grafic, ca înainte
+            }
+            var plot = new Rectangle(left, (int)(10 * k), Math.Max(10, Width - left - (int)(14 * k) - legendW), Math.Max(10, Height - (int)(10 * k) - (int)(26 * k)));
 
             for (double y = min; y <= max + step / 2; y += step)
             {
@@ -119,14 +137,14 @@ namespace ModbusScanner
                 g.DrawLine(grid, plot.Left, py, plot.Right, py);
                 var lbl = Fmt(y, step);
                 var sz = g.MeasureString(lbl, Font);
-                g.DrawString(lbl, Font, textBrush, plot.Left - sz.Width - 4, py - sz.Height / 2);
+                g.DrawString(lbl, Font, textBrush, plot.Left - sz.Width - 4 * k, py - sz.Height / 2);
             }
 
             // axa timpului
             double secs = Window.TotalSeconds;
             double[] steps = { 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200 };
             double xs = steps[steps.Length - 1];
-            foreach (var st in steps) if (secs / st <= Math.Max(3, plot.Width / 90)) { xs = st; break; }
+            foreach (var st in steps) if (secs / st <= Math.Max(3, plot.Width / (90 * k))) { xs = st; break; }
             long stepTicks = (long)(xs * TimeSpan.TicksPerSecond);
             long first = (t0 / stepTicks + 1) * stepTicks;
             string fmt = xs < 60 ? "HH:mm:ss" : "HH:mm";
@@ -136,9 +154,11 @@ namespace ModbusScanner
                 g.DrawLine(grid, px, plot.Top, px, plot.Bottom);
                 var lbl = new DateTime(t).ToString(fmt, ci);
                 var sz = g.MeasureString(lbl, Font);
-                g.DrawString(lbl, Font, textBrush, px - sz.Width / 2, plot.Bottom + 4);
+                g.DrawString(lbl, Font, textBrush, px - sz.Width / 2, plot.Bottom + 4 * k);
             }
-            g.DrawRectangle(axis, plot);
+            // doar axele din stânga și de jos, fără cadru
+            g.DrawLine(axis, plot.Left, plot.Top, plot.Left, plot.Bottom);
+            g.DrawLine(axis, plot.Left, plot.Bottom, plot.Right, plot.Bottom);
 
             // serii
             g.SetClip(plot);
@@ -162,36 +182,68 @@ namespace ModbusScanner
             }
             g.ResetClip();
 
-            // cursor + legenda
+            // linia care urmează mouse-ul: punct pe fiecare serie + ora jos, pe axă
             long cursorT = -1;
             if (mouseX >= plot.Left && mouseX <= plot.Right)
             {
-                g.DrawLine(new Pen(Color.FromArgb(150, 0, 0, 0)) { DashStyle = DashStyle.Dash }, mouseX, plot.Top, mouseX, plot.Bottom);
+                using (var cp = new Pen(Color.FromArgb(160, Theme.Dark ? Color.White : Color.FromArgb(40, 60, 90))))
+                    g.DrawLine(cp, mouseX, plot.Top, mouseX, plot.Bottom);
                 cursorT = t0 + (long)((mouseX - plot.Left) / (double)plot.Width * (t1 - t0));
-            }
-            float ly = plot.Top + 6;
-            var legendFont = Font;
-            if (cursorT > 0)
-            {
-                var ts = new DateTime(cursorT).ToString("HH:mm:ss", ci);
-                g.DrawString(ts, legendFont, textBrush, plot.Left + 8, ly);
-                ly += legendFont.Height + 2;
-            }
-            foreach (var s in Series)
-            {
-                string val = "";
-                if (s.T.Count > 0)
+                foreach (var s in Series)
                 {
-                    int idx = cursorT > 0 ? Math.Min(s.T.Count - 1, Math.Max(0, s.LowerBound(cursorT))) : s.T.Count - 1;
-                    if (cursorT > 0 && idx > 0 && Math.Abs(s.T[idx - 1] - cursorT) < Math.Abs(s.T[idx] - cursorT)) idx--;
-                    val = Codec.Fmt(s.V[idx]);
+                    int idx = IndexAt(s, cursorT);
+                    if (idx < 0) continue;
+                    double v = s.V[idx];
+                    if (double.IsNaN(v) || double.IsInfinity(v)) continue;
+                    float py = plot.Bottom - (float)((v - min) / (max - min) * plot.Height);
+                    if (py < plot.Top || py > plot.Bottom) continue;
+                    float r = 4 * k;
+                    using (var b = new SolidBrush(SeriesColor(s))) g.FillEllipse(b, mouseX - r, py - r, 2 * r, 2 * r);
+                    using (var p = new Pen(back, 1.5f)) g.DrawEllipse(p, mouseX - r, py - r, 2 * r, 2 * r);
                 }
-                var lbl = s.Name + (val.Length > 0 ? ":  " + val : "");
-                var sz = g.MeasureString(lbl, legendFont);
-                using (var bg = new SolidBrush(Color.FromArgb(215, 255, 255, 255))) g.FillRectangle(bg, plot.Left + 6, ly - 1, sz.Width + 20, sz.Height + 1);
-                using (var br = new SolidBrush(s.Color)) g.FillRectangle(br, plot.Left + 9, ly + sz.Height / 2 - 2, 10, 4);
-                using (var br = new SolidBrush(s.Color)) g.DrawString(lbl, legendFont, br, plot.Left + 22, ly);
-                ly += sz.Height + 1;
+                var ts = new DateTime(cursorT).ToString("HH:mm:ss", ci);
+                var tsz = g.MeasureString(ts, valFont);
+                var tr = new RectangleF(mouseX - tsz.Width / 2 - 4 * k, plot.Bottom + 2 * k, tsz.Width + 8 * k, tsz.Height + 2 * k);
+                using (var b = new SolidBrush(Theme.Blue)) g.FillRectangle(b, tr);
+                g.DrawString(ts, valFont, Brushes.White, tr.X + 4 * k, tr.Y + 1 * k);
+            }
+
+            if (legendW > 0)
+            {
+                // legenda în dreapta: punct colorat, nume, valoarea (la mouse sau ultima) îngroșată
+                int lx = plot.Right + (int)(16 * k), ly = plot.Top;
+                var head = cursorT > 0 ? "la " + new DateTime(cursorT).ToString("HH:mm:ss", ci) : "ultima valoare";
+                g.DrawString(head, nameFont, textBrush, lx, ly);
+                ly += rowH;
+                foreach (var s in Series)
+                {
+                    if (ly + rowH * 2 > Height) break;
+                    var col = SeriesColor(s);
+                    float d = 9 * k;
+                    using (var b = new SolidBrush(col)) g.FillEllipse(b, lx, ly + (nameFont.Height - d) / 2, d, d);
+                    var nr = new RectangleF(lx + 14 * k, ly, legendW - 20 * k, nameFont.Height + 2);
+                    using (var tb = new SolidBrush(Theme.Text))
+                    using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                        g.DrawString(s.Name, nameFont, tb, nr, sf);
+                    string val = cursorT > 0 ? ValueAt(s, cursorT) : LastValue(s);
+                    using (var vb = new SolidBrush(col)) g.DrawString(val, valFont, vb, lx + 14 * k, ly + nameFont.Height);
+                    ly += rowH + nameFont.Height;
+                }
+            }
+            else
+            {
+                // fereastră îngustă: legenda peste grafic, în colțul din stânga sus
+                float ly = plot.Top + 6 * k;
+                foreach (var s in Series)
+                {
+                    string val = cursorT > 0 ? ValueAt(s, cursorT) : LastValue(s);
+                    var lbl = s.Name + (val.Length > 0 ? ":  " + val : "");
+                    var sz = g.MeasureString(lbl, nameFont);
+                    using (var bg = new SolidBrush(Color.FromArgb(215, back))) g.FillRectangle(bg, plot.Left + 6 * k, ly - 1, sz.Width + 20 * k, sz.Height + 1);
+                    using (var br = new SolidBrush(SeriesColor(s))) g.FillRectangle(br, plot.Left + 9 * k, ly + sz.Height / 2 - 2, 10 * k, 4);
+                    using (var br = new SolidBrush(SeriesColor(s))) g.DrawString(lbl, nameFont, br, plot.Left + 22 * k, ly);
+                    ly += sz.Height + 1;
+                }
             }
             if (Series.Count == 0)
             {
@@ -199,9 +251,28 @@ namespace ModbusScanner
                 var sz = g.MeasureString(msg, Font);
                 g.DrawString(msg, Font, textBrush, plot.Left + (plot.Width - sz.Width) / 2, plot.Top + (plot.Height - sz.Height) / 2);
             }
-            if (Paused) g.DrawString("PAUZĂ", new Font(Font, FontStyle.Bold), Brushes.IndianRed, plot.Right - 60, plot.Top + 6);
-            grid.Dispose(); axis.Dispose(); textBrush.Dispose();
+            if (Paused) g.DrawString("PAUZĂ", valFont, Brushes.IndianRed, plot.Right - 60 * k, plot.Top + 6 * k);
+            grid.Dispose(); axis.Dispose(); textBrush.Dispose(); valFont.Dispose();
         }
+
+        // pe tema închisă, culorile seriilor puțin mai deschise
+        static Color SeriesColor(Series s) { return Theme.Fore(s.Color); }
+
+        static int IndexAt(Series s, long t)
+        {
+            if (s.T.Count == 0) return -1;
+            int idx = Math.Min(s.T.Count - 1, Math.Max(0, s.LowerBound(t)));
+            if (idx > 0 && Math.Abs(s.T[idx - 1] - t) < Math.Abs(s.T[idx] - t)) idx--;
+            return idx;
+        }
+
+        static string ValueAt(Series s, long t)
+        {
+            int i = IndexAt(s, t);
+            return i < 0 ? "—" : Codec.Fmt(s.V[i]);
+        }
+
+        static string LastValue(Series s) { return s.T.Count == 0 ? "—" : Codec.Fmt(s.V[s.T.Count - 1]); }
 
         static void AddPoint(List<PointF> pts, Series s, int i, long t0, long t1, double min, double max, Rectangle plot)
         {
@@ -213,8 +284,8 @@ namespace ModbusScanner
 
         static void Flush(Graphics g, Series s, List<PointF> pts)
         {
-            if (pts.Count >= 2) using (var p = new Pen(s.Color, 1.8f)) g.DrawLines(p, pts.ToArray());
-            else if (pts.Count == 1) using (var b = new SolidBrush(s.Color)) g.FillEllipse(b, pts[0].X - 2, pts[0].Y - 2, 4, 4);
+            if (pts.Count >= 2) using (var p = new Pen(SeriesColor(s), 1.8f * Theme.Dpi)) g.DrawLines(p, pts.ToArray());
+            else if (pts.Count == 1) using (var b = new SolidBrush(SeriesColor(s))) g.FillEllipse(b, pts[0].X - 2, pts[0].Y - 2, 4, 4);
             pts.Clear();
         }
 

@@ -325,7 +325,7 @@ namespace ModbusScanner
         void DuplicateSelected()
         {
             var sel = SelectedTags(); if (sel.Count == 0) return;
-            using (var f = new Form { Text = "Duplică rândurile", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
+            using (var f = new AppForm { Text = "Duplică rândurile", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
             {
                 var t = Ui.Form2Col();
                 var tbIds = new TextBox { Width = 160, Text = (sel[0].Slave + 1).ToString(CultureInfo.InvariantCulture) };
@@ -462,9 +462,10 @@ namespace ModbusScanner
             zoom = z;
             if (scaleWidths && Math.Abs(k - 1f) > 0.001f)
                 foreach (DataGridViewColumn c in grid.Columns) c.Width = Math.Max(c.MinimumWidth, (int)Math.Round(c.Width * k));
-            grid.DefaultCellStyle.Font = new Font("Consolas", 10f * z);
-            grid.Columns[ColValue].DefaultCellStyle.Font = new Font("Consolas", 10.5f * z, FontStyle.Bold);
-            int h = (int)Math.Round(TextRenderer.MeasureText("Ag", grid.DefaultCellStyle.Font).Height + 8 * DpiScale());
+            grid.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f * z);
+            grid.Columns[ColValue].DefaultCellStyle.Font = new Font("Consolas", 11f * z, FontStyle.Bold);
+            foreach (int c in new[] { ColRaw, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.Font = new Font("Consolas", 9.75f * z);
+            int h = (int)Math.Round(TextRenderer.MeasureText("Ag", grid.Columns[ColValue].DefaultCellStyle.Font).Height + 10 * DpiScale());
             grid.RowTemplate.Height = h;
             foreach (DataGridViewRow r in grid.Rows) r.Height = h;
         }

@@ -67,7 +67,7 @@ namespace ModbusScanner
 
     enum ImpField { Ignore, Name, Address, Plc, Slave, Area, Type, Order, Scale, Unit }
 
-    class ImportDialog : Form
+    class ImportDialog : AppForm
     {
         readonly List<string[]> rows;
         readonly int cols;

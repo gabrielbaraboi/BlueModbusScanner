@@ -22,7 +22,7 @@ namespace ModbusScanner
         readonly List<FlowLayoutPanel> navBoxes = new List<FlowLayoutPanel>();
         readonly List<Label> navGroupLabels = new List<Label>();
         NavPill lblNavStatus;
-        Button btnNavHelp;
+        Button btnNavHelp, btnTheme;
         ToolTip navTip;
         int navActiveGroup = -1;
         bool navSync;
@@ -45,11 +45,10 @@ namespace ModbusScanner
         static readonly int[] NavBadgeRoom = { 26, 16, 34, 34, 16, 16, 22, 16, 16 };
 
         static readonly Color NavSelBack = Color.FromArgb(0, 90, 158);        // tab ales: albastru închis, text alb
-        static readonly Color NavHoverBack = Color.FromArgb(220, 232, 246);
-        static readonly Color NavGroupBack = Color.FromArgb(228, 235, 244);   // celula cu numele grupului
-        static readonly Color NavGroupText = Color.FromArgb(25, 55, 95);
+        static Color NavGroupBack { get { return Theme.Dark ? Color.FromArgb(44, 51, 62) : Color.FromArgb(228, 235, 244); } }   // celula cu numele grupului
+        static Color NavGroupText { get { return Theme.Dark ? Color.FromArgb(170, 196, 230) : Color.FromArgb(25, 55, 95); } }
         static readonly Color NavGroupActiveBack = Color.FromArgb(46, 117, 190);
-        static readonly Color NavLine = Color.FromArgb(140, 160, 185);        // chenarul grupului
+        static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(140, 160, 185); } }   // chenarul grupului
         static readonly Color BadgeRed = Color.FromArgb(200, 40, 40);
         static readonly Color BadgeGreen = Color.FromArgb(30, 140, 60);
         static readonly Color BadgeAmber = Color.FromArgb(200, 120, 0);
@@ -72,26 +71,35 @@ namespace ModbusScanner
             nav = row;
 
             navTip = new ToolTip { AutoPopDelay = 12000 };
-            int h = TextRenderer.MeasureText("Ag", Font).Height + 10;
+            int h = TextRenderer.MeasureText("Ag", Font).Height + Theme.S(10);
             for (int g = 0; g < NavGroupNames.Length; g++)
                 (g == NavToolsGroup ? (Control)navRight : navLeft).Controls.Add(BuildNavGroup(g, h));
 
             // starea conexiunii principale: se vede pe orice tab, și pe Terminal / Slave, unde sus e bara lor
-            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 8, 2), ForeColor = Ui.Muted, Text = "○ Neconectat", Line = NavLine };
+            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 8, 2), ForeColor = Ui.Muted, Text = "○ Neconectat" };
             lblNavStatus.Click += (s, e) => tabs.SelectedIndex = 0;
             navTip.SetToolTip(lblNavStatus, "Conexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
             navRight.Controls.Add(lblNavStatus);
+
+            // tema închisă / deschisă
+            btnTheme = new Button
+            {
+                Size = new Size(h + 4, h + 4), Margin = new Padding(0, 2, 6, 2), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, UseVisualStyleBackColor = false
+            };
+            btnTheme.Click += (s, e) => ToggleTheme();
+            navRight.Controls.Add(btnTheme);
 
             // „?” = Despre (înainte era un buton mare în bara de sus)
             btnNavHelp = new Button
             {
                 Text = "?", Size = new Size(h + 4, h + 4), Margin = new Padding(0, 2, 0, 2), FlatStyle = FlatStyle.Flat,
-                BackColor = SystemColors.Window, Font = new Font(Font, FontStyle.Bold), ForeColor = NavGroupText, Cursor = Cursors.Hand, UseVisualStyleBackColor = false
+                Font = new Font(Font, FontStyle.Bold), Cursor = Cursors.Hand, UseVisualStyleBackColor = false
             };
-            btnNavHelp.FlatAppearance.BorderColor = NavLine;
             btnNavHelp.Click += (s, e) => ShowAbout();
             navTip.SetToolTip(btnNavHelp, "Despre: versiunea, autorul, manualul (F1)");
             navRight.Controls.Add(btnNavHelp);
+            Theme.Skip(nav); Theme.NoScale(nav);   // navigarea își ia singură culorile și mărimile
+            ApplyNavTheme();
 
             // antetul TabControl-ului devine 1 pixel: navigarea de mai sus îl înlocuiește
             tabs.Appearance = TabAppearance.FlatButtons;
@@ -112,7 +120,7 @@ namespace ModbusScanner
             var box = new FlowLayoutPanel
             {
                 AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(2),
-                Margin = new Padding(0, 2, g == NavToolsGroup ? 8 : 10, 2), BackColor = SystemColors.Window, Tag = g
+                Margin = new Padding(0, 2, g == NavToolsGroup ? 8 : 10, 2), BackColor = Theme.Work, Tag = g
             };
             var groupFont = new Font(Font.FontFamily, 7.5f, FontStyle.Bold);
             var name = NavGroupNames[g].ToUpperInvariant();
@@ -120,7 +128,7 @@ namespace ModbusScanner
             {
                 Text = name, AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Font = groupFont,
                 ForeColor = NavGroupText, BackColor = NavGroupBack, Margin = new Padding(0, 0, 1, 0),
-                Size = new Size(TextRenderer.MeasureText(name, groupFont).Width + 14, h)
+                Size = new Size(TextRenderer.MeasureText(name, groupFont).Width + Theme.S(14), h)
             };
             navTip.SetToolTip(gl, NavGroupTips[g]);
             box.Controls.Add(gl);
@@ -167,6 +175,23 @@ namespace ModbusScanner
         {
             var bold = new Font(Font, FontStyle.Bold);
             foreach (NavButton b in navButtons) b.Width = b.MeasureWidth(bold);
+        }
+
+        // culorile navigării pentru tema de acum
+        void ApplyNavTheme()
+        {
+            foreach (var bx in navBoxes) bx.BackColor = Theme.Work;
+            lblNavStatus.BackColor = Theme.Work; lblNavStatus.Line = NavLine;
+            foreach (var b in new[] { btnNavHelp, btnTheme })
+            {
+                b.BackColor = Theme.Work; b.ForeColor = NavGroupText;
+                b.FlatAppearance.BorderColor = NavLine; b.FlatAppearance.MouseOverBackColor = Theme.ButtonHover;
+            }
+            btnTheme.Text = "◐";
+            navTip.SetToolTip(btnTheme, Theme.Dark ? "Temă deschisă" : "Temă închisă (pentru camere slab luminate)");
+            navActiveGroup = -1; SyncNav();
+            foreach (NavButton b in navButtons) b.ThemeChanged();
+            nav.Invalidate(true);
         }
 
         string NavTipText(int idx, string activity)
@@ -226,7 +251,7 @@ namespace ModbusScanner
             if (lblNavStatus.Text != txt)
             {
                 lblNavStatus.Text = txt;
-                int w = Math.Min(340, Math.Max(140, TextRenderer.MeasureText(txt, lblNavStatus.Font).Width + 22));
+                int w = Math.Min(Theme.S(340), Math.Max(Theme.S(140), TextRenderer.MeasureText(txt, lblNavStatus.Font).Width + Theme.S(22)));
                 if (lblNavStatus.Width != w) lblNavStatus.Width = w;
                 navTip.SetToolTip(lblNavStatus, (Connected ? lblConn.Text : txt) + "\nConexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
             }
@@ -347,8 +372,9 @@ namespace ModbusScanner
         {
             if (idx <= 0 || idx >= tabs.TabPages.Count || IsDetached(idx)) return null;
             var page = tabs.TabPages[idx];
-            var f = new Form
+            var f = new AppForm
             {
+                KeepSize = true,
                 Text = AboutForm.AppName + " – " + NavNames[idx], Icon = Icon, StartPosition = FormStartPosition.Manual,
                 ShowInTaskbar = true, Font = Font, MinimumSize = new Size(520, 320)
             };
@@ -480,7 +506,7 @@ namespace ModbusScanner
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             SetStyle(ControlStyles.Selectable, false);
-            BackColor = SystemColors.Window; Cursor = Cursors.Hand;
+            BackColor = Theme.Work; Cursor = Cursors.Hand;
         }
 
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
@@ -507,8 +533,13 @@ namespace ModbusScanner
         bool detached, hot;
         Image icoNormal, icoSel;
         static Font badgeFont;
-        const int PadX = 9, IconPx = 16, IconGap = 5;
-        static readonly Color SelBack = Color.FromArgb(0, 90, 158), HoverBack = Color.FromArgb(220, 232, 246), IconColor = Color.FromArgb(45, 55, 70);
+        static int PadX { get { return Theme.S(9); } }
+        static int IconPx { get { return Theme.S(16); } }
+        static int IconGap { get { return Theme.S(5); } }
+        static readonly Color SelBack = Color.FromArgb(0, 90, 158);
+        static Color HoverBack { get { return Theme.Dark ? Color.FromArgb(50, 60, 76) : Color.FromArgb(220, 232, 246); } }
+        static Color IconColor { get { return Theme.Dark ? Color.FromArgb(205, 210, 218) : Color.FromArgb(45, 55, 70); } }
+        public void ThemeChanged() { icoNormal = null; BackColor = Theme.Work; Invalidate(); }
 
         public NavButton()
         {
@@ -523,7 +554,7 @@ namespace ModbusScanner
 
         public int MeasureWidth(Font bold)
         {
-            int w = PadX * 2 + TextRenderer.MeasureText(Text, bold).Width + BadgeRoom;
+            int w = PadX * 2 + TextRenderer.MeasureText(Text, bold).Width + Theme.S(BadgeRoom);
             if (HasIcon) w += IconPx + IconGap;
             return w;
         }
@@ -537,10 +568,11 @@ namespace ModbusScanner
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            var back = Checked ? SelBack : hot ? HoverBack : SystemColors.Window;
-            var fore = Checked ? Color.White : SystemColors.ControlText;
+            var back = Checked ? SelBack : hot ? HoverBack : Theme.Work;
+            var fore = Checked ? Color.White : Theme.Text;
             g.Clear(back);
-            int left = PadX, right = Width - PadX - BadgeRoom;
+            int room = Theme.S(BadgeRoom);
+            int left = PadX, right = Width - PadX - room;
             int tw = TextRenderer.MeasureText(Text, Font).Width;
             int cw = tw + (HasIcon ? IconPx + IconGap : 0);
             // fără semn: pictograma și textul la mijlocul tab-ului; cu semn: la mijlocul locului rămas
@@ -553,9 +585,9 @@ namespace ModbusScanner
             }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, Math.Max(1, Width - x), Height), fore, back,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-            int zx = Width - PadX / 2 - BadgeRoom;   // zona semnului
-            if (Badge != null) DrawBadge(g, new Rectangle(zx, 0, BadgeRoom, Height));
-            else if (detached) TextRenderer.DrawText(g, "↗", Font, new Rectangle(zx, 0, BadgeRoom, Height), fore, back, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            int zx = Width - PadX / 2 - room;   // zona semnului
+            if (Badge != null) DrawBadge(g, new Rectangle(zx, 0, room, Height));
+            else if (detached) TextRenderer.DrawText(g, "↗", Font, new Rectangle(zx, 0, room, Height), fore, back, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(2, 2, Width - 4, Height - 4), fore, back);
         }
 
@@ -568,7 +600,7 @@ namespace ModbusScanner
             {
                 if (Badge.Length == 0)
                 {
-                    int d = 9;
+                    int d = Theme.S(9);
                     var r = new Rectangle(zone.X + (zone.Width - d) / 2, zone.Y + (zone.Height - d) / 2, d, d);
                     g.FillEllipse(br, r);
                     if (Checked) g.DrawEllipse(edge, r);
@@ -577,7 +609,7 @@ namespace ModbusScanner
                 {
                     if (badgeFont == null) badgeFont = new Font(SystemFonts.DefaultFont.FontFamily, 7f, FontStyle.Bold);
                     var sz = TextRenderer.MeasureText(Badge, badgeFont, Size.Empty, TextFormatFlags.NoPadding);
-                    int bh = 15, bw = Math.Max(bh, sz.Width + 8);
+                    int bh = Theme.S(15), bw = Math.Max(bh, sz.Width + Theme.S(8));
                     var r = new Rectangle(zone.X + Math.Max(0, (zone.Width - bw) / 2), zone.Y + (zone.Height - bh) / 2, Math.Min(bw, zone.Width), bh);
                     using (var path = Pill(r))
                     {

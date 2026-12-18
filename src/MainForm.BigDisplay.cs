@@ -80,7 +80,7 @@ namespace ModbusScanner
                 status = "citit la " + t.Time.ToString("HH:mm:ss");
         }
 
-        class BigDisplayForm : Form
+        class BigDisplayForm : AppForm
         {
             readonly MainForm main;
             readonly List<Tag> list = new List<Tag>();
@@ -93,6 +93,7 @@ namespace ModbusScanner
 
             public BigDisplayForm(MainForm main)
             {
+                OwnTheme = true;
                 this.main = main;
                 Text = "Afișaj mare – " + AboutForm.AppName;
                 Font = new Font("Segoe UI", 9.5f);

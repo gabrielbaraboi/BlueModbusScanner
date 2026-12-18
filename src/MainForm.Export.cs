@@ -78,7 +78,7 @@ namespace ModbusScanner
         {
             int total; lock (tagsLock) total = tags.Count;
             if (total == 0) { Notify("Lista e goală – nu am ce exporta.", Lv.Warn, false); return; }
-            using (var f = new Form { Text = "Exportă harta registrelor", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
+            using (var f = new AppForm { Text = "Exportă harta registrelor", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
             {
                 var t = Ui.Form2Col();
                 var tbProj = new TextBox { Width = 260, Text = currentTemplate };

@@ -95,7 +95,7 @@ namespace ModbusScanner
             else statsForm.Activate();
         }
 
-        class SlaveStatsForm : Form
+        class SlaveStatsForm : AppForm
         {
             readonly MainForm main;
             readonly ListView list;

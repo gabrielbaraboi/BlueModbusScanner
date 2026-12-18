@@ -280,7 +280,7 @@ namespace ModbusScanner
             readOptsPanel.Controls.Add(chkSkipDead);
             ReadOptionsExtra(readOptsPanel);
             // o fereastră mică, fără bară de titlu mare, care se închide când dai click în altă parte (sau Esc)
-            readOptsForm = new Form
+            readOptsForm = new AppForm
             {
                 Text = "Opțiuni de citire și scriere", FormBorderStyle = FormBorderStyle.FixedToolWindow, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
                 MinimizeBox = false, MaximizeBox = false, KeyPreview = true, Font = Font, AutoScaleMode = AutoScaleMode.Dpi

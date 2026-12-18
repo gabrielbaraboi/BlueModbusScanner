@@ -118,13 +118,28 @@ namespace ModbusScanner
             char g = Find(b.Text);
             if (g == '\0') { if (b.Image != null && b.ImageAlign == ContentAlignment.MiddleLeft) b.Image = null; return; }
             int px = Math.Max(14, (int)Math.Round(b.Font.Height * 1.05));
-            b.Image = Make(g, px, Color.FromArgb(45, 55, 70));
+            b.Image = Make(g, px, Theme.IconColorFor(b));
             var stripped = Strip(b.Text).Trim();
             if (stripped != b.Text) b.Text = stripped;
             if (b.Text.Length == 0) { b.ImageAlign = ContentAlignment.MiddleCenter; return; }
             b.ImageAlign = ContentAlignment.MiddleLeft;
             b.TextImageRelation = TextImageRelation.ImageBeforeText;
             b.Padding = new Padding(4, 0, 4, 0);
+        }
+
+        // tema s-a schimbat sau butonul a devenit plin (alb pe verde): pictograma în culoarea potrivită
+        public static void Recolor(Button b, Color? unused)
+        {
+            if (!Available || !done.ContainsKey(b)) return;
+            char g = Find(b.Text);
+            if (g == '\0') return;
+            int px = Math.Max(14, (int)Math.Round(b.Font.Height * 1.05));
+            b.Image = Make(g, px, Theme.IconColorFor(b));
+        }
+
+        public static void RefreshAll()
+        {
+            foreach (var b in new List<Button>(done.Keys)) if (!b.IsDisposed) Recolor(b, null);
         }
 
         // meniuri: aceeași pictogramă pentru aceeași acțiune

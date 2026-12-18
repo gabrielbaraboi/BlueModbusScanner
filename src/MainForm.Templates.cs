@@ -158,7 +158,7 @@ namespace ModbusScanner
             int count; lock (tagsLock) count = tags.Count;
             if (count == 0) { Notify("Lista e goală – adaugă întâi registre, apoi salvează.", Lv.Warn, false); return; }
 
-            using (var f = new Form())
+            using (var f = new AppForm())
             {
                 f.Text = "Salvează lista ca șablon (Ctrl+Shift+S)";
                 f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = false;

@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Unealtă de test Modbus RTU / TCP – citire, scriere, căutare, decodare, import / export, simulator slave")]
 [assembly: System.Reflection.AssemblyCompany("Gabriel Baraboi")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Gabriel Baraboi")]
-[assembly: System.Reflection.AssemblyVersion("1.9.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.9.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.10.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.10.0.0")]
 
 namespace ModbusScanner
 {
@@ -52,7 +52,6 @@ namespace ModbusScanner
             {
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += (s, e) => Report(e.Exception, false);
-                try { if (Environment.OSVersion.Version.Major >= 6) SetProcessDPIAware(); } catch { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 string file = args != null && args.Length > 0 ? args[0] : null;
@@ -66,6 +65,10 @@ namespace ModbusScanner
                     }
                 }
                 catch { Window = 1; }
+                // tema și scalarea, din setări, înainte de prima fereastră
+                var sf = Path.Combine(DataDir, "setari" + WindowSuffix + ".txt");
+                if (!File.Exists(sf)) sf = Path.Combine(DataDir, "setari.txt");
+                Theme.EarlyInit(sf);
                 var form = new MainForm();
                 if (file != null) form.StartupFile = file;
                 Application.Run(form);
