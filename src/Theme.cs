@@ -99,7 +99,9 @@ namespace ModbusScanner
         // ca tema să poată fi schimbată înainte și înapoi oricât
         class Orig { public Color Back, Fore; public bool BackAmbient, ForeAmbient; }
         static readonly Dictionary<Control, Orig> orig = new Dictionary<Control, Orig>();
-        static readonly Dictionary<DataGridViewCellStyle, Color[]> origStyles = new Dictionary<DataGridViewCellStyle, Color[]>();
+        // după coloană, nu după stil: DataGridViewCellStyle se compară după valori (culoare, font…),
+        // deci după ce i-am schimbat culoarea nu se mai găsea în dicționar și culoarea închisă rămânea „originală”
+        static readonly Dictionary<DataGridViewColumn, Color[]> origStyles = new Dictionary<DataGridViewColumn, Color[]>();
         static readonly Dictionary<Control, bool> skip = new Dictionary<Control, bool>();
         static readonly Dictionary<Button, Color> primary = new Dictionary<Button, Color>();
 
@@ -253,7 +255,7 @@ namespace ModbusScanner
             {
                 var s = c.DefaultCellStyle;
                 Color[] o;
-                if (!origStyles.TryGetValue(s, out o)) origStyles[s] = o = new[] { s.BackColor, s.ForeColor };
+                if (!origStyles.TryGetValue(c, out o)) { origStyles[c] = o = new[] { s.BackColor, s.ForeColor }; var cc = c; c.Disposed += (x, y) => origStyles.Remove(cc); }
                 s.BackColor = Dark ? Back(o[0]) : o[0];
                 s.ForeColor = Dark ? Fore(o[1]) : o[1];
             }

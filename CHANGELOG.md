@@ -1,5 +1,9 @@
 # Istoricul versiunilor
 
+## 1.10.1 – 18 decembrie 2026
+
+- Corectat: după tema închisă și înapoi, coloanele Valoare, Brut (hex), Ora și Stare rămâneau cu fundal închis. Acum tot tabelul revine exact cum era.
+
 ## 1.10.0 – 18 decembrie 2026 · aspect
 
 - Tabelul: text normal, iar valoarea, brutul și Min / Max cu cifre monospațiu. Valoarea e mai mare și îngroșată, unitatea în gri. Rânduri mai înalte, linii fine, antet plat, selecție albastru deschis.

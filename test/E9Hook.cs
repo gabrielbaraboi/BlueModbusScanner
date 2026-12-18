@@ -81,6 +81,7 @@ namespace ModbusScanner { public partial class MainForm {
 
     // ---------- 8: tema închisă ----------
     var lblBefore = lblReadOpts.ForeColor; var tbBefore = tbFilter.BackColor;
+    var colBefore = new List<int>(); foreach (DataGridViewColumn c in grid.Columns) { colBefore.Add(c.DefaultCellStyle.BackColor.ToArgb()); colBefore.Add(c.DefaultCellStyle.ForeColor.ToArgb()); }
     ToggleTheme(); Pump(400);
     K(Theme.Dark && L(BackColor) < 0.25 && L(tabs.TabPages[0].BackColor) < 0.2 && L(ForeColor) > 0.8, "8: tema închisă – fereastra și paginile închise, textul deschis");
     K(L(grid.DefaultCellStyle.BackColor) < 0.2 && L(grid.DefaultCellStyle.ForeColor) > 0.8 && L(grid.ColumnHeadersDefaultCellStyle.BackColor) < 0.25, "8: tabelul închis, text deschis");
@@ -102,6 +103,15 @@ namespace ModbusScanner { public partial class MainForm {
     K(!Theme.Dark && BackColor.ToArgb() == SystemColors.Control.ToArgb() && tabs.TabPages[0].BackColor.ToArgb() == Color.White.ToArgb() && tbFilter.BackColor.ToArgb() == tbBefore.ToArgb()
       && lblReadOpts.ForeColor.ToArgb() == lblBefore.ToArgb() && grid.DefaultCellStyle.BackColor.ToArgb() == Color.White.ToArgb(), "8: înapoi pe tema deschisă – culorile exact ca înainte");
     K(btnConnect.BackColor.ToArgb() == Theme.ButtonBack.ToArgb() && btnConnect.BackColor.ToArgb() == Color.White.ToArgb(), "8: butoanele revin albe");
+    // 1.10.1: coloanele cu fundal propriu (Valoare, Brut, Ora, Stare) rămâneau închise după revenire
+    for (int round = 0; round < 2; round++) {
+      ToggleTheme(); Pump(200); ToggleTheme(); Pump(200);
+      var colAfter = new List<int>(); foreach (DataGridViewColumn c in grid.Columns) { colAfter.Add(c.DefaultCellStyle.BackColor.ToArgb()); colAfter.Add(c.DefaultCellStyle.ForeColor.ToArgb()); }
+      bool same = colAfter.Count == colBefore.Count; for (int i = 0; same && i < colAfter.Count; i++) if (colAfter[i] != colBefore[i]) same = false;
+      K(same, "8: după închis → deschis (de " + (round + 2) + " ori), toate coloanele au culorile de la început (Valoare: " + Color.FromArgb(grid.Columns[ColValue].DefaultCellStyle.BackColor.ToArgb()).Name + ")");
+    }
+    bool allLight = true; foreach (var g2 in new[] { grid, gridSlave, gridRs, gridScan }) foreach (DataGridViewColumn c in g2.Columns) { var b = c.DefaultCellStyle.BackColor; if (!b.IsEmpty && L(b) < 0.5) allLight = false; }
+    K(allLight, "8: nicio coloană închisă în tabelele Citire, Slave, Registre, Dispozitive pe tema deschisă");
 
     // ---------- 10: graficul ----------
     var s0 = new Series { Name = "T" }; s0.Add(DateTime.Now.AddSeconds(-2), 1); s0.Add(DateTime.Now.AddSeconds(-1), 2); s0.Add(DateTime.Now, 3);
