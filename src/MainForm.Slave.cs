@@ -310,6 +310,7 @@ namespace ModbusScanner
 
         void StartSlave()
         {
+            if (Ui.Get<SlaveMode>(cbSMode) == SlaveMode.Rtu && !string.IsNullOrEmpty(cbSPort.Text) && !ReleaseMainPort(cbSPort.Text, "pornesc simulatorul pe el")) return;
             var sl = new ModbusSlave(slaveMem);
             bool any; string err;
             if (!ModbusSlave.ParseUnits(tbSUnits.Text, sl.Units, out any, out err)) { MessageBox.Show(this, err, "Slave", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }

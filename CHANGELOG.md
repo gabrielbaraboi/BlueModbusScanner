@@ -1,5 +1,15 @@
 # Istoricul versiunilor
 
+## 1.8.3 – 18 decembrie 2026 · etapa 3 a auditului UX
+
+- Ctrl+S salvează în lista deschisă, „*” în titlu la schimbări; Ctrl+Shift+S = șablon nou.
+- Căutare dispozitive: „Folosește și conectează”.
+- „+ Adaugă” propune adresa următoare, ține minte tipul și ordinea, are Scală și arată ce se adaugă.
+- Enter în IP, Port, COM sau Baud conectează.
+- Tabelul gol arată pașii de început.
+- Fereastra Scriere citește înapoi și arată ce a rămas în aparat.
+- Logarea pornește și citirea; portul COM ocupat în bara de sus se poate elibera la cerere.
+
 ## 1.8.2 – 18 decembrie 2026 · etapa 2 a auditului UX
 
 - Bara de stare jos, cu ora și culoare după nivel; „Istoric” cu ultimele 200 de evenimente.

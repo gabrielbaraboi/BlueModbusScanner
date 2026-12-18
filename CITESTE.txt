@@ -1,13 +1,34 @@
-﻿BlueModbus Scanner  v1.8.2   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.8.3   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.8.2.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.8.3.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.8.3 (etapa 3 din auditul UX - mai putini pasi):
+ - Ctrl+S salveaza direct in sablonul (sau fisierul .mbl) deschis, fara ferestre; titlul arata
+   "Analizor Janitza *" cand ai schimbari nesalvate. Ctrl+Shift+S = salveaza ca sablon nou.
+   Butonul "Salveaza" are acum un meniu cu cele trei variante.
+ - Cautare dispozitive: "Foloseste si conecteaza" (si dublu-click pe rezultat) pune setarile
+   in bara Conexiune, conecteaza si trece pe Citire / scriere, cu slave ID-ul gasit propus la
+   "+ Adauga". "Doar copiaza setarile" face ce facea butonul vechi.
+ - "+ Adauga" propune adresa de dupa randul selectat (dupa FLOAT32 la 3000 -> 3002) sau de dupa
+   ultimele adaugate, tine minte cate elemente, tipul si ordinea, are camp de Scala si arata
+   inainte de OK ce intra in lista: "Se adauga 4 x FLOAT32 pe ID 4 -> 4x HR 3002...3009 · Modicon
+   43003...43010".
+ - Enter in IP, Port, port COM sau Baud = Conecteaza.
+ - tabelul gol arata pasii de inceput: + Adauga, Deschide un sablon, Lipeste din Excel,
+   Cauta dispozitive.
+ - fereastra Scriere: deschisa fara rand selectat porneste cu ultimul slave ID folosit; dupa
+   scriere citeste inapoi si arata "Scris 1234 -> citit 1234 ✓" sau ca aparatul a pastrat alta
+   valoare (si in jurnalul scrierilor).
+ - "Porneste logarea" cu citirea oprita porneste si citirea si spune asta; neconectat, avertizeaza.
+ - Cautare dispozitive / Terminal / Slave pe COM-ul deschis in bara Conexiune: intreaba
+   "Il deconectez acolo si continui?" in loc sa se opreasca cu eroare.
 
 Nou in 1.8.2 (etapa 2 din auditul UX - mesaje si diagnoza):
  - o bara de stare jos, comuna pentru toata fereastra: ultimul mesaj, cu ora lui.

@@ -10,7 +10,59 @@ namespace ModbusScanner
     // „Salvează listă…” cere doar numele; „Deschide listă ▾” arată șabloanele salvate.
     partial class MainForm
     {
-        string currentTemplate = "";   // numele ultimului șablon deschis / salvat
+        string currentTemplate = "";   // numele ultimului șablon deschis / salvat (apare în titlu)
+        string currentPath = "";       // fișierul lui: Ctrl+S salvează direct aici
+        string savedListText;          // lista așa cum e în fișier – dacă diferă, titlul arată „*”
+
+        // lista vine din / s-a salvat în acest fișier
+        void SetCurrentList(string path)
+        {
+            currentPath = path ?? "";
+            currentTemplate = currentPath.Length > 0 ? Path.GetFileNameWithoutExtension(currentPath) : "";
+            savedListText = currentPath.Length > 0 ? ListText() : null;
+            UpdateTitle();
+        }
+
+        bool ListDirty { get { return currentPath.Length > 0 && savedListText != null && ListText() != savedListText; } }
+
+        // la pornire: comparăm lista regăsită cu fișierul șablonului, ca „*” să fie corect
+        void RestoreCurrentList(string path)
+        {
+            if (string.IsNullOrEmpty(path) && currentTemplate.Length > 0) path = TemplatePath(currentTemplate);
+            currentPath = path ?? "";
+            savedListText = null;
+            try { if (currentPath.Length > 0 && File.Exists(currentPath)) savedListText = TagIO.Serialize(TagIO.Load(currentPath)); } catch { }
+            UpdateTitle();
+        }
+
+        // A1: Ctrl+S – direct în fișierul deschis; fără fișier, întreabă numele
+        void SaveCurrent()
+        {
+            int count; lock (tagsLock) count = tags.Count;
+            if (currentPath.Length == 0) { SaveTemplate(); return; }
+            if (count == 0) { Notify("Lista e goală – nu o salvez peste „" + currentTemplate + "”. Folosește Salvează ca… dacă vrei asta.", Lv.Warn, false); return; }
+            try
+            {
+                lock (tagsLock) TagIO.Save(currentPath, tags);
+                savedListText = ListText();
+                UpdateTitle();
+                Notify("Salvat în „" + currentTemplate + "”  (" + Ui.Count(count, "registru", "registre") + ")  ·  Ctrl+Shift+S = salvează ca…");
+            }
+            catch (Exception ex) { Notify("Nu pot salva „" + currentTemplate + "”: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+
+        void ShowSaveMenu(Control anchor)
+        {
+            var m = new ContextMenuStrip();
+            var cur = new ToolStripMenuItem(currentPath.Length > 0 ? "Salvează în „" + currentTemplate + "”" + (ListDirty ? "" : "  (fără schimbări)") : "Salvează…", null, (s, e) => SaveCurrent())
+                { ShortcutKeyDisplayString = "Ctrl+S" };
+            if (currentPath.Length > 0 && !ListDirty) cur.Font = new Font(m.Font, FontStyle.Regular); else cur.Font = new Font(m.Font, FontStyle.Bold);
+            m.Items.Add(cur);
+            m.Items.Add(new ToolStripMenuItem("Salvează ca șablon nou…", null, (s, e) => SaveTemplate()) { ShortcutKeyDisplayString = "Ctrl+Shift+S" });
+            m.Items.Add("Salvează în alt fișier…", null, (s, e) => SaveList());
+            m.Closed += (s, e) => BeginInvoke((Action)(() => m.Dispose()));
+            m.Show(anchor, new Point(0, anchor.Height));
+        }
 
         static string TemplatesDir
         {
@@ -83,8 +135,7 @@ namespace ModbusScanner
                 PushUndo("Deschide șablonul " + name);
                 lock (tagsLock) { tags.Clear(); tags.AddRange(l); }
                 RebuildGrid();
-                currentTemplate = name;
-                UpdateTitle();
+                SetCurrentList(TemplatePath(name));
                 Notify("Șablon deschis: " + name + "  (" + Ui.Count(l.Count, "registru", "registre") + ")");
             }
             catch (Exception ex) { Notify("Nu pot deschide șablonul „" + name + "”: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -94,7 +145,7 @@ namespace ModbusScanner
         {
             if (MessageBox.Show(this, "Ștergi șablonul „" + name + "”?\n(Lista din tabel rămâne neschimbată.)", "Șterge șablon",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            try { File.Delete(TemplatePath(name)); if (name == currentTemplate) currentTemplate = ""; Notify("Șablon șters: " + name, Lv.Info); }
+            try { File.Delete(TemplatePath(name)); if (string.Equals(TemplatePath(name), currentPath, StringComparison.OrdinalIgnoreCase)) SetCurrentList(""); Notify("Șablon șters: " + name, Lv.Info); }
             catch (Exception ex) { Notify("Nu pot șterge șablonul „" + name + "”: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la ștergere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
@@ -107,7 +158,7 @@ namespace ModbusScanner
 
             using (var f = new Form())
             {
-                f.Text = "Salvează lista ca șablon";
+                f.Text = "Salvează lista ca șablon (Ctrl+Shift+S)";
                 f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = false;
                 f.StartPosition = FormStartPosition.CenterParent; f.Font = Font; f.AutoScaleMode = AutoScaleMode.Dpi;
 
@@ -144,8 +195,7 @@ namespace ModbusScanner
                     try
                     {
                         lock (tagsLock) TagIO.Save(path, tags);
-                        currentTemplate = name;
-                        UpdateTitle();
+                        SetCurrentList(path);
                         Notify("Șablon salvat: " + name + "  (" + Ui.Count(count, "registru", "registre") + ")");
                         f.DialogResult = DialogResult.OK;
                     }

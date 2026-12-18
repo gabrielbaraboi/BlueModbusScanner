@@ -323,14 +323,15 @@ namespace ModbusScanner
     class AddDialog : Form
     {
         NumericUpDown nSlave, nCount;
-        TextBox tAddr, tName, tModicon, tPlc, tUnit;
+        TextBox tAddr, tName, tModicon, tPlc, tUnit, tScale;
         ComboBox cArea, cType, cOrder, cModel;
-        Label lErr, lAddrInfo, lSlaveNote;
+        Label lErr, lAddrInfo, lSlaveNote, lSum;
         public List<Tag> Result = new List<Tag>();
         // avertisment lângă Slave ID (ID 0, 248…255); null = fără (ex. în simulator, unde orice ID e permis)
         public Func<int, string> SlaveNote;
 
-        public AddDialog(int slave, Area area, DataType type, WordOrder order)
+        // address / count / scale: propuse de fereastra principală (după rândul selectat, ultimul număr folosit)
+        public AddDialog(int slave, Area area, DataType type, WordOrder order, int address = 0, int count = 10, double scale = 1)
         {
             Text = "Adaugă registre";
             Font = new Font("Segoe UI", 9.5f);
@@ -341,8 +342,9 @@ namespace ModbusScanner
             var t = Ui.Form2Col();
             nSlave = new NumericUpDown { Minimum = 0, Maximum = 255, Value = Math.Max(0, Math.Min(255, slave)), Width = 80 };
             cArea = Ui.AreaCombo(false); Ui.Select(cArea, area);
-            tAddr = new TextBox { Width = 110, Text = "0" };
-            nCount = new NumericUpDown { Minimum = 1, Maximum = 2000, Value = 10, Width = 80 };
+            tAddr = new TextBox { Width = 110, Text = Math.Max(0, Math.Min(65535, address)).ToString(CultureInfo.InvariantCulture) };
+            nCount = new NumericUpDown { Minimum = 1, Maximum = 2000, Value = Math.Max(1, Math.Min(2000, count)), Width = 80 };
+            tScale = new TextBox { Width = 80, Text = scale == 0 || scale == 1 ? "1" : scale.ToString("R", CultureInfo.InvariantCulture) };
             cType = Ui.TypeCombo(); Ui.Select(cType, type == DataType.Bool ? DataType.Int16 : type);
             cOrder = Ui.OrderCombo(); Ui.Select(cOrder, order); cOrder.Width = 230;
             tName = new TextBox { Width = 200 };
@@ -362,11 +364,17 @@ namespace ModbusScanner
             Ui.Row(t, "Câte elemente:", nCount);
             Ui.Row(t, "Tip de date:", cType);
             Ui.Row(t, "Ordine octeți:", cOrder);
+            var scaleRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            scaleRow.Controls.Add(tScale);
+            scaleRow.Controls.Add(new Label { Text = "valoare = brut × scală  (ex. 0.1 sau /10)", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 4, 0, 0) });
+            Ui.Row(t, "Scală:", scaleRow);
             Ui.Row(t, "Unitate / stări (opțional):", tUnit);
             Ui.Row(t, "Nume (opțional):", tName);
             var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 6, 0, 0),
                 Text = "Adresa se scrie oricum vrei: 0-based (zecimal sau 0x…), Modicon din manual (40001 = HR 0) sau direct adresa din PLC (HD0, D100, X10). Câmpurile se completează între ele. La 32/64 biți adresele cresc din 2 în 2 / 4 în 4. La unitate poți scrie și stări: „0=Oprit, 1=Pornit, 2=Avarie” – apar lângă valoare." };
             t.Controls.Add(hint); t.SetColumnSpan(hint, 2);
+            lSum = new Label { AutoSize = false, Size = new Size(600, 40), ForeColor = Ui.Accent, Margin = new Padding(0, 8, 0, 0), Font = new Font(Font, FontStyle.Bold) };
+            t.Controls.Add(lSum); t.SetColumnSpan(lSum, 2);
             lErr = new Label { AutoSize = true, ForeColor = Ui.Err };
             t.Controls.Add(lErr); t.SetColumnSpan(lErr, 2);
 
@@ -379,7 +387,7 @@ namespace ModbusScanner
             Ui.Fit(this, t);
             AcceptButton = ok; CancelButton = cancel;
 
-            EventHandler sync = (s, e) => { bool bit = AreaInfo.IsBit(Ui.Get<Area>(cArea)); cType.Enabled = !bit; cOrder.Enabled = !bit; };
+            EventHandler sync = (s, e) => { bool bit = AreaInfo.IsBit(Ui.Get<Area>(cArea)); cType.Enabled = !bit; cOrder.Enabled = !bit; tScale.Enabled = !bit; };
             cArea.SelectedIndexChanged += sync; sync(null, null);
             Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), order));
             Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
@@ -387,6 +395,11 @@ namespace ModbusScanner
             var addrSync = new AddrSync(cArea, tAddr, tModicon, cModel, tPlc, lAddrInfo);
             addrSync.PlcUsed = m => { if (!Codec.Is16(Ui.Get<DataType>(cType))) Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), m.DefaultOrder)); };
             ok.Click += (s, e) => Build();
+            EventHandler sum = (s, e) => UpdateSummary();
+            tAddr.TextChanged += sum; cArea.SelectedIndexChanged += sum; cType.SelectedIndexChanged += sum; cOrder.SelectedIndexChanged += sum;
+            nCount.ValueChanged += sum; tScale.TextChanged += sum; nSlave.ValueChanged += sum;
+            nCount.KeyUp += (s, e) => { typedCount = true; UpdateSummary(); typedCount = false; };
+            Load += sum;
             nSlave.ValueChanged += (s, e) => UpdateSlaveNote((int)nSlave.Value);
             nSlave.KeyUp += (s, e) =>
             {
@@ -404,19 +417,61 @@ namespace ModbusScanner
             lSlaveNote.ForeColor = note != null && note.StartsWith("ⓘ") ? Ui.Muted : Ui.Warn;
         }
 
+        // A3: ce intră în listă, înainte de OK – „Se adaugă 10 × FLOAT32 → 4x HR 3000…3019 · Modicon 43001…43020”
+        string Describe(out bool ok)
+        {
+            ok = false;
+            int addr;
+            if (!Ui.ParseAddr(tAddr.Text, out addr)) return "Adresă invalidă: 0…65535 sau hex 0x…";
+            var area = Ui.Get<Area>(cArea);
+            bool bit = AreaInfo.IsBit(area);
+            var type = bit ? DataType.Bool : Ui.Get<DataType>(cType);
+            int step = bit ? 1 : Codec.Words(type);
+            // NumericUpDown: în timp ce tastezi, Text e înaintea lui Value; după o schimbare din cod, Value e cel nou
+            int n;
+            if (!typedCount || !int.TryParse(nCount.Text.Trim(), out n) || n < 1) n = (int)nCount.Value;
+            n = Math.Min(2000, n);
+            int last = addr + (n - 1) * step + step - 1;
+            if (last > 65535) return "Intervalul depășește adresa 65535 (ar ajunge la " + last + ").";
+            double sc;
+            if (!bit && !MainForm.TryParseScale(tScale.Text, out sc)) return "Scală: un număr diferit de 0 (ex. 0.1), sau „/10”.";
+            ok = true;
+            string what = bit ? Ui.Count(n, area == Area.Coil ? "coil" : "intrare discretă", area == Area.Coil ? "coil-uri" : "intrări discrete")
+                              : n + " × " + Codec.Name(type) + (Codec.Is16(type) ? "" : " " + Codec.OrderLabel(type, Ui.Get<WordOrder>(cOrder)));
+            string range = AreaInfo.Short(area) + " " + addr + (last > addr ? "…" + last : "");
+            string modicon = Ui.Modicon(area, addr) + (last > addr ? "…" + Ui.Modicon(area, last) : "");
+            string regs = bit ? "" : "  (" + Ui.Count(last - addr + 1, "registru", "registre") + ")";
+            return "Se adaugă " + what + " pe ID " + nSlave.Value + "\n→  " + range + regs + "  ·  Modicon " + modicon;
+        }
+
+        bool typedCount;
+
+        void UpdateSummary()
+        {
+            bool ok;
+            var txt = Describe(out ok);
+            lSum.Text = txt;
+            lSum.ForeColor = ok ? Ui.Accent : Ui.Err;
+            if (ok) lErr.Text = "";
+        }
+
         void Build()
         {
+            bool valid;
+            var why = Describe(out valid);
+            if (!valid) { lErr.Text = why; return; }
             int addr;
-            if (!Ui.ParseAddr(tAddr.Text, out addr)) { lErr.Text = "Adresă invalidă (0…65535)."; return; }
+            Ui.ParseAddr(tAddr.Text, out addr);
             var area = Ui.Get<Area>(cArea);
             var type = AreaInfo.IsBit(area) ? DataType.Bool : Ui.Get<DataType>(cType);
             int step = AreaInfo.IsBit(area) ? 1 : Codec.Words(type);
             int n = (int)nCount.Value;
-            if (addr + (n - 1) * step + step - 1 > 65535) { lErr.Text = "Intervalul depășește adresa 65535."; return; }
+            double scale = 1;
+            if (!AreaInfo.IsBit(area)) MainForm.TryParseScale(tScale.Text, out scale);
             string baseName = tName.Text.Trim();
             for (int i = 0; i < n; i++)
             {
-                var tg = new Tag { Slave = (byte)nSlave.Value, Area = area, Address = addr + i * step, Type = type, Order = Ui.Get<WordOrder>(cOrder), Unit = tUnit.Text.Trim() };
+                var tg = new Tag { Slave = (byte)nSlave.Value, Area = area, Address = addr + i * step, Type = type, Order = Ui.Get<WordOrder>(cOrder), Unit = tUnit.Text.Trim(), Scale = scale };
                 tg.Name = baseName.Length == 0 ? tg.AutoName() : (n == 1 ? baseName : baseName + " " + (i + 1));
                 Result.Add(tg);
             }
@@ -440,7 +495,7 @@ namespace ModbusScanner
         Button bWrite;
         Panel valPanel, coilPanel;
 
-        public WriteDialog(Func<ModbusClient> getClient, Tag tag)
+        public WriteDialog(Func<ModbusClient> getClient, Tag tag, int defaultSlave = 1)
         {
             this.getClient = getClient;
             Text = "Scriere";
@@ -450,7 +505,7 @@ namespace ModbusScanner
             StartPosition = FormStartPosition.CenterParent;
 
             var t = Ui.Form2Col();
-            nSlave = new NumericUpDown { Minimum = 0, Maximum = 255, Value = 1, Width = 80 };
+            nSlave = new NumericUpDown { Minimum = 0, Maximum = 255, Value = Math.Max(0, Math.Min(255, defaultSlave)), Width = 80 };
             cArea = Ui.AreaCombo(true);
             tAddr = new TextBox { Width = 110, Text = "0" };
             cType = Ui.TypeCombo();
@@ -566,48 +621,75 @@ namespace ModbusScanner
             bool multi = chkMulti.Checked;
             bool on = rOn.Checked;
             ushort[] words = null;
+            DataType type = DataType.Int16; WordOrder order = WordOrder.ABCD; double scale = 1;
             if (!AreaInfo.IsBit(area))
             {
                 string err;
                 words = Words(out err);
                 if (words == null) { Show(err, false); return; }
+                type = Ui.Get<DataType>(cType); order = Ui.Get<WordOrder>(cOrder); scale = Scale();
             }
             bWrite.Enabled = false;
             lRes.ForeColor = Ui.Muted; lRes.Text = "Se scrie…";
             string shownValue = words == null ? (on ? "ON" : "OFF") : tVal.Text.Trim();
             string conn = ConnText;
+            UsedSlave = slave;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string msg, errText = null; bool ok;
+                string msg, errText = null, logResult; bool ok; Color col;
                 try
                 {
-                    if (words == null)
-                    {
-                        if (multi) client.WriteCoils(slave, addr, new[] { on }); else client.WriteCoil(slave, addr, on);
-                        msg = "Scris: coil " + addr + " = " + (on ? "ON" : "OFF") + (multi ? " (FC15)" : " (FC05)");
-                    }
-                    else
-                    {
-                        if (words.Length == 1 && !multi) client.WriteReg(slave, addr, words[0]); else client.WriteRegs(slave, addr, words);
-                        msg = "Scris: " + words.Length + (words.Length == 1 ? " registru" : " registre") + " de la " + addr
-                            + (words.Length == 1 && !multi ? " (FC06)" : " (FC16)");
-                    }
+                    if (words == null) { if (multi) client.WriteCoils(slave, addr, new[] { on }); else client.WriteCoil(slave, addr, on); }
+                    else if (words.Length == 1 && !multi) client.WriteReg(slave, addr, words[0]);
+                    else client.WriteRegs(slave, addr, words);
                     ok = true;
                 }
-                catch (Exception ex) { msg = "Eroare: " + ex.Message; ok = false; errText = ex.Message; }
-                WriteLog.Add(conn, slave, area, addr, "", shownValue, multi, words, on, ok ? "OK" : "EROARE: " + errText);
-                try { BeginInvoke(new Action(() => { Show(msg, ok); bWrite.Enabled = true; })); } catch { }
+                catch (Exception ex) { ok = false; errText = ex.Message; }
+                string fc = WriteLog.Function(area, multi, words, on).Split(' ')[0];
+                if (!ok)
+                {
+                    msg = "Eroare: " + errText; col = Ui.Err; logResult = "EROARE: " + errText;
+                }
+                else if (slave == 0)
+                {
+                    msg = "Scris „" + shownValue + "” (" + fc + ", broadcast – aparatele nu răspund, deci nu citesc înapoi)"; col = Ui.Ok; logResult = "OK (broadcast)";
+                }
+                else
+                {
+                    // A8: citim înapoi, ca să știi că aparatul a păstrat valoarea, nu doar că a răspuns
+                    string back = null, backErr = null; bool same = false;
+                    try
+                    {
+                        if (words == null) { bool b = client.ReadBits(slave, Area.Coil, addr, 1)[0]; back = b ? "ON" : "OFF"; same = b == on; }
+                        else
+                        {
+                            var r = client.ReadRegs(slave, Area.HoldingRegister, addr, words.Length);
+                            Codec.Decode(r, 0, type, order, scale, out back);
+                            same = true;
+                            for (int i = 0; i < words.Length; i++) if (r[i] != words[i]) same = false;
+                        }
+                    }
+                    catch (Exception ex) { backErr = ex.Message; }
+                    if (backErr != null) { msg = "Scris „" + shownValue + "” (" + fc + "), dar citirea înapoi a eșuat: " + backErr; col = Ui.Warn; logResult = "OK, citirea înapoi a eșuat: " + backErr; }
+                    else if (same) { msg = "Scris „" + shownValue + "” → citit „" + back + "”  ✓  (" + fc + ")"; col = Ui.Ok; logResult = "OK, citit înapoi " + back; }
+                    else { msg = "Scris „" + shownValue + "” → citit „" + back + "” – aparatul a păstrat altă valoare (limită, rotunjire sau registru doar de citire?)"; col = Ui.Warn; logResult = "OK, dar citit înapoi " + back + " (diferit)"; }
+                }
+                WriteLog.Add(conn, slave, area, addr, "", shownValue, multi, words, on, logResult);
+                try { BeginInvoke(new Action(() => { Show(msg, col); bWrite.Enabled = true; })); } catch { }
                 var done = Done;
                 if (done != null)
-                    done((ok ? "Scris „" + shownValue + "” la " : "Nu s-a scris „" + shownValue + "” la ") + AreaInfo.Short(area) + " " + addr + " @" + slave
-                        + (ok ? "" : ": " + errText) + "  (fereastra Scriere)", ok);
+                    done(msg.Replace("Eroare: ", "Nu s-a scris „" + shownValue + "”: ") + "  –  " + AreaInfo.Short(area) + " " + addr + " @" + slave + " (fereastra Scriere)", ok);
             });
         }
 
-        void Show(string msg, bool ok)
+        public int UsedSlave = -1;   // ultimul ID în care s-a scris (fereastra principală îl ține minte); -1 = niciunul
+
+        void Show(string msg, bool ok) { Show(ok ? "✓ " + msg : msg, ok ? Ui.Ok : Ui.Err); }
+
+        void Show(string msg, Color col)
         {
-            lRes.Text = (ok ? "✓ " : "") + msg + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")";
-            lRes.ForeColor = ok ? Ui.Ok : Ui.Err;
+            lRes.Text = msg + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")";
+            lRes.ForeColor = col;
             if (refitAll != null) refitAll();
         }
         Action refitAll;

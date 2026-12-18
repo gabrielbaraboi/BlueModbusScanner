@@ -91,8 +91,11 @@ namespace ModbusScanner
             uiTimer.Start();
 
             InitAutoSave();
+            SetupEnterConnect();
+            BuildEmptyState();
             LoadSettings();
             LoadAutoList();
+            RestoreCurrentList(currentPath);
             UpdateConnUi();
             SetupPortWatch();
             SetupDragDrop();
@@ -274,7 +277,7 @@ namespace ModbusScanner
             if (Connected) { Disconnect(); return; }
             string err;
             var s = ReadConnSettings(out err);
-            if (s == null) { SetConnStatus(err, true); Notify(err, Lv.Warn, false); return; }
+            if (s == null) { SetConnStatus(err, true); Notify(err, Lv.Warn, false); afterConnect = null; return; }
             var t = Transport.Create(s);
             t.Traffic += OnTraffic;
             btnConnect.Enabled = false;
@@ -291,6 +294,7 @@ namespace ModbusScanner
                         t.Close();
                         SetConnStatus("Eroare: " + FriendlyOpenError(fail, s), true);
                         Notify("Conectarea a eșuat: " + FriendlyOpenError(fail, s), Lv.Error);
+                        afterConnect = null;
                         return;
                     }
                     client = new ModbusClient(t);
@@ -303,6 +307,8 @@ namespace ModbusScanner
                     UpdateTitle();
                     UpdateConnUi();
                     SaveSettings();
+                    var then = afterConnect; afterConnect = null;
+                    if (then != null) then();
                 }));
             });
         }
@@ -366,8 +372,8 @@ namespace ModbusScanner
             var bOpen = new Button { Text = "Deschide listă ▾", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             btnOpenList = bOpen;
             bOpen.Click += (s, e) => ShowOpenMenu(bOpen);
-            var bSave = new Button { Text = "Salvează listă…", AutoSize = true };
-            bSave.Click += (s, e) => SaveTemplate();
+            var bSave = new Button { Text = "Salvează ▾", AutoSize = true };
+            bSave.Click += (s, e) => ShowSaveMenu(bSave);
             var bImpExp = new Button { Text = "Import / Export ▾", AutoSize = true };
             bImpExp.Click += (s, e) => ShowImportExportMenu(bImpExp);
 
@@ -399,7 +405,7 @@ namespace ModbusScanner
             bars.Controls.Add(bar, 0, 0); bars.Controls.Add(bar2, 0, 1);
             var tip = new ToolTip();
             tip.SetToolTip(bOpen, "Șabloanele salvate (în %APPDATA%\\BlueModbusScanner\\Liste) sau o listă din alt fișier.  (Ctrl+O)");
-            tip.SetToolTip(bSave, "Salvează lista ca șablon: ceri doar un nume, fișierul merge automat în AppData.  (Ctrl+S)");
+            tip.SetToolTip(bSave, "Ctrl+S = salvează direct în șablonul / fișierul deschis (titlul arată „*” când ai schimbări nesalvate).\nCtrl+Shift+S = salvează ca șablon nou: ceri doar un nume, fișierul merge în AppData.");
             tip.SetToolTip(bImpExp, "Lipește registre din Excel (Ctrl+V), importă CSV, exportă harta registrelor pentru SCADA sau tabelul cu valori.");
             tip.SetToolTip(btnPoll, "Pornește / oprește citirea (F5)");
             tip.SetToolTip(btnReadOnce, "Citește toată lista o singură dată, fără citire continuă (F6)");
@@ -581,6 +587,7 @@ namespace ModbusScanner
             }
             grid.Rows.AddRange(rows);
             fillingGrid = false;
+            UpdateEmptyState();
             if (FilterActive) ApplyFilter();
             SyncChartSeries();
             UpdateChartHeader();
@@ -717,7 +724,7 @@ namespace ModbusScanner
         }
 
         // „0.1”, „0,1”, „/10” (= 0.1), „x10”
-        static bool TryParseScale(string v, out double d)
+        internal static bool TryParseScale(string v, out double d)
         {
             v = (v ?? "").Trim().Replace(" ", "");
             if (v.StartsWith("/") || v.StartsWith(":"))
@@ -814,24 +821,60 @@ namespace ModbusScanner
             if (!string.Equals(c.Value as string, v)) c.Value = v;
         }
 
+        // A3: ce propune „+ Adaugă” – ultimul tip / ordine / număr folosit și adresa de după ultimul adăugat
+        Area addArea = Area.HoldingRegister;
+        DataType addType = DataType.Int16;
+        WordOrder addOrder = WordOrder.ABCD;
+        int addCount = 10, addNext = 0;
+
         void AddTags()
         {
             var cur = SelectedTag();
-            var area = cur != null ? cur.Area : Area.HoldingRegister;
-            var type = cur != null ? cur.Type : DataType.Int16;
-            var order = cur != null ? cur.Order : WordOrder.ABCD;
-            using (var d = new AddDialog(cur != null ? cur.Slave : lastSlave, area, type, order))
+            // cu un rând selectat: același tip, imediat după el (ex. după FLOAT32 la 3000 → 3002)
+            var area = cur != null ? cur.Area : addArea;
+            var type = cur != null ? (cur.Type == DataType.Bool ? addType : cur.Type) : addType;
+            var order = cur != null && !AreaInfo.IsBit(cur.Area) ? cur.Order : addOrder;
+            int addr = cur != null ? cur.Address + cur.Words : addNext;
+            if (addr > 65535) addr = 0;
+            double scale = cur != null && !AreaInfo.IsBit(cur.Area) ? cur.Scale : 1;
+            using (var d = new AddDialog(cur != null ? cur.Slave : lastSlave, area, type, order, addr, addCount, scale))
             {
                 var conn = ConnType;
                 d.SlaveNote = id => Ui.SlaveIdNote(id, conn);
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                PushUndo("Adaugă " + d.Result.Count + (d.Result.Count == 1 ? " registru" : " registre"));
+                PushUndo("Adaugă " + Ui.Count(d.Result.Count, "registru", "registre"));
                 lock (tagsLock) tags.AddRange(d.Result);
-                if (d.Result.Count > 0) lastSlave = d.Result[0].Slave;
+                if (d.Result.Count > 0)
+                {
+                    var first = d.Result[0]; var last = d.Result[d.Result.Count - 1];
+                    lastSlave = first.Slave;
+                    addArea = first.Area;
+                    if (first.Type != DataType.Bool) { addType = first.Type; addOrder = first.Order; }
+                    addCount = d.Result.Count;
+                    addNext = Math.Min(65535, last.End + 1);
+                }
                 RebuildKeepSelection(d.Result);
+                Notify("Adăugate " + Ui.Count(d.Result.Count, "registru", "registre") + "  (Ctrl+Z = anulează)");
                 SaveSettings();
             }
             ScrollToLastVisible();
+        }
+
+        void SaveAddSettings(Dictionary<string, string> d)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            d["add.area"] = addArea.ToString(); d["add.type"] = addType.ToString(); d["add.order"] = addOrder.ToString();
+            d["add.count"] = addCount.ToString(ci); d["add.next"] = addNext.ToString(ci);
+        }
+
+        void LoadAddSettings(Dictionary<string, string> d)
+        {
+            string v; int n;
+            if (d.TryGetValue("add.area", out v)) try { addArea = (Area)Enum.Parse(typeof(Area), v); } catch { }
+            if (d.TryGetValue("add.type", out v)) try { var t = (DataType)Enum.Parse(typeof(DataType), v); if (t != DataType.Bool) addType = t; } catch { }
+            if (d.TryGetValue("add.order", out v)) try { addOrder = (WordOrder)Enum.Parse(typeof(WordOrder), v); } catch { }
+            if (d.TryGetValue("add.count", out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) && n >= 1 && n <= 2000) addCount = n;
+            if (d.TryGetValue("add.next", out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) && n >= 0 && n <= 65535) addNext = n;
         }
 
         void DeleteSelected()
@@ -850,11 +893,12 @@ namespace ModbusScanner
 
         void OpenWrite(Tag t)
         {
-            using (var d = new WriteDialog(() => client, t))
+            using (var d = new WriteDialog(() => client, t, lastSlave))
             {
                 d.ConnText = connDescription;
-                d.Done = (msg, ok) => Notify(msg, ok ? Lv.Ok : Lv.Error);
+                d.Done = (msg, ok) => Notify(msg, !ok ? Lv.Error : msg.Contains("✓") || msg.Contains("broadcast") ? Lv.Ok : Lv.Warn);
                 d.ShowDialog(this);
+                if (d.UsedSlave >= 0) lastSlave = d.UsedSlave;
             }
         }
 
@@ -929,8 +973,7 @@ namespace ModbusScanner
                 PushUndo("Deschide " + Path.GetFileName(path));
                 lock (tagsLock) { tags.Clear(); tags.AddRange(l); }
                 RebuildGrid();
-                currentTemplate = Path.GetFileNameWithoutExtension(path);
-                UpdateTitle();
+                SetCurrentList(path);
                 Notify("Listă deschisă: " + Path.GetFileName(path) + "  (" + Ui.Count(l.Count, "registru", "registre") + ")");
             }
             catch (Exception ex) { Notify("Nu pot deschide " + Path.GetFileName(path) + ": " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -941,7 +984,7 @@ namespace ModbusScanner
             using (var d = new SaveFileDialog { Filter = "Listă de registre (*.mbl)|*.mbl", FileName = "lista.mbl" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { lock (tagsLock) TagIO.Save(d.FileName, tags); Notify("Listă salvată: " + d.FileName); }
+                try { lock (tagsLock) TagIO.Save(d.FileName, tags); SetCurrentList(d.FileName); Notify("Listă salvată: " + d.FileName); }
                 catch (Exception ex) { Notify("Nu pot salva " + Path.GetFileName(d.FileName) + ": " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
@@ -968,7 +1011,9 @@ namespace ModbusScanner
                 d["maxgap"] = nGapRegs.Value.ToString(CultureInfo.InvariantCulture);
                 d["slave"] = lastSlave.ToString(CultureInfo.InvariantCulture);
                 d["list.template"] = currentTemplate;
+                d["list.path"] = currentPath;
                 SaveWindowSettings(d);
+                SaveAddSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1001,6 +1046,7 @@ namespace ModbusScanner
             catch { }
             string v;
             if (d.TryGetValue("list.template", out v)) currentTemplate = v;
+            if (d.TryGetValue("list.path", out v)) currentPath = v;
             if (d.TryGetValue("conn", out v)) foreach (Conn c in Enum.GetValues(typeof(Conn))) if (c.ToString() == v) Ui.Select(cbConn, c);
             if (d.TryGetValue("port", out v) && v.Length > 0) cbPort.Text = PortLabel(PortName(v));
             if (d.TryGetValue("baud", out v) && v.Length > 0) cbBaud.Text = v;
@@ -1013,6 +1059,7 @@ namespace ModbusScanner
             if (d.TryGetValue("group", out v)) chkGroup.Checked = v == "1";
             int sl;
             if (d.TryGetValue("slave", out v) && int.TryParse(v, out sl)) lastSlave = sl;
+            LoadAddSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

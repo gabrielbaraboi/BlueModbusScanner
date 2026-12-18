@@ -159,8 +159,14 @@ namespace ModbusScanner
                 logRows = 0; lastLog = DateTime.MinValue;
                 btnLog.Text = "■  Oprește logarea";
                 lblLog.ForeColor = Ui.Ok;
-                lblLog.Text = "Loghează " + logTags.Length + " registre" + (poller.Running ? "" : " (pornește citirea!)");
-                Notify("Logarea a pornit: " + Ui.Count(logTags.Length, "registru", "registre") + " → " + Path.GetFileName(tbLogFile.Text));
+                // A9: logarea are nevoie de citire – o pornim noi, ca să nu rămână un CSV gol
+                bool startedReading = false;
+                if (!poller.Running && Connected) { StartPolling(); startedReading = poller.Running; }
+                lblLog.Text = "Loghează " + logTags.Length + " registre" + (poller.Running ? "" : " – conectează-te și pornește citirea");
+                if (!poller.Running) lblLog.ForeColor = WarnColor;
+                Notify("Logarea a pornit: " + Ui.Count(logTags.Length, "registru", "registre") + " → " + Path.GetFileName(tbLogFile.Text)
+                    + (startedReading ? ". Am pornit și citirea, ca să aibă ce scrie." : poller.Running ? "" : ". Nu ești conectat: rândurile apar după ce te conectezi și pornești citirea."),
+                    poller.Running ? Lv.Ok : Lv.Warn);
             }
             catch (Exception ex)
             {

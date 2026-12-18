@@ -160,7 +160,7 @@ namespace ModbusScanner { public partial class MainForm {
     foreach (Control c in AllControls(wd)) { var tb = c as TextBox; if (tb != null && tb.Width == 200) tb.Text = "1234"; }
     foreach (Control c in AllControls(wd)) { var b = c as Button; if (b != null && b.Text == "Scrie") b.PerformClick(); }
     Wait(() => doneMsg != null, 3000); Pump(200);
-    K(doneOk && mem.GetRegs(Area.HoldingRegister, 200, 1)[0] == 1234 && doneMsg.Contains("Scris „1234” la 4x HR 200 @10"), "Fereastra Scriere → istoric: " + doneMsg);
+    K(doneOk && mem.GetRegs(Area.HoldingRegister, 200, 1)[0] == 1234 && doneMsg.Contains("Scris „1234” → citit „1234”") && doneMsg.Contains("4x HR 200 @10"), "Fereastra Scriere → istoric: " + doneMsg);
     K(File.ReadAllLines(wl).Length == 5 && File.ReadAllLines(wl)[4].Contains("| ID 10 | 4x HR 200 (40201) | 1234 | FC06 04D2 | OK"), "B2: scrierea din fereastra Scriere → " + File.ReadAllLines(wl)[4]);
     wd.Close();
     // legătura pierdută / revenită

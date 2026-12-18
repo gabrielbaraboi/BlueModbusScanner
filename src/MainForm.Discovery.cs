@@ -135,15 +135,19 @@ namespace ModbusScanner
             gridScan.Columns.Add("i", "ID"); gridScan.Columns[1].Width = 50;
             gridScan.Columns.Add("r", "Rezultat"); gridScan.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             gridScan.Columns.Add("t", "ms"); gridScan.Columns[3].Width = 55;
-            gridScan.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) UseHit(); };
+            gridScan.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) UseHitAndConnect(); };
             right.Controls.Add(gridScan, 0, 1);
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-            btnUseHit = new Button { Text = "Folosește setările selectate", AutoSize = true };
-            btnUseHit.Click += (s, e) => UseHit();
+            btnUseHit = new Button { Text = "Folosește și conectează", AutoSize = true };
+            btnUseHit.Click += (s, e) => UseHitAndConnect();
+            var bCopyOnly = new Button { Text = "Doar copiază setările", AutoSize = true };
+            bCopyOnly.Click += (s, e) => UseHit();
+            new ToolTip().SetToolTip(btnUseHit, "Pune setările dispozitivului ales în bara Conexiune, conectează și trece pe Citire / scriere.\nSlave ID-ul găsit devine implicit la „+ Adaugă”. (dublu-click pe rând = la fel)");
+            new ToolTip().SetToolTip(bCopyOnly, "Doar copiază setările în bara Conexiune, fără să conecteze (ca în versiunile vechi).");
             var bClr = new Button { Text = "Golește lista", AutoSize = true };
             bClr.Click += (s, e) => gridScan.Rows.Clear();
-            bottom.Controls.Add(btnUseHit); bottom.Controls.Add(bClr);
-            bottom.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(10, 7, 0, 0), Text = "Dublu-click pe un rezultat = copiază setările în Conexiune." });
+            bottom.Controls.Add(btnUseHit); bottom.Controls.Add(bCopyOnly); bottom.Controls.Add(bClr);
+            bottom.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(10, 7, 0, 0), Text = "Dublu-click pe un rezultat = folosește și conectează." });
             right.Controls.Add(bottom, 0, 2);
 
             UpdateEstimate();
@@ -250,11 +254,7 @@ namespace ModbusScanner
             var combos = new List<ConnSettings>();
             if (baseS.Type == Conn.Rtu)
             {
-                if (Connected)
-                {
-                    MessageBox.Show(this, "Portul COM e folosit de conexiunea curentă. Apasă „Deconectează” și pornește căutarea din nou.", "Descoperire");
-                    return;
-                }
+                if (Connected && !ReleaseMainPort(baseS.Port, "pornesc căutarea")) return;
                 var bauds = Checked(clbBaud, i => Bauds[i]);
                 var pars = Checked(clbParity, i => i == 0 ? Parity.None : i == 1 ? Parity.Even : Parity.Odd);
                 var stops = Checked(clbStop, i => i == 0 ? StopBits.One : StopBits.Two);

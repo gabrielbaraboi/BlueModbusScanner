@@ -298,6 +298,7 @@ namespace ModbusScanner
                         int baud;
                         if (cbTPort.Text.Trim().Length == 0) { TermStatus("Alege portul COM.", true); return; }
                         if (!int.TryParse(cbTBaud.Text.Trim(), out baud) || baud < 50) { TermStatus("Baud invalid.", true); return; }
+                        if (!ReleaseMainPort(cbTPort.Text, "deschid portul în Terminal")) return;
                         link = new SerialLink(cbTPort.Text.Trim(), baud, Ui.Get<Parity>(cbTParity), cbTData.SelectedIndex == 1 ? 7 : 8, cbTStop.SelectedIndex == 1 ? StopBits.Two : StopBits.One);
                         desc = cbTPort.Text.Trim() + " " + baud + " " + (cbTData.SelectedIndex == 1 ? 7 : 8) + ConnSettings.ParityText(Ui.Get<Parity>(cbTParity)) + (cbTStop.SelectedIndex == 1 ? 2 : 1) + " deschis";
                         break;

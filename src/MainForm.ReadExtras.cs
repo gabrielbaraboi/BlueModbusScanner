@@ -124,7 +124,7 @@ namespace ModbusScanner
         {
             var t = AboutForm.AppName + " " + AboutForm.VersionText;
             if (Program.Window > 1) t += "  (fereastra " + Program.Window + ")";
-            if (currentTemplate.Length > 0) t += "  —  " + currentTemplate;
+            if (currentTemplate.Length > 0) t += "  —  " + currentTemplate + (ListDirty ? " *" : "");
             if (Connected && connDescription.Length > 0) t += "  —  " + connDescription;
             if (Text != t) Text = t;
         }

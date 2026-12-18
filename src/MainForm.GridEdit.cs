@@ -402,7 +402,8 @@ namespace ModbusScanner
             {
                 case Keys.F5: if (btnPoll.Enabled) { if (poller.Running) StopPolling(); else StartPolling(); } return true;
                 case Keys.F6: if (readTab || !poller.Running) { ReadOnce(); return true; } return false;
-                case Keys.Control | Keys.S: SaveTemplate(); return true;
+                case Keys.Control | Keys.S: SaveCurrent(); return true;
+                case Keys.Control | Keys.Shift | Keys.S: SaveTemplate(); return true;
                 case Keys.Control | Keys.O: tabs.SelectedIndex = 0; ShowOpenMenu(btnOpenList); return true;
                 case Keys.Control | Keys.F: tabs.SelectedIndex = 0; tbFilter.Focus(); tbFilter.SelectAll(); return true;
             }

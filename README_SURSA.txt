@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.8.2 - cod sursa
+BlueModbus Scanner v1.8.3 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -14,12 +14,14 @@ STRUCTURA
                           Slave Inlocuieste / Adauga, avertismente Slave ID
               E2Hook.cs = teste 1.8.2 (etapa 2): niveluri de mesaje, istoric, jurnalul scrierilor,
                           Port deschis / Comunica / niciun raspuns (cu simulatorul slave)
+              E3Hook.cs = teste 1.8.3 (etapa 3): Ctrl+S si *, Adauga, Enter, tabel gol, Foloseste si
+                          conecteaza, citire inapoi la scriere, logare, port COM ocupat
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.8.2.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.8.3.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -39,6 +41,7 @@ FISIERELE DIN src\
   MainForm.*.cs           cate un fisier pe tab (Chart, Discovery, Traffic, Terminal, Slave, Parser,
                           HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates),
                           salvarea automata si semnalul "lista s-a schimbat" (Persist),
-                          bara de stare, istoricul si starea legaturii (Status)
+                          bara de stare, istoricul si starea legaturii (Status),
+                          Foloseste si conecteaza / Enter / tabel gol / port ocupat (Flow)
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, fara garantii.
