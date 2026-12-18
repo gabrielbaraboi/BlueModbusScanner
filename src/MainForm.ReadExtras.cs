@@ -45,7 +45,13 @@ namespace ModbusScanner
             if (chkOnlyErr.Checked && !(t.Error && !t.Paused)) return false;
             if (words.Length == 0) return true;
             var h = Haystack(t);
-            foreach (var w in words) if (h.IndexOf(w, StringComparison.Ordinal) < 0) return false;
+            foreach (var w in words)
+            {
+                int id;
+                // „id:3” = exact slave ID 3 (nu și 30…39)
+                if (w.StartsWith("id:") && int.TryParse(w.Substring(3), out id)) { if (t.Slave != id) return false; continue; }
+                if (h.IndexOf(w, StringComparison.Ordinal) < 0) return false;
+            }
             return true;
         }
 

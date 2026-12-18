@@ -246,7 +246,7 @@ namespace ModbusScanner
             int from = (int)nIdFrom.Value, to = (int)nIdTo.Value;
             if (to < from) { lblScan.Text = "Intervalul de ID-uri e invers."; return; }
             int addr;
-            if (!Ui.ParseAddr(tbScanAddr.Text, out addr)) { lblScan.Text = "Adresă de test invalidă."; return; }
+            if (!Ui.ParseAddr(tbScanAddr.Text, out addr)) { lblScan.Text = "Adresa de test: un număr 0…65535 (un registru care există sigur, ex. 0)."; return; }
             var area = Ui.Get<Area>(cbScanFc);
             int timeout = (int)nScanTimeout.Value;
             bool stopFirst = chkStopFirst.Checked;
@@ -369,7 +369,7 @@ namespace ModbusScanner
         void StartIpScan()
         {
             uint a, b;
-            if (!ParseIp(tbIpFrom.Text, out a) || !ParseIp(tbIpTo.Text, out b)) { lblScan.Text = "IP invalid."; return; }
+            if (!ParseIp(tbIpFrom.Text, out a) || !ParseIp(tbIpTo.Text, out b)) { lblScan.Text = "IP: patru numere 0…255 separate cu punct (ex. 192.168.1.1 – 192.168.1.254)."; return; }
             if (b < a) { var x = a; a = b; b = x; }
             if (b - a > 4095) { lblScan.Text = "Maxim 4096 de adrese o dată."; return; }
             int port = (int)nScanPort.Value;

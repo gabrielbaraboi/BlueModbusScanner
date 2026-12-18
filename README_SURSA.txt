@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.8.3 - cod sursa
+BlueModbus Scanner v1.8.4 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -16,12 +16,14 @@ STRUCTURA
                           Port deschis / Comunica / niciun raspuns (cu simulatorul slave)
               E3Hook.cs = teste 1.8.3 (etapa 3): Ctrl+S si *, Adauga, Enter, tabel gol, Foloseste si
                           conecteaza, citire inapoi la scriere, logare, port COM ocupat
+              E4Hook.cs = teste 1.8.4 (etapa 4): Zecimale, aliniere, validari, bara stransa, Din Conexiune,
+                          Randuri, ID-uri care nu raspund, optiuni de citire, pictograme, tabelul Slave
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.8.3.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.8.4.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -37,6 +39,7 @@ FISIERELE DIN src\
   SafeFile.cs             scrierea sigura a fisierelor (.tmp + inlocuire + copie in "Copii de rezerva")
   SingleInstance.cs       fereastra principala: fisierele deschise cu dublu-click merg in ea
   WriteLog.cs             jurnalul scrierilor (scrieri.log)
+  Glyphs.cs               pictogramele din fontul Windows (Segoe MDL2 / Fluent)
   MainForm.cs             fereastra principala, conexiunea, tab-ul Citire / scriere, setari
   MainForm.*.cs           cate un fisier pe tab (Chart, Discovery, Traffic, Terminal, Slave, Parser,
                           HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates),

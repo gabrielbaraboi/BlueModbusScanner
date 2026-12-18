@@ -1,5 +1,17 @@
 # Istoricul versiunilor
 
+## 1.8.4 – 18 decembrie 2026 · etapa 4 a auditului UX
+
+- Pe Terminal, Slave, Parser și HEX bara de sus se strângea pe un rând (înlocuită în 1.9.2).
+- Terminal și Slave: buton „Din Conexiune” și aceeași listă de porturi, cu numele adaptorului.
+- Coloana Zecimale (auto sau 0…6); valorile aliniate la dreapta.
+- Tooltip-uri pe câmpuri și mesaje de validare care spun ce e corect.
+- Butonul „Rânduri ▾”, cu „Coloane…”.
+- Click pe „ID 3 nu răspunde”: arată doar rândurile lui, reîncearcă acum, pauză; în filtru id:3.
+- Opțiunile de citire într-o fereastră mică (⚙ Citire).
+- Pictograme Windows pe butoane, aceleași pentru aceleași acțiuni.
+- Tabelul din Slave: Modicon, sortare, filtru, Ctrl+Z / Ctrl+Y.
+
 ## 1.8.3 – 18 decembrie 2026 · etapa 3 a auditului UX
 
 - Ctrl+S salvează în lista deschisă, „*” în titlu la schimbări; Ctrl+Shift+S = șablon nou.

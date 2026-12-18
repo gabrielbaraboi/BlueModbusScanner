@@ -222,9 +222,9 @@ namespace ModbusScanner
             root.DropDownItems.Add("Slave ID…", null, (s, e) =>
             {
                 var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Prompt("Slave ID pentru " + sel.Count + " rânduri (1–247):", sel[0].Slave.ToString(CultureInfo.InvariantCulture));
-                byte b; if (v == null) return;
-                if (!byte.TryParse(v.Trim(), out b)) { MessageBox.Show(this, "ID invalid.", AboutForm.AppName); return; }
+                var v = Ui.Prompt(this, "Slave ID", "Slave ID pentru " + sel.Count + " rânduri (1–247):", sel[0].Slave.ToString(CultureInfo.InvariantCulture),
+                    x => { byte bb; return byte.TryParse(x.Trim(), out bb) ? null : "Slave ID: un număr 1…247 (0 = broadcast, 248…255 rezervate)."; });
+                byte b; if (v == null || !byte.TryParse(v.Trim(), out b)) return;
                 ApplyToSelection(ColSlave, b.ToString(CultureInfo.InvariantCulture));
             });
             var area = new ToolStripMenuItem("Zonă");
@@ -238,13 +238,14 @@ namespace ModbusScanner
             root.DropDownItems.Add("Scală…", null, (s, e) =>
             {
                 var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Prompt("Scală pentru " + sel.Count + " rânduri (ex. 0.1):", sel[0].Scale.ToString("R", CultureInfo.InvariantCulture));
+                var v = Ui.Prompt(this, "Scală", "Scală pentru " + sel.Count + " rânduri (ex. 0.1 sau /10):", sel[0].Scale.ToString("R", CultureInfo.InvariantCulture),
+                    x => { double dd; return TryParseScale(x, out dd) ? null : "Scală: un număr diferit de 0 (ex. 0.1), sau „/10”."; });
                 if (v != null) ApplyToSelection(ColScale, v);
             });
             root.DropDownItems.Add("Unitate…", null, (s, e) =>
             {
                 var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Prompt("Unitatea pentru " + sel.Count + " rânduri (ex. V, A, kWh, °C) sau stări (ex. 0=Oprit, 1=Pornit, 2=Avarie):", sel[0].Unit);
+                var v = Ui.Prompt(this, "Unitate", "Unitatea pentru " + sel.Count + " rânduri (ex. V, A, kWh, °C) sau stări (ex. 0=Oprit, 1=Pornit, 2=Avarie):", sel[0].Unit);
                 if (v != null) ApplyToSelection(ColUnit, v.Trim());
             });
             root.DropDownItems.Add(new ToolStripSeparator());
@@ -254,7 +255,7 @@ namespace ModbusScanner
             root.DropDownItems.Add("Nume cu prefix…", null, (s, e) =>
             {
                 var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Prompt("Text pus în fața numelui la " + sel.Count + " rânduri (ex. „TG1 ”):", "");
+                var v = Ui.Prompt(this, "Prefix la nume", "Text pus în fața numelui la " + sel.Count + " rânduri (ex. „TG1 ”):", "");
                 if (string.IsNullOrEmpty(v)) return;
                 PushUndo("Prefix la nume");
                 foreach (var t in sel) t.Name = v + t.Name;
@@ -373,26 +374,6 @@ namespace ModbusScanner
             return i > 0 && n.EndsWith(")") ? n.Substring(0, i) : n;
         }
 
-        string Prompt(string text, string value)
-        {
-            using (var f = new Form { Text = AboutForm.AppName, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
-            {
-                var p = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Padding = new Padding(12), WrapContents = false };
-                p.Controls.Add(new Label { Text = text, AutoSize = true });
-                var tb = new TextBox { Width = 320, Text = value ?? "" };
-                p.Controls.Add(tb);
-                var b = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Width = 326, Margin = new Padding(0, 8, 0, 0) };
-                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
-                var no = new Button { Text = "Anulează", DialogResult = DialogResult.Cancel, AutoSize = true };
-                b.Controls.Add(no); b.Controls.Add(ok);
-                p.Controls.Add(b);
-                f.Controls.Add(p);
-                f.AcceptButton = ok; f.CancelButton = no;
-                f.Load += (s, e) => { p.PerformLayout(); f.ClientSize = p.GetPreferredSize(Size.Empty); tb.SelectAll(); };
-                return f.ShowDialog(this) == DialogResult.OK ? tb.Text : null;
-            }
-        }
-
         // ---------- scurtături ----------
 
         bool HandleShortcut(Keys k)
@@ -405,11 +386,21 @@ namespace ModbusScanner
                 case Keys.Control | Keys.S: SaveCurrent(); return true;
                 case Keys.Control | Keys.Shift | Keys.S: SaveTemplate(); return true;
                 case Keys.Control | Keys.O: tabs.SelectedIndex = 0; ShowOpenMenu(btnOpenList); return true;
-                case Keys.Control | Keys.F: tabs.SelectedIndex = 0; tbFilter.Focus(); tbFilter.SelectAll(); return true;
+                case Keys.Control | Keys.F:
+                    if (tabs.SelectedTab == slavePage && tbSFilter != null) { tbSFilter.Focus(); tbSFilter.SelectAll(); return true; }
+                    tabs.SelectedIndex = 0; tbFilter.Focus(); tbFilter.SelectAll(); return true;
             }
-            if (!readTab || grid.IsCurrentCellInEditMode) return false;
             // în casetele de text (filtru, interval…) Ctrl+Z / Ctrl+V / Ctrl+A rămân ale casetei
             bool inText = ActiveControl is TextBoxBase || ActiveControl is NumericUpDown || (ActiveControl != null && ActiveControl.Parent is NumericUpDown);
+            // B11: în Slave, aceleași scurtături ca în Citire / scriere
+            if (tabs.SelectedTab == slavePage && gridSlave != null && !gridSlave.IsCurrentCellInEditMode)
+                switch (k)
+                {
+                    case Keys.Control | Keys.Z: if (inText) return false; SlaveUndo(); return true;
+                    case Keys.Control | Keys.Y: case Keys.Control | Keys.Shift | Keys.Z: if (inText) return false; SlaveRedo(); return true;
+                    case Keys.Control | Keys.N: SlaveAdd(); return true;
+                }
+            if (!readTab || grid.IsCurrentCellInEditMode) return false;
             switch (k)
             {
                 case Keys.Control | Keys.N: AddTags(); return true;

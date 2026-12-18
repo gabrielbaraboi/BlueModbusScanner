@@ -19,6 +19,7 @@ namespace ModbusScanner
         public bool Chart;
         public string Unit = "";     // unitatea de măsură (V, A, kWh…), doar pentru afișare / export
         public bool Paused;          // pe pauză: nu se citește
+        public int Decimals = -1;    // zecimale afișate în tabel: -1 = automat (după tip), 0…6
 
 
         // stare la rulare (scrisa de firul de citire)
@@ -53,7 +54,7 @@ namespace ModbusScanner
         public void CopyDefFrom(Tag o)
         {
             Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
-            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused;
+            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals;
         }
 
         public Tag CloneDef() { var t = new Tag(); t.CopyDefFrom(this); return t; }
@@ -79,14 +80,14 @@ namespace ModbusScanner
         {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
-            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza");
+            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale");
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
                 sb.Append(Clean(t.Name)).Append('\t').Append(t.Slave).Append('\t').Append((int)t.Area).Append('\t')
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
-                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").AppendLine();
+                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).AppendLine();
             }
             return sb.ToString();
         }
@@ -115,6 +116,7 @@ namespace ModbusScanner
                 if (f.Length > 7) t.Chart = f[7] == "1";
                 if (f.Length > 8) t.Unit = f[8].Trim();
                 if (f.Length > 9) t.Paused = f[9] == "1";
+                if (f.Length > 10 && int.TryParse(f[10], out i) && i >= 0 && i <= 6) t.Decimals = i;
                 if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
                 else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
                 list.Add(t);
@@ -242,6 +244,13 @@ namespace ModbusScanner
             if (parts.Count == 0) return "";
             parts.Sort((a, b) => int.Parse(a).CompareTo(int.Parse(b)));
             return (parts.Count == 1 ? "ID " : "ID-urile ") + string.Join(", ", parts.ToArray()) + (parts.Count == 1 ? " nu răspunde" : " nu răspund") + " – reîncerc la " + SkipSeconds + " s";
+        }
+
+        // A13: „Reîncearcă acum” – ID-ul nu mai e sărit; se întreabă la ciclul următor, care pornește imediat
+        public void RetryNow(byte slave)
+        {
+            lock (health) { SlaveState st; if (health.TryGetValue(slave, out st)) st.SkipUntil = DateTime.MinValue; }
+            wake.Set();
         }
 
         // ID-urile care au dat timeout de cel puțin 2 ori la rând și n-au mai răspuns de atunci (pentru istoric)

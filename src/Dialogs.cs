@@ -190,6 +190,44 @@ namespace ModbusScanner
             }
         }
 
+        // C4: fereastra mică de tip „scrie o valoare”, aceeași peste tot. validate întoarce textul erorii sau null;
+        // cu o eroare fereastra rămâne deschisă și spune ce valoare e corectă. null = Anulează.
+        public static string Prompt(IWin32Window owner, string title, string text, string value, Func<string, string> validate = null)
+        {
+            using (var f = new Form())
+            {
+                f.Text = title;
+                f.Font = new Font("Segoe UI", 9.5f);
+                f.AutoScaleMode = AutoScaleMode.Dpi;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = false;
+                f.StartPosition = owner != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
+                var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(14, 12, 14, 10) };
+                t.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 6) });
+                var tb = new TextBox { Width = 340, Text = value ?? "" };
+                t.Controls.Add(tb);
+                var err = new Label { AutoSize = true, ForeColor = Err, MaximumSize = new Size(420, 0), Margin = new Padding(0, 4, 0, 0) };
+                t.Controls.Add(err);
+                var row = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 6, 0, 0) };
+                var no = new Button { Text = "Anulează", AutoSize = true, MinimumSize = new Size(80, 0), DialogResult = DialogResult.Cancel };
+                var ok = new Button { Text = "OK", AutoSize = true, MinimumSize = new Size(80, 0) };
+                row.Controls.Add(no); row.Controls.Add(ok);
+                t.Controls.Add(row);
+                f.Controls.Add(t);
+                f.AcceptButton = ok; f.CancelButton = no;
+                var refit = Fit(f, t);
+                ok.Click += (s, e) =>
+                {
+                    var problem = validate != null ? validate(tb.Text) : null;
+                    if (problem != null) { err.Text = problem; refit(); tb.Focus(); tb.SelectAll(); return; }
+                    f.DialogResult = DialogResult.OK;
+                };
+                tb.TextChanged += (s, e) => { if (err.Text.Length > 0) { err.Text = ""; refit(); } };
+                f.Shown += (s, e) => { tb.Focus(); tb.SelectAll(); };
+                var r = owner != null ? f.ShowDialog(owner) : f.ShowDialog();
+                return r == DialogResult.OK ? tb.Text : null;
+            }
+        }
+
         // ID-uri care nu se folosesc pentru citiri: 0 = broadcast pe RTU, 248…255 rezervate.
         // Pe Modbus TCP direct, 0 și 255 înseamnă „aparatul de la acest IP” și sunt normale.
         // Întoarce null dacă ID-ul e obișnuit; textul începe cu ⚠ (avertisment) sau ⓘ (doar informație).
@@ -615,7 +653,7 @@ namespace ModbusScanner
             var client = getClient();
             if (client == null) { Show("Nu ești conectat.", false); return; }
             int addr;
-            if (!Ui.ParseAddr(tAddr.Text, out addr)) { Show("Adresă invalidă.", false); return; }
+            if (!Ui.ParseAddr(tAddr.Text, out addr)) { Show("Adresă: un număr 0…65535 (sau hex 0x…); pentru 40001 folosește câmpul Modicon.", false); return; }
             byte slave = (byte)nSlave.Value;
             var area = Ui.Get<Area>(cArea);
             bool multi = chkMulti.Checked;

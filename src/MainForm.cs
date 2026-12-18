@@ -39,8 +39,10 @@ namespace ModbusScanner
 
         // indicii coloanelor = ordinea de pe ecran (Ora înaintea Stării: starea poate fi un text lung, stă ultima)
         const int ColChart = 0, ColName = 1, ColSlave = 2, ColArea = 3, ColAddr = 4, ColModicon = 5, ColPlc = 6, ColType = 7, ColOrder = 8, ColScale = 9,
-                  ColValue = 10, ColUnit = 11, ColMin = 12, ColMax = 13, ColRaw = 14, ColTime = 15, ColStatus = 16;
-        static readonly int[] ColHiddenByDefault = { ColPlc, ColMin, ColMax };
+                  ColDecimals = 10, ColValue = 11, ColUnit = 12, ColMin = 13, ColMax = 14, ColRaw = 15, ColTime = 16, ColStatus = 17;
+        static readonly int[] ColHiddenByDefault = { ColPlc, ColDecimals, ColMin, ColMax };
+        // setările din 1.8.0 – 1.8.3 aveau 17 coloane (fără Zecimale): indice vechi → indice nou
+        static int ColFromV18(int old) { return old < ColDecimals ? old : old + 1; }
         // setările din 1.7 și mai vechi aveau 12 coloane, în altă ordine: indice vechi → indice nou
         static readonly int[] ColFromV17 = { ColChart, ColName, ColSlave, ColArea, ColAddr, ColType, ColOrder, ColScale, ColValue, ColRaw, ColTime, ColStatus };
 
@@ -61,7 +63,7 @@ namespace ModbusScanner
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(root);
 
-            root.Controls.Add(BuildConnection(), 0, 0);
+            root.Controls.Add(WrapConnection(BuildConnection()), 0, 0);
             var btnAbout = new Button { Text = "ⓘ Despre", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(6, 3, 0, 0) };
             btnAbout.Click += (s, e) => ShowAbout();
             new ToolTip().SetToolTip(btnAbout, "Versiune, autor, manual (F1)");
@@ -75,10 +77,13 @@ namespace ModbusScanner
             tabs.TabPages.Add(BuildDiscoveryTab());
             tabs.TabPages.Add(BuildRegScanTab());
             tabs.TabPages.Add(BuildTrafficTab());
-            tabs.TabPages.Add(BuildTerminalTab());
-            tabs.TabPages.Add(BuildSlaveTab());
-            tabs.TabPages.Add(BuildParserTab());
-            tabs.TabPages.Add(BuildHexTab());
+            var pTerm = BuildTerminalTab(); var pSlave = BuildSlaveTab(); var pParser = BuildParserTab(); var pHex = BuildHexTab();
+            tabs.TabPages.Add(pTerm);
+            tabs.TabPages.Add(pSlave);
+            tabs.TabPages.Add(pParser);
+            tabs.TabPages.Add(pHex);
+            ownConnPages = new[] { pTerm, pSlave }; noConnPages = new[] { pParser, pHex };
+            tabs.SelectedIndexChanged += (s, e) => UpdateConnBarMode();
             root.Controls.Add(tabs, 0, 1);
             root.SetColumnSpan(tabs, 2);
             Controls.Add(BuildStatusBar());   // după root: se așază jos, root ocupă restul
@@ -87,12 +92,13 @@ namespace ModbusScanner
             poller.CycleDone += OnCycleDone;
 
             uiTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); };
+            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateCompactBar(); };
             uiTimer.Start();
 
             InitAutoSave();
             SetupEnterConnect();
             BuildEmptyState();
+            SetupDeadIdMenu();
             LoadSettings();
             LoadAutoList();
             RestoreCurrentList(currentPath);
@@ -104,6 +110,8 @@ namespace ModbusScanner
             FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); if (client != null) client.Close(); ShutdownTerminal(); StopSlave(); };
             DebugInit();
             TermInit();
+            Glyphs.ApplyAll(this);            // B10: aceleași pictograme pentru aceleași acțiuni
+            Glyphs.ApplyTo(gridMenu.Items);
         }
 
         partial void DebugInit(); // implementate doar in build-ul de test
@@ -166,9 +174,22 @@ namespace ModbusScanner
             flow.Controls.Add(lt); flow.Controls.Add(nTimeout);
             var lg = Lbl("Pauză ms:");
             flow.Controls.Add(lg); flow.Controls.Add(nGap);
-            var tip = new ToolTip();
+            var tip = new ToolTip { AutoPopDelay = 15000 };
             tip.SetToolTip(nGap, "Pauza minimă între două cereri RTU.\nMărește-o dacă unele dispozitive răspund intermitent.");
             tip.SetToolTip(lg, "Pauza minimă între două cereri RTU.");
+            // A7: fiecare câmp își spune rostul, fără manual
+            tip.SetToolTip(cbConn, "Modbus RTU (COM) = RS485 / RS232 printr-un port COM (adaptor USB).\n" +
+                "Modbus TCP = aparat sau gateway în rețea, cadre Modbus TCP (port 502).\n" +
+                "RTU over TCP = gateway care trimite cadre RTU cu CRC pe TCP, fără conversie (porturi uzuale 4001 / 502 / 8899).");
+            tip.SetToolTip(cbPort, "Portul COM al adaptorului; în listă apare și numele lui (ex. USB-SERIAL CH340).\nUn adaptor nou conectat se alege singur. Enter = Conectează.");
+            tip.SetToolTip(cbBaud, "Viteza liniei – trebuie să fie aceeași ca în aparat (de obicei 9600 sau 19200).\nNu știi? Căutare dispozitive le încearcă pe toate.");
+            tip.SetToolTip(cbParity, "Paritatea din aparat: E (pară) e standardul Modbus RTU; multe aparate vin pe N (fără).");
+            tip.SetToolTip(cbData, "Biți de date: aproape întotdeauna 8.");
+            tip.SetToolTip(cbStop, "Biți de stop: 1 (cu paritate) sau 2 (unele aparate fără paritate cer 2).");
+            tip.SetToolTip(tbHost, "IP-ul aparatului sau al gateway-ului (ex. 192.168.1.10). Enter = Conectează.");
+            tip.SetToolTip(nTcpPort, "Portul TCP: 502 pentru Modbus TCP; la RTU over TCP, cel din setările gateway-ului (ex. 4001, 8899).");
+            tip.SetToolTip(nTimeout, "Cât aștept răspunsul la o cerere. Pe RS485 lent sau prin gateway, 500…1000 ms.\nPrea mic = timeout-uri false; prea mare = un aparat lipsă încetinește tot ciclul.");
+            tip.SetToolTip(lt, "Cât aștept răspunsul la o cerere.");
 
             btnConnect = new Button { Text = "Conectează", AutoSize = true, Margin = new Padding(14, 1, 3, 0) };
             btnConnect.Click += (s, e) => ToggleConnect();
@@ -218,9 +239,9 @@ namespace ModbusScanner
             if (s.Type == Conn.Rtu)
             {
                 s.Port = PortName(cbPort.Text);
-                if (s.Port.Length == 0) { error = "Alege portul COM."; return null; }
+                if (s.Port.Length == 0) { error = "Alege portul COM din listă (⟳ reîncarcă lista; adaptorul USB trebuie să fie conectat)."; return null; }
                 int baud;
-                if (!int.TryParse(cbBaud.Text.Trim(), out baud) || baud < 50 || baud > 4000000) { error = "Baud invalid."; return null; }
+                if (!int.TryParse(cbBaud.Text.Trim(), out baud) || baud < 50 || baud > 4000000) { error = "Baud: un număr, de obicei 9600, 19200 sau 38400."; return null; }
                 s.Baud = baud;
                 s.Parity = Ui.Get<Parity>(cbParity);
                 s.DataBits = cbData.SelectedIndex == 1 ? 7 : 8;
@@ -229,7 +250,7 @@ namespace ModbusScanner
             else
             {
                 s.Host = tbHost.Text.Trim();
-                if (s.Host.Length == 0) { error = "Scrie adresa IP."; return null; }
+                if (s.Host.Length == 0) { error = "Scrie adresa IP a aparatului sau a gateway-ului (ex. 192.168.1.10)."; return null; }
                 s.TcpPort = (int)nTcpPort.Value;
             }
             return s;
@@ -396,12 +417,19 @@ namespace ModbusScanner
             chkSkipDead.CheckedChanged += (s, e) => poller.SkipDead = chkSkipDead.Checked;
 
             bar.Controls.Add(btnPoll); bar.Controls.Add(Lbl("la fiecare")); bar.Controls.Add(nInterval); bar.Controls.Add(Lbl("ms")); bar.Controls.Add(btnReadOnce);
-            bar.Controls.Add(btnAdd); bar.Controls.Add(btnDel); bar.Controls.Add(btnWrite);
+            btnRows = new Button { Text = "Rânduri ▾", AutoSize = true };
+            btnRows.Click += (s, e) => ShowRowsMenu(btnRows);
+            bar.Controls.Add(btnAdd); bar.Controls.Add(btnDel); bar.Controls.Add(btnWrite); bar.Controls.Add(btnRows);
             bar.Controls.Add(bOpen); bar.Controls.Add(bSave); bar.Controls.Add(bImpExp);
             var lSearch = Lbl("🔍"); lSearch.Margin = new Padding(0, 7, 0, 0);
             bar2.Controls.Add(lSearch); bar2.Controls.Add(tbFilter); bar2.Controls.Add(bClear); bar2.Controls.Add(chkOnlyErr);
-            bar2.Controls.Add(chkGroup); bar2.Controls.Add(Lbl("max")); bar2.Controls.Add(nMaxRegs); bar2.Controls.Add(Lbl("reg, gol ≤")); bar2.Controls.Add(nGapRegs);
-            bar2.Controls.Add(chkSkipDead);
+            // B9: opțiunile de citire, schimbate rar, stau într-un meniu; în bară rămâne doar rezumatul lor
+            btnReadOpts = new Button { Text = "⚙ Citire ▾", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+            btnReadOpts.Click += (s, e) => ShowReadOptions();
+            lblReadOpts = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(3, 7, 3, 0), Cursor = Cursors.Hand };
+            lblReadOpts.Click += (s, e) => ShowReadOptions();
+            bar2.Controls.Add(btnReadOpts); bar2.Controls.Add(lblReadOpts);
+            BuildReadOptions();
             bars.Controls.Add(bar, 0, 0); bars.Controls.Add(bar2, 0, 1);
             var tip = new ToolTip();
             tip.SetToolTip(bOpen, "Șabloanele salvate (în %APPDATA%\\BlueModbusScanner\\Liste) sau o listă din alt fișier.  (Ctrl+O)");
@@ -412,6 +440,7 @@ namespace ModbusScanner
             tip.SetToolTip(btnAdd, "Adaugă registre (Ctrl+N sau Insert)");
             tip.SetToolTip(btnDel, "Șterge rândurile selectate (Delete). Ctrl+Z anulează.");
             tip.SetToolTip(btnWrite, "Scrie în registrul selectat (Ctrl+Enter). Poți scrie și direct în coloana Valoare.");
+            tip.SetToolTip(btnRows, "Ce poți face cu rândurile selectate: interpretează valoarea, setează pe mai multe, duplică, pauză, comută coil, min / max, coloane… (la fel ca click dreapta)");
             tip.SetToolTip(tbFilter, "Arată doar rândurile care conțin textul (nume, adresă, Modicon, ID, tip, unitate, stare). Ctrl+F, Esc golește.");
             tip.SetToolTip(chkOnlyErr, "Arată doar rândurile cu eroare (timeout, excepție…)");
             tip.SetToolTip(chkGroup, "Registrele apropiate de pe același slave se citesc într-o singură cerere.\nDacă un bloc dă eroare de adresă, registrele lui se citesc separat automat.");
@@ -446,6 +475,7 @@ namespace ModbusScanner
             foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) { cOrd.Items.Add(o.ToString()); cOrd.Items.Add(Codec.OrderLabel(DataType.Float64, o)); }
             grid.Columns.Add(cOrd);
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scală" });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Zecimale", ToolTipText = "Câte zecimale arată Valoare / Min / Max: auto (după tip) sau 0…6. Ca pe display-ul aparatului: 230.43 în loc de 230.4318." });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valoare" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Unitate" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Min", ReadOnly = true });
@@ -459,6 +489,8 @@ namespace ModbusScanner
             grid.Columns[ColValue].DefaultCellStyle.ForeColor = Ui.Accent;
             foreach (int c in new[] { ColValue, ColRaw, ColStatus, ColTime, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);
             foreach (int c in new[] { ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.ForeColor = Ui.Muted;
+            // A6: numerele aliniate la dreapta, ca zecimalele să stea una sub alta (fontul e monospațiu)
+            foreach (int c in new[] { ColValue, ColMin, ColMax, ColScale, ColDecimals }) grid.Columns[c].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns[ColValue].ToolTipText = "Valoarea citită. Scrii direct aici (Enter) ca să trimiți o valoare nouă – cere confirmare.";
             grid.Columns[ColModicon].ToolTipText = "Adresa în notația clasică (40001 = HR 0). Se poate edita: scrii 43010 și rândul trece pe HR 3009.";
             grid.Columns[ColPlc].ToolTipText = "Adresa în PLC (HD0, D100, X10…) pentru modelul ales din click dreapta pe antet → Model PLC. Se poate edita.";
@@ -539,6 +571,8 @@ namespace ModbusScanner
             r.Cells[ColType].ReadOnly = bit;
             r.Cells[ColOrder].ReadOnly = bit;
             r.Cells[ColScale].ReadOnly = bit;
+            r.Cells[ColDecimals].Value = !UsesDecimals(t) ? "—" : t.Decimals < 0 ? "auto" : t.Decimals.ToString(CultureInfo.InvariantCulture);
+            r.Cells[ColDecimals].ReadOnly = !UsesDecimals(t);
             r.Cells[ColAddr].ToolTipText = AddrTip(t.Area, t.Address);
             r.Cells[ColUnit].Value = t.Unit;
             r.Cells[ColUnit].ToolTipText = IsEnumUnit(t.Unit) ? "Stări: " + t.Unit : "";
@@ -654,7 +688,7 @@ namespace ModbusScanner
 
         static bool MultiEditable(int col)
         {
-            return col == ColSlave || col == ColArea || col == ColType || col == ColOrder || col == ColScale || col == ColChart || col == ColUnit || col == ColValue;
+            return col == ColSlave || col == ColArea || col == ColType || col == ColOrder || col == ColScale || col == ColDecimals || col == ColChart || col == ColUnit || col == ColValue;
         }
 
         string ColumnTitle(int col)
@@ -714,6 +748,14 @@ namespace ModbusScanner
                     WordOrder wo;
                     if (!AreaInfo.IsBit(t.Area) && Codec.TryParseOrder(t.Type, v, out wo)) t.Order = wo; else ok = false;
                     break;
+                case ColDecimals:
+                    var dv = v.Trim().ToLowerInvariant();
+                    int dec;
+                    if (!UsesDecimals(t)) ok = false;
+                    else if (dv.Length == 0 || dv == "auto" || dv == "a") t.Decimals = -1;
+                    else if (int.TryParse(dv, NumberStyles.Integer, CultureInfo.InvariantCulture, out dec) && dec >= 0 && dec <= 6) t.Decimals = dec;
+                    else { ok = false; cellError = "Zecimale: auto sau un număr 0…6."; }
+                    break;
                 case ColScale:
                     double d;
                     if (!AreaInfo.IsBit(t.Area) && TryParseScale(v, out d)) t.Scale = d; else { ok = false; cellError = "Scală: un număr diferit de 0 (ex. 0.1), sau „/10”."; }
@@ -772,8 +814,8 @@ namespace ModbusScanner
                         SetCell(r.Cells[ColRaw], t.RawText);
                         SetCell(r.Cells[ColStatus], t.Paused ? "⏸ pauză – nu se citește" : StatusText(t));
                         SetCell(r.Cells[ColTime], t.HasValue ? t.Time.ToString("HH:mm:ss") : "");
-                        SetCell(r.Cells[ColMin], double.IsNaN(t.Min) ? "" : Codec.FmtValue(t.Min, t.Type, t.Scale));
-                        SetCell(r.Cells[ColMax], double.IsNaN(t.Max) ? "" : Codec.FmtValue(t.Max, t.Type, t.Scale));
+                        SetCell(r.Cells[ColMin], FmtDec(t, t.Min));
+                        SetCell(r.Cells[ColMax], FmtDec(t, t.Max));
                         bool err = t.Error && !t.Paused;
                         var bg = err ? ErrBack : Color.Empty;
                         if (r.DefaultCellStyle.BackColor != bg) r.DefaultCellStyle.BackColor = bg;
@@ -793,11 +835,23 @@ namespace ModbusScanner
         }
 
         // valoarea + eticheta din „Unitate” când aceasta e o listă de stări („0=Oprit, 1=Pornit, 2=Avarie”)
+        // B8: zecimalele alese pe rând (doar la tipurile numerice; HEX / BIN / coil rămân cum sunt)
+        static bool UsesDecimals(Tag t) { return !AreaInfo.IsBit(t.Area) && t.Type != DataType.Hex16 && t.Type != DataType.Bin16 && t.Type != DataType.Bool; }
+
+        static string FmtDec(Tag t, double v)
+        {
+            if (double.IsNaN(v)) return "";
+            if (t.Decimals < 0 || !UsesDecimals(t) || double.IsInfinity(v)) return Codec.FmtValue(v, t.Type, t.Scale);
+            return v.ToString("F" + t.Decimals, CultureInfo.InvariantCulture);
+        }
+
+        static string ValueShown(Tag t) { return t.Decimals >= 0 && UsesDecimals(t) && !double.IsNaN(t.Value) ? FmtDec(t, t.Value) : t.ValueText; }
+
         static string DisplayValue(Tag t)
         {
             string label = EnumLabel(t.Unit, t.Value);
-            if (label == null) return t.ValueText;
-            string v = AreaInfo.IsBit(t.Area) ? (t.Value != 0 ? "1" : "0") : t.ValueText;
+            if (label == null) return ValueShown(t);
+            string v = AreaInfo.IsBit(t.Area) ? (t.Value != 0 ? "1" : "0") : ValueShown(t);
             return v + "  (" + label + ")";
         }
 

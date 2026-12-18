@@ -190,7 +190,7 @@ namespace ModbusScanner
         {
             if (client == null) { lblRs.Text = "Conectează-te întâi (bara Conexiune de sus)."; lblRs.ForeColor = Ui.Err; return; }
             int from, to;
-            if (!Ui.ParseAddr(tbRsFrom.Text, out from) || !Ui.ParseAddr(tbRsTo.Text, out to)) { lblRs.Text = "Adresă invalidă (0…65535)."; lblRs.ForeColor = Ui.Err; return; }
+            if (!Ui.ParseAddr(tbRsFrom.Text, out from) || !Ui.ParseAddr(tbRsTo.Text, out to)) { lblRs.Text = "„De la” și „Până la”: adrese 0…65535 (sau hex 0x…)."; lblRs.ForeColor = Ui.Err; return; }
             if (to < from) { lblRs.Text = "„Până la” e mai mic decât „De la”."; lblRs.ForeColor = Ui.Err; return; }
             List<KeyValuePair<int, int>> ranges = null;
             if (refresh)
@@ -446,8 +446,8 @@ namespace ModbusScanner
             d["rs.addtype"] = cbRsAddType.SelectedIndex.ToString(ci); d["rs.addorder"] = cbRsAddOrder.SelectedIndex.ToString(ci);
             d["hex.step"] = cbHexStep.SelectedIndex.ToString(ci);
             d["hex.groups"] = (chkHFloat.Checked ? "f" : "") + (chkHU32.Checked ? "u" : "") + (chkHI32.Checked ? "i" : "") + (chkH16.Checked ? "w" : "") + (chkH64.Checked ? "l" : "") + (chkHText.Checked ? "t" : "") + (chkHFull.Checked ? "p" : "");
-            d["grid.hidden3"] = HiddenGridColumns();
-            d["grid.widths3"] = GridWidths();
+            d["grid.hidden4"] = HiddenGridColumns();
+            d["grid.widths4"] = GridWidths();
         }
 
         void LoadRegScanSettings(Dictionary<string, string> d)
@@ -471,7 +471,15 @@ namespace ModbusScanner
                 chkHFloat.Checked = v.IndexOf('f') >= 0; chkHU32.Checked = v.IndexOf('u') >= 0; chkHI32.Checked = v.IndexOf('i') >= 0;
                 chkH16.Checked = v.IndexOf('w') >= 0; chkH64.Checked = v.IndexOf('l') >= 0; chkHText.Checked = v.IndexOf('t') >= 0; chkHFull.Checked = v.IndexOf('p') >= 0;
             }
-            if (d.TryGetValue("grid.hidden3", out v)) ApplyHiddenGridColumns(v);
+            if (d.TryGetValue("grid.hidden4", out v)) ApplyHiddenGridColumns(v);
+            else if (d.TryGetValue("grid.hidden3", out v))
+            {
+                // 1.8.0 – 1.8.3: fără coloana Zecimale, care pornește ascunsă
+                var l = new List<string>();
+                foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { int old; if (int.TryParse(x, out old)) l.Add(ColFromV18(old).ToString(CultureInfo.InvariantCulture)); }
+                l.Add(ColDecimals.ToString(CultureInfo.InvariantCulture));
+                ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
+            }
             else if (d.TryGetValue("grid.hidden2", out v))
             {
                 // setări din 1.7 sau mai vechi: alte numere de coloană; coloanele noi (Adresă PLC, Min, Max) pornesc ascunse
@@ -484,7 +492,8 @@ namespace ModbusScanner
                 foreach (int c in ColHiddenByDefault) l.Add(c.ToString(CultureInfo.InvariantCulture));
                 ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
             }
-            if (d.TryGetValue("grid.widths3", out v)) ApplyGridWidths(v);
+            if (d.TryGetValue("grid.widths4", out v)) ApplyGridWidths(v);
+            else if (d.TryGetValue("grid.widths3", out v)) ApplyGridWidths(v, false, true);
             else if (d.TryGetValue("grid.widths", out v)) ApplyGridWidths(v, true);
         }
     }

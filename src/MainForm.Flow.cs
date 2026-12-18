@@ -92,6 +92,265 @@ namespace ModbusScanner
             if (empty) PlaceEmptyState();
         }
 
+        // ---------- P4: bara Conexiune pe taburile care nu o folosesc ----------
+        // Terminal și Slave au conexiunea lor, Parser și HEX nu comunică: acolo bara de sus se strânge într-un rând
+        // estompat care doar spune starea conexiunii principale, ca să nu fie două butoane „Conectează”.
+
+        TabPage[] ownConnPages = new TabPage[0], noConnPages = new TabPage[0];
+        FlowLayoutPanel connFlow, connCompact;
+        Label lblCompactState, lblCompactNote;
+
+        Control WrapConnection(Control flow)
+        {
+            connFlow = (FlowLayoutPanel)flow;
+            var wrap = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
+            wrap.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            wrap.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            wrap.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            wrap.Controls.Add(flow, 0, 0);
+            connCompact = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Visible = false, Margin = new Padding(0, 4, 0, 8) };
+            connCompact.Controls.Add(new Label { Text = "Conexiunea principală:", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 4, 0) });
+            lblCompactState = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 12, 0) };
+            lblCompactNote = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 0), Font = new Font(Font, FontStyle.Italic) };
+            connCompact.Controls.Add(lblCompactState); connCompact.Controls.Add(lblCompactNote);
+            wrap.Controls.Add(connCompact, 0, 1);
+            return wrap;
+        }
+
+        bool CompactPage { get { return tabs != null && (Array.IndexOf(ownConnPages, tabs.SelectedTab) >= 0 || Array.IndexOf(noConnPages, tabs.SelectedTab) >= 0); } }
+
+        void UpdateConnBarMode()
+        {
+            if (connFlow == null) return;
+            bool compact = CompactPage;
+            if (compact)
+            {
+                lblCompactNote.Text = Array.IndexOf(ownConnPages, tabs.SelectedTab) >= 0
+                    ? "·   Tab-ul acesta are conexiunea lui, mai jos – bara de sus nu îl afectează."
+                    : "·   Tab-ul acesta nu comunică.";
+                UpdateCompactBar();
+            }
+            if (connFlow.Visible == compact) connFlow.Visible = !compact;
+            if (connCompact.Visible != compact) connCompact.Visible = compact;
+        }
+
+        void UpdateCompactBar()
+        {
+            if (connCompact == null || !connCompact.Visible && !CompactPage) return;
+            string txt = Connected ? lblConn.Text : "neconectată";
+            var col = Connected ? lblConn.ForeColor : Ui.Muted;
+            if (lblCompactState.Text != txt) lblCompactState.Text = txt;
+            if (lblCompactState.ForeColor != col) lblCompactState.ForeColor = col;
+        }
+
+        // ---------- A12: „Rânduri ▾” – meniul de click dreapta, și pentru cine nu folosește click dreapta ----------
+
+        Button btnRows;
+
+        void ShowRowsMenu(Control anchor)
+        {
+            if (grid.Rows.Count == 0) { Notify("Lista e goală – adaugă întâi registre.", Lv.Info, false); return; }
+            if (SelectedTags().Count == 0 && grid.CurrentRow == null)
+                foreach (DataGridViewRow r in grid.Rows) if (r.Visible) { grid.CurrentCell = r.Cells[ColName]; r.Selected = true; break; }
+            gridMenu.Show(anchor, new Point(0, anchor.Height));
+        }
+
+        // ---------- A13: click pe „⚠ ID 3 nu răspunde” ----------
+
+        void SetupDeadIdMenu()
+        {
+            lblCycle.Click += (s, e) =>
+            {
+                var ids = poller.Busy ? poller.FailingIds() : new List<byte>();
+                if (ids.Count == 0) return;
+                ids.Sort();
+                var m = new ContextMenuStrip();
+                foreach (var id in ids)
+                {
+                    byte x = id;
+                    if (m.Items.Count > 0) m.Items.Add(new ToolStripSeparator());
+                    m.Items.Add(new ToolStripMenuItem("ID " + x + " nu răspunde") { Enabled = false });
+                    m.Items.Add("Arată doar rândurile ID " + x, null, (a, b) => { tabs.SelectedIndex = 0; chkOnlyErr.Checked = false; tbFilter.Text = "id:" + x; ApplyFilter(); });
+                    m.Items.Add("Reîncearcă acum", null, (a, b) => { poller.RetryNow(x); Notify("Reîncerc acum ID " + x + ".", Lv.Info, false); });
+                    m.Items.Add("Pune ID " + x + " pe pauză", null, (a, b) => PauseSlave(x));
+                }
+                m.Closed += (a, b) => BeginInvoke((Action)(() => m.Dispose()));
+                m.Show(lblCycle, new Point(0, lblCycle.Height));
+            };
+            var tip = new ToolTip();
+            lblCycle.MouseEnter += (s, e) =>
+            {
+                bool dead = poller.Busy && poller.FailingIds().Count > 0;
+                lblCycle.Cursor = dead ? Cursors.Hand : Cursors.Default;
+                tip.SetToolTip(lblCycle, dead ? "Click: arată doar rândurile ID-ului, reîncearcă acum sau pune-l pe pauză" : "");
+            };
+        }
+
+        void PauseSlave(byte id)
+        {
+            var l = new List<Tag>();
+            lock (tagsLock) foreach (var t in tags) if (t.Slave == id && !t.Paused) l.Add(t);
+            if (l.Count == 0) return;
+            PushUndo("Pauză pe ID " + id);
+            foreach (var t in l) t.Paused = true;
+            RebuildKeepSelection(SelectedTags());
+            Notify("ID " + id + " pe pauză: " + Ui.Count(l.Count, "rând", "rânduri") + " nu se mai citesc (Ctrl+Z = anulează).");
+        }
+
+        // ---------- B9: opțiunile de citire într-un meniu ----------
+
+        Button btnReadOpts;
+        Label lblReadOpts;
+        Form readOptsForm;
+        FlowLayoutPanel readOptsPanel;
+
+        void BuildReadOptions()
+        {
+            readOptsPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(10, 8, 10, 8) };
+            chkGroup.Margin = new Padding(3, 3, 3, 3);
+            readOptsPanel.Controls.Add(chkGroup);
+            var r = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(20, 0, 3, 2) };
+            r.Controls.Add(Lbl("max")); r.Controls.Add(nMaxRegs); r.Controls.Add(Lbl("registre pe cerere"));
+            readOptsPanel.Controls.Add(r);
+            var r2 = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(20, 0, 3, 6) };
+            r2.Controls.Add(Lbl("gol ≤")); r2.Controls.Add(nGapRegs); r2.Controls.Add(Lbl("adrese nefolosite în bloc"));
+            readOptsPanel.Controls.Add(r2);
+            chkSkipDead.Margin = new Padding(3, 3, 3, 3);
+            readOptsPanel.Controls.Add(chkSkipDead);
+            ReadOptionsExtra(readOptsPanel);
+            // o fereastră mică, fără bară de titlu mare, care se închide când dai click în altă parte (sau Esc)
+            readOptsForm = new Form
+            {
+                Text = "Opțiuni de citire", FormBorderStyle = FormBorderStyle.FixedToolWindow, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
+                MinimizeBox = false, MaximizeBox = false, KeyPreview = true, Font = Font, AutoScaleMode = AutoScaleMode.Dpi
+            };
+            readOptsForm.Controls.Add(readOptsPanel);
+            readOptsForm.Deactivate += (s, e) => readOptsForm.Hide();
+            readOptsForm.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter) { readOptsForm.Hide(); e.Handled = true; } };
+            readOptsForm.FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; readOptsForm.Hide(); } };
+            EventHandler upd = (s, e) => UpdateReadOptsSummary();
+            chkGroup.CheckedChanged += upd; nMaxRegs.ValueChanged += upd; nGapRegs.ValueChanged += upd; chkSkipDead.CheckedChanged += upd;
+            UpdateReadOptsSummary();
+        }
+
+        partial void ReadOptionsExtra(FlowLayoutPanel p);   // etapa 5: reîncercări, FC16
+
+        void ShowReadOptions()
+        {
+            if (readOptsForm.Visible) { readOptsForm.Hide(); return; }
+            readOptsPanel.PerformLayout();
+            readOptsForm.ClientSize = readOptsPanel.GetPreferredSize(Size.Empty);
+            readOptsForm.Location = btnReadOpts.PointToScreen(new Point(0, btnReadOpts.Height));
+            if (readOptsForm.Owner == null) readOptsForm.Show(this); else readOptsForm.Show();
+            readOptsForm.Activate();
+        }
+
+        void UpdateReadOptsSummary()
+        {
+            if (lblReadOpts == null) return;
+            var parts = new List<string>();
+            parts.Add(chkGroup.Checked ? "grupat, max " + nMaxRegs.Value + " reg, gol ≤ " + nGapRegs.Value : "fiecare registru separat");
+            if (chkSkipDead.Checked) parts.Add("sare ID-urile care nu răspund");
+            ReadOptionsSummaryExtra(parts);
+            lblReadOpts.Text = string.Join("  ·  ", parts.ToArray());
+        }
+
+        partial void ReadOptionsSummaryExtra(List<string> parts);
+
+        // ---------- B11: Slave – filtru, sortare, Anulează / Refă, ca în Citire / scriere ----------
+
+        TextBox tbSFilter;
+        readonly List<List<SimPoint>> slaveUndo = new List<List<SimPoint>>(), slaveRedo = new List<List<SimPoint>>();
+        int slaveSortCol = -1; bool slaveSortDesc;
+
+        List<SimPoint> SlaveSnapshot() { var l = new List<SimPoint>(); lock (simLock) foreach (var p in simPoints) l.Add(p.Clone()); return l; }
+
+        void PushSlaveUndo()
+        {
+            slaveUndo.Add(SlaveSnapshot());
+            if (slaveUndo.Count > 50) slaveUndo.RemoveAt(0);
+            slaveRedo.Clear();
+        }
+
+        void SlaveRestore(List<SimPoint> snap)
+        {
+            lock (simLock) { simPoints.Clear(); foreach (var p in snap) simPoints.Add(p.Clone()); }
+            RebuildSlaveMap();
+            lock (simLock) foreach (var p in simPoints) WritePoint(p, p.Value);
+            FillSlaveGrid();
+        }
+
+        void SlaveUndo()
+        {
+            if (slaveUndo.Count == 0) { Notify("Slave: nu mai am ce anula.", Lv.Info, false); return; }
+            gridSlave.EndEdit();
+            slaveRedo.Add(SlaveSnapshot());
+            var s = slaveUndo[slaveUndo.Count - 1]; slaveUndo.RemoveAt(slaveUndo.Count - 1);
+            SlaveRestore(s);
+            Notify("Slave: anulat  (Ctrl+Y = refă)", Lv.Ok, false);
+        }
+
+        void SlaveRedo()
+        {
+            if (slaveRedo.Count == 0) { Notify("Slave: nu mai am ce reface.", Lv.Info, false); return; }
+            gridSlave.EndEdit();
+            slaveUndo.Add(SlaveSnapshot());
+            var s = slaveRedo[slaveRedo.Count - 1]; slaveRedo.RemoveAt(slaveRedo.Count - 1);
+            SlaveRestore(s);
+            Notify("Slave: refăcut", Lv.Ok, false);
+        }
+
+        void ApplySlaveFilter()
+        {
+            if (tbSFilter == null || gridSlave == null) return;
+            var words = Norm(tbSFilter.Text).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length > 0 && gridSlave.CurrentRow != null) try { gridSlave.CurrentCell = null; } catch { }
+            foreach (DataGridViewRow r in gridSlave.Rows)
+            {
+                var p = r.Tag as SimPoint;
+                bool vis = true;
+                if (p != null && words.Length > 0)
+                {
+                    var h = Norm(p.Name + " | " + AreaInfo.Short(p.Area) + " | " + p.Address + " | " + Ui.Modicon(p.Area, p.Address) + " | " + (p.IsBit ? "bool" : Codec.Name(p.Type)) + " | " + SimPoint.SimText(p.Sim));
+                    foreach (var w in words) if (h.IndexOf(w, StringComparison.Ordinal) < 0) { vis = false; break; }
+                }
+                if (r.Visible != vis) { if (!vis) r.Selected = false; try { r.Visible = vis; } catch { } }
+            }
+            tbSFilter.BackColor = words.Length > 0 ? Color.FromArgb(255, 250, 225) : SystemColors.Window;
+        }
+
+        void SlaveSortBy(int col)
+        {
+            if (col == SP_WR) return;
+            slaveSortDesc = slaveSortCol == col && !slaveSortDesc;
+            slaveSortCol = col;
+            PushSlaveUndo();
+            Comparison<SimPoint> cmp;
+            switch (col)
+            {
+                case SP_NAME: cmp = (a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); break;
+                case SP_TYPE: cmp = (a, b) => a.Type.CompareTo(b.Type); break;
+                case SP_SIM: cmp = (a, b) => a.Sim.CompareTo(b.Sim); break;
+                case SP_SCALE: cmp = (a, b) => a.Scale.CompareTo(b.Scale); break;
+                case SP_VAL: cmp = (a, b) => a.Value.CompareTo(b.Value); break;
+                case SP_MIN: cmp = (a, b) => a.Min.CompareTo(b.Min); break;
+                case SP_MAX: cmp = (a, b) => a.Max.CompareTo(b.Max); break;
+                case SP_PER: cmp = (a, b) => a.Period.CompareTo(b.Period); break;
+                default: cmp = (a, b) => a.Area != b.Area ? a.Area.CompareTo(b.Area) : a.Address.CompareTo(b.Address); break;   // Zonă, Adresă, Modicon, Ordine
+            }
+            lock (simLock)
+            {
+                var idx = new Dictionary<SimPoint, int>();
+                for (int i = 0; i < simPoints.Count; i++) idx[simPoints[i]] = i;
+                bool desc = slaveSortDesc;
+                simPoints.Sort((a, b) => { int c = cmp(a, b); if (desc) c = -c; return c != 0 ? c : idx[a].CompareTo(idx[b]); });
+            }
+            FillSlaveGrid();
+            foreach (DataGridViewColumn c in gridSlave.Columns) c.HeaderCell.SortGlyphDirection = SortOrder.None;
+            gridSlave.Columns[col].HeaderCell.SortGlyphDirection = slaveSortDesc ? SortOrder.Descending : SortOrder.Ascending;
+            Notify("Slave: sortat după " + gridSlave.Columns[col].HeaderText + "  (Ctrl+Z = anulează)", Lv.Ok, false);
+        }
+
         // ---------- A2: Folosește și conectează ----------
 
         void UseHitAndConnect()

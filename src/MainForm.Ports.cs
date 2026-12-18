@@ -78,6 +78,9 @@ namespace ModbusScanner
 
         void AfterPortsChanged(string selectNew)
         {
+            // A10: Terminal și Slave au aceeași listă (cu numele adaptorului) și aleg și ele adaptorul nou, dacă nu sunt pornite
+            if (cbTPort != null) { FillPorts(cbTPort); if (selectNew != null && termLink == null) cbTPort.Text = PortLabel(selectNew); }
+            if (cbSPort != null) { FillPorts(cbSPort); if (selectNew != null && slave == null) cbSPort.Text = PortLabel(selectNew); }
             if (cbPort.DroppedDown) return;
             RefreshPorts();
             if (selectNew == null || Connected || ConnType != Conn.Rtu) return;

@@ -71,6 +71,10 @@ namespace ModbusScanner
             cbTMode.SelectedIndex = 0;
             cbTMode.SelectedIndexChanged += (s, e) => UpdateTermUi();
             r1.Controls.Add(Lbl("Mod:")); r1.Controls.Add(cbTMode);
+            btnTFromMain = new Button { Text = "↓ Din Conexiune", AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
+            btnTFromMain.Click += (s, e) => TermFromMain();
+            new ToolTip().SetToolTip(btnTFromMain, "Copiază setările din bara Conexiune de sus: portul COM, baud, paritatea (sau IP-ul și portul TCP).");
+            r1.Controls.Add(btnTFromMain);
 
             pTClient = Flow();
             tbTHost = new TextBox { Width = 130, Text = "192.168.1.60" };
@@ -95,9 +99,10 @@ namespace ModbusScanner
             r1.Controls.Add(pTUdp);
 
             pTSerial = Flow();
-            cbTPort = new ComboBox { Width = 85 };
+            cbTPort = new ComboBox { Width = 150, DropDownWidth = 330 };
             var bRef = new Button { Text = "⟳", Width = 28, Height = 25 };
-            bRef.Click += (s, e) => FillPorts(cbTPort);
+            bRef.Click += (s, e) => LoadPortNamesAsync();
+            new ToolTip().SetToolTip(bRef, "Reîncarcă lista de porturi COM");
             cbTBaud = new ComboBox { Width = 80 };
             foreach (var b in new[] { "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200" }) cbTBaud.Items.Add(b);
             cbTBaud.Text = "9600";
@@ -240,18 +245,42 @@ namespace ModbusScanner
 
         static FlowLayoutPanel Flow() { return new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(6, 0, 0, 0) }; }
 
+        // A10: aceeași listă ca în bara de sus – cu numele adaptorului („COM5  –  USB-SERIAL CH340”)
         void FillPorts(ComboBox cb)
         {
-            string cur = cb.Text;
+            if (cb.DroppedDown) return;
+            string cur = PortName(cb.Text);
+            var ports = CurrentPorts();
+            cb.BeginUpdate();
             cb.Items.Clear();
-            string[] ports;
-            try { ports = SerialPort.GetPortNames(); } catch { ports = new string[0]; }
-            Array.Sort(ports, (a, b) => PortNum(a).CompareTo(PortNum(b)));
-            foreach (var p in ports) cb.Items.Add(p);
-            if (cur.Length > 0) cb.Text = cur; else if (ports.Length > 0) cb.Text = ports[ports.Length - 1];
+            foreach (var p in ports) cb.Items.Add(PortLabel(p));
+            cb.EndUpdate();
+            if (cur.Length > 0) cb.Text = PortLabel(cur); else if (ports.Length > 0) cb.Text = PortLabel(ports[ports.Length - 1]);
         }
 
         TermMode TMode { get { return Ui.Get<TermMode>(cbTMode); } }
+
+        Button btnTFromMain;
+
+        // A10: aceleași setări ca bara Conexiune, fără să le tastezi din nou
+        void TermFromMain()
+        {
+            if (termLink != null) { TermStatus("Închide întâi legătura din Terminal.", true); return; }
+            if (ConnType == Conn.Rtu)
+            {
+                Ui.Select(cbTMode, TermMode.Serial);
+                cbTPort.Text = PortLabel(PortName(cbPort.Text)); cbTBaud.Text = cbBaud.Text;
+                Ui.Select(cbTParity, Ui.Get<Parity>(cbParity)); cbTData.SelectedIndex = cbData.SelectedIndex; cbTStop.SelectedIndex = cbStop.SelectedIndex;
+                TermStatus("Setări copiate din Conexiune: " + PortName(cbPort.Text) + " " + cbBaud.Text + " " + cbData.Text + ConnSettings.ParityText(Ui.Get<Parity>(cbParity)) + cbStop.Text, false);
+            }
+            else
+            {
+                Ui.Select(cbTMode, TermMode.TcpClient);
+                tbTHost.Text = tbHost.Text; nTPort.Value = nTcpPort.Value;
+                TermStatus("Setări copiate din Conexiune: " + tbHost.Text + ":" + nTcpPort.Value, false);
+            }
+            UpdateTermUi();
+        }
 
         void UpdateTermUi()
         {
@@ -263,6 +292,7 @@ namespace ModbusScanner
             pTClients.Visible = (termLink != null ? termModeOpen : m) == TermMode.TcpServer;
             bool open = termLink != null;
             cbTMode.Enabled = !open;
+            if (btnTFromMain != null) btnTFromMain.Enabled = !open;
             // cat timp e deschis: se blocheaza setarile, dar Ping si Ecou raman active
             foreach (var p in new[] { pTClient, pTServer, pTUdp, pTSerial })
                 foreach (Control c in p.Controls) c.Enabled = !open || c == btnTPing || c == chkTEcho;
@@ -296,11 +326,11 @@ namespace ModbusScanner
                         break;
                     default:
                         int baud;
-                        if (cbTPort.Text.Trim().Length == 0) { TermStatus("Alege portul COM.", true); return; }
-                        if (!int.TryParse(cbTBaud.Text.Trim(), out baud) || baud < 50) { TermStatus("Baud invalid.", true); return; }
+                        if (PortName(cbTPort.Text).Length == 0) { TermStatus("Alege portul COM din listă (⟳ reîncarcă lista).", true); return; }
+                        if (!int.TryParse(cbTBaud.Text.Trim(), out baud) || baud < 50) { TermStatus("Baud: un număr, de obicei 9600, 19200 sau 38400.", true); return; }
                         if (!ReleaseMainPort(cbTPort.Text, "deschid portul în Terminal")) return;
-                        link = new SerialLink(cbTPort.Text.Trim(), baud, Ui.Get<Parity>(cbTParity), cbTData.SelectedIndex == 1 ? 7 : 8, cbTStop.SelectedIndex == 1 ? StopBits.Two : StopBits.One);
-                        desc = cbTPort.Text.Trim() + " " + baud + " " + (cbTData.SelectedIndex == 1 ? 7 : 8) + ConnSettings.ParityText(Ui.Get<Parity>(cbTParity)) + (cbTStop.SelectedIndex == 1 ? 2 : 1) + " deschis";
+                        link = new SerialLink(PortName(cbTPort.Text), baud, Ui.Get<Parity>(cbTParity), cbTData.SelectedIndex == 1 ? 7 : 8, cbTStop.SelectedIndex == 1 ? StopBits.Two : StopBits.One);
+                        desc = PortName(cbTPort.Text) + " " + baud + " " + (cbTData.SelectedIndex == 1 ? 7 : 8) + ConnSettings.ParityText(Ui.Get<Parity>(cbTParity)) + (cbTStop.SelectedIndex == 1 ? 2 : 1) + " deschis";
                         break;
                 }
             }
@@ -684,7 +714,7 @@ namespace ModbusScanner
             d["t.host"] = tbTHost.Text; d["t.port"] = nTPort.Value.ToString(ci);
             d["t.srvport"] = nTSrvPort.Value.ToString(ci); d["t.echo"] = chkTEcho.Checked ? "1" : "0";
             d["t.udplocal"] = nUdpLocal.Value.ToString(ci); d["t.udphost"] = tbUdpHost.Text; d["t.udpport"] = nUdpPort.Value.ToString(ci);
-            d["t.com"] = cbTPort.Text; d["t.baud"] = cbTBaud.Text; d["t.parity"] = Ui.Get<Parity>(cbTParity).ToString();
+            d["t.com"] = PortName(cbTPort.Text); d["t.baud"] = cbTBaud.Text; d["t.parity"] = Ui.Get<Parity>(cbTParity).ToString();
             d["t.data"] = cbTData.Text; d["t.stop"] = cbTStop.Text;
             d["t.view"] = cbTView.SelectedIndex.ToString(ci); d["t.decode"] = cbTDecode.SelectedIndex.ToString(ci);
             d["t.gap"] = nTGap.Value.ToString(ci); d["t.framing"] = cbTFraming.SelectedIndex.ToString(ci); d["t.eol"] = cbTEol.SelectedIndex.ToString(ci);
@@ -707,7 +737,7 @@ namespace ModbusScanner
             if (d.TryGetValue("t.echo", out v)) chkTEcho.Checked = v == "1";
             SetNum(nUdpLocal, d, "t.udplocal"); SetNum(nUdpPort, d, "t.udpport");
             if (d.TryGetValue("t.udphost", out v)) tbUdpHost.Text = v;
-            if (d.TryGetValue("t.com", out v) && v.Length > 0) cbTPort.Text = v;
+            if (d.TryGetValue("t.com", out v) && v.Length > 0) cbTPort.Text = PortLabel(PortName(v));
             if (d.TryGetValue("t.baud", out v) && v.Length > 0) cbTBaud.Text = v;
             if (d.TryGetValue("t.parity", out v)) foreach (Parity p in Enum.GetValues(typeof(Parity))) if (p.ToString() == v) Ui.Select(cbTParity, p);
             if (d.TryGetValue("t.data", out v)) cbTData.SelectedIndex = v == "7" ? 1 : 0;
