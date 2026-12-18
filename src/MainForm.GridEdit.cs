@@ -248,6 +248,15 @@ namespace ModbusScanner
                 var v = Ui.Prompt(this, "Unitate", "Unitatea pentru " + sel.Count + " rânduri (ex. V, A, kWh, °C) sau stări (ex. 0=Oprit, 1=Pornit, 2=Avarie):", sel[0].Unit);
                 if (v != null) ApplyToSelection(ColUnit, v.Trim());
             });
+            root.DropDownItems.Add("Interval de citire…", null, (s, e) =>
+            {
+                var sel = SelectedTags(); if (sel.Count == 0) return;
+                var v = Ui.Prompt(this, "Interval de citire", "Cât de des se citesc cele " + sel.Count + " rânduri: auto (la fiecare ciclu) sau ex. 10 s, 60 s, 5 min.\nUtil pentru contoare și temperaturi: ciclul rămâne rapid pentru restul.", IntervalText(sel[0].IntervalMs),
+                    x => { int ms; return TryParseInterval(x, out ms) ? null : "Interval: auto, sau un timp ca 500 ms, 10 s, 60 s, 5 min."; });
+                if (v == null) return;
+                SetColumnVisible(ColInterval, true);
+                ApplyToSelection(ColInterval, v);
+            });
             root.DropDownItems.Add(new ToolStripSeparator());
             root.DropDownItems.Add("Pune pe grafic", null, (s, e) => SetChartSelected(true));
             root.DropDownItems.Add("Scoate de pe grafic", null, (s, e) => SetChartSelected(false));
@@ -384,6 +393,7 @@ namespace ModbusScanner
                 case Keys.F5: if (btnPoll.Enabled) { if (poller.Running) StopPolling(); else StartPolling(); } return true;
                 case Keys.F6: if (readTab || !poller.Running) { ReadOnce(); return true; } return false;
                 case Keys.Control | Keys.S: SaveCurrent(); return true;
+                case Keys.F11: ShowBigDisplay(); return true;
                 case Keys.Control | Keys.Shift | Keys.S: SaveTemplate(); return true;
                 case Keys.Control | Keys.O: tabs.SelectedIndex = 0; ShowOpenMenu(btnOpenList); return true;
                 case Keys.Control | Keys.F:

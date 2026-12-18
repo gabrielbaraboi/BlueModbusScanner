@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.8.5 - cod sursa
+BlueModbus Scanner v1.9.0 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -20,12 +20,14 @@ STRUCTURA
                           Randuri, ID-uri care nu raspund, optiuni de citire, pictograme, tabelul Slave
               E5Hook.cs = teste 1.8.5 (etapa 5): domeniu, FC16, statistici pe slave, reincercari,
                           conexiuni recente, conexiunea in sablon (cu simulatorul slave)
+              E6Hook.cs = teste 1.9.0 (etapa 6): interval de citire pe rand, afisaj mare,
+                          navigarea grupata pe LUCRU / CAUTARE / DIAGNOZA
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.8.5.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.9.0.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -48,7 +50,9 @@ FISIERELE DIN src\
                           HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates),
                           salvarea automata si semnalul "lista s-a schimbat" (Persist),
                           bara de stare, istoricul si starea legaturii (Status),
-                          Foloseste si conecteaza / Enter / tabel gol / port ocupat (Flow),
-                          FC16, statistici, conexiuni recente, conexiunea in sablon (Links)
+                          Foloseste si conecteaza / Enter / tabel gol / port ocupat /
+                          navigarea grupata pe tab-uri (Flow),
+                          FC16, statistici, conexiuni recente, conexiunea in sablon (Links),
+                          afisajul mare pentru valori (BigDisplay)
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, fara garantii.

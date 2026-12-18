@@ -39,10 +39,12 @@ namespace ModbusScanner
 
         // indicii coloanelor = ordinea de pe ecran (Ora înaintea Stării: starea poate fi un text lung, stă ultima)
         const int ColChart = 0, ColName = 1, ColSlave = 2, ColArea = 3, ColAddr = 4, ColModicon = 5, ColPlc = 6, ColType = 7, ColOrder = 8, ColScale = 9,
-                  ColDecimals = 10, ColValue = 11, ColUnit = 12, ColMin = 13, ColMax = 14, ColRaw = 15, ColTime = 16, ColStatus = 17;
-        static readonly int[] ColHiddenByDefault = { ColPlc, ColDecimals, ColMin, ColMax };
-        // setările din 1.8.0 – 1.8.3 aveau 17 coloane (fără Zecimale): indice vechi → indice nou
-        static int ColFromV18(int old) { return old < ColDecimals ? old : old + 1; }
+                  ColDecimals = 10, ColInterval = 11, ColValue = 12, ColUnit = 13, ColMin = 14, ColMax = 15, ColRaw = 16, ColTime = 17, ColStatus = 18;
+        static readonly int[] ColHiddenByDefault = { ColPlc, ColDecimals, ColInterval, ColMin, ColMax };
+        // setările din 1.8.0 – 1.8.3 aveau 17 coloane (fără Zecimale și Interval): indice vechi → indice nou
+        static int ColFromV18(int old) { return old < ColDecimals ? old : old + 2; }
+        // setările din 1.8.4 – 1.8.5 aveau 18 coloane (fără Interval)
+        static int ColFromV184(int old) { return old < ColInterval ? old : old + 1; }
         // setările din 1.7 și mai vechi aveau 12 coloane, în altă ordine: indice vechi → indice nou
         static readonly int[] ColFromV17 = { ColChart, ColName, ColSlave, ColArea, ColAddr, ColType, ColOrder, ColScale, ColValue, ColRaw, ColTime, ColStatus };
 
@@ -84,8 +86,9 @@ namespace ModbusScanner
             tabs.TabPages.Add(pHex);
             ownConnPages = new[] { pTerm, pSlave }; noConnPages = new[] { pParser, pHex };
             tabs.SelectedIndexChanged += (s, e) => UpdateConnBarMode();
-            root.Controls.Add(tabs, 0, 1);
-            root.SetColumnSpan(tabs, 2);
+            var body = WrapTabsWithNav();   // C2: taburile grupate pe flux
+            root.Controls.Add(body, 0, 1);
+            root.SetColumnSpan(body, 2);
             Controls.Add(BuildStatusBar());   // după root: se așază jos, root ocupă restul
 
             poller.GetTags = () => { lock (tagsLock) return tags.ToArray(); };
@@ -478,6 +481,7 @@ namespace ModbusScanner
             grid.Columns.Add(cOrd);
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scală" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Zecimale", ToolTipText = "Câte zecimale arată Valoare / Min / Max: auto (după tip) sau 0…6. Ca pe display-ul aparatului: 230.43 în loc de 230.4318." });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Interval", ToolTipText = "Cât de des se citește rândul: auto = la fiecare ciclu, sau ex. 10 s, 60 s, 5 min (contoare, temperaturi lente).\nAșa ciclul rămâne rapid pentru ce se schimbă des. „O dată” (F6) citește tot." });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valoare" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Unitate" });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Min", ReadOnly = true });
@@ -576,6 +580,7 @@ namespace ModbusScanner
             r.Cells[ColScale].ReadOnly = bit;
             r.Cells[ColDecimals].Value = !UsesDecimals(t) ? "—" : t.Decimals < 0 ? "auto" : t.Decimals.ToString(CultureInfo.InvariantCulture);
             r.Cells[ColDecimals].ReadOnly = !UsesDecimals(t);
+            r.Cells[ColInterval].Value = IntervalText(t.IntervalMs);
             r.Cells[ColAddr].ToolTipText = AddrTip(t.Area, t.Address);
             r.Cells[ColUnit].Value = t.Unit;
             r.Cells[ColUnit].ToolTipText = IsEnumUnit(t.Unit) ? "Stări: " + t.Unit : "";
@@ -691,7 +696,7 @@ namespace ModbusScanner
 
         static bool MultiEditable(int col)
         {
-            return col == ColSlave || col == ColArea || col == ColType || col == ColOrder || col == ColScale || col == ColDecimals || col == ColChart || col == ColUnit || col == ColValue;
+            return col == ColSlave || col == ColArea || col == ColType || col == ColOrder || col == ColScale || col == ColDecimals || col == ColInterval || col == ColChart || col == ColUnit || col == ColValue;
         }
 
         string ColumnTitle(int col)
@@ -750,6 +755,11 @@ namespace ModbusScanner
                 case ColOrder:
                     WordOrder wo;
                     if (!AreaInfo.IsBit(t.Area) && Codec.TryParseOrder(t.Type, v, out wo)) t.Order = wo; else ok = false;
+                    break;
+                case ColInterval:
+                    int iv;
+                    if (TryParseInterval(v, out iv)) t.IntervalMs = iv;
+                    else { ok = false; cellError = "Interval: auto, sau un timp ca 500 ms, 10 s, 60 s, 5 min."; }
                     break;
                 case ColDecimals:
                     var dv = v.Trim().ToLowerInvariant();
@@ -841,6 +851,32 @@ namespace ModbusScanner
         }
 
         // valoarea + eticheta din „Unitate” când aceasta e o listă de stări („0=Oprit, 1=Pornit, 2=Avarie”)
+        // C1: „auto”, „500 ms”, „10 s”, „5 min”; un număr simplu = secunde
+        internal static bool TryParseInterval(string v, out int ms)
+        {
+            ms = 0;
+            var s = (v ?? "").Trim().ToLowerInvariant().Replace(",", ".");
+            if (s.Length == 0 || s == "auto" || s == "a" || s == "0") return true;
+            double mult = 1000;
+            if (s.EndsWith("ms")) { mult = 1; s = s.Substring(0, s.Length - 2); }
+            else if (s.EndsWith("min")) { mult = 60000; s = s.Substring(0, s.Length - 3); }
+            else if (s.EndsWith("m")) { mult = 60000; s = s.Substring(0, s.Length - 1); }
+            else if (s.EndsWith("h")) { mult = 3600000; s = s.Substring(0, s.Length - 1); }
+            else if (s.EndsWith("s")) { mult = 1000; s = s.Substring(0, s.Length - 1); }
+            double d;
+            if (!double.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out d) || d < 0 || d * mult > 24 * 3600000.0) return false;
+            ms = (int)Math.Round(d * mult);
+            return true;
+        }
+
+        internal static string IntervalText(int ms)
+        {
+            if (ms <= 0) return "auto";
+            if (ms < 1000) return ms + " ms";
+            if (ms % 60000 == 0 && ms >= 60000) return (ms / 60000) + " min";
+            return (ms / 1000.0).ToString("0.###", CultureInfo.InvariantCulture) + " s";
+        }
+
         // B8: zecimalele alese pe rând (doar la tipurile numerice; HEX / BIN / coil rămân cum sunt)
         static bool UsesDecimals(Tag t) { return !AreaInfo.IsBit(t.Area) && t.Type != DataType.Hex16 && t.Type != DataType.Bin16 && t.Type != DataType.Bool; }
 
@@ -1077,6 +1113,7 @@ namespace ModbusScanner
                 SaveWindowSettings(d);
                 SaveAddSettings(d);
                 SaveLinkSettings(d);
+                SaveBigSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1124,6 +1161,7 @@ namespace ModbusScanner
             if (d.TryGetValue("slave", out v) && int.TryParse(v, out sl)) lastSlave = sl;
             LoadAddSettings(d);
             LoadLinkSettings(d);
+            LoadBigSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

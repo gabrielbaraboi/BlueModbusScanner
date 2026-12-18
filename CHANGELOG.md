@@ -1,5 +1,11 @@
 # Istoricul versiunilor
 
+## 1.9.0 – 18 decembrie 2026 · etapa 6 a auditului UX
+
+- Interval de citire pe fiecare rând (ex. contorul o dată pe minut, tensiunile la fiecare ciclu); salvat în .mbl.
+- Afișaj mare (F11): 1–12 valori scrise mare, pentru al doilea monitor sau un ecran în tablou; temă închisă, mereu deasupra, ecran complet.
+- Tab-urile grupate: LUCRU, CĂUTARE, DIAGNOZĂ.
+
 ## 1.8.5 – 18 decembrie 2026 · etapa 5 a auditului UX
 
 - „Scrie mereu cu FC16 / FC15”, pentru aparatele care nu acceptă FC06 / FC05; la excepția 01 mesajul spune s-o bifezi.

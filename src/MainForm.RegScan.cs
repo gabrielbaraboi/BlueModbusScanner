@@ -446,8 +446,8 @@ namespace ModbusScanner
             d["rs.addtype"] = cbRsAddType.SelectedIndex.ToString(ci); d["rs.addorder"] = cbRsAddOrder.SelectedIndex.ToString(ci);
             d["hex.step"] = cbHexStep.SelectedIndex.ToString(ci);
             d["hex.groups"] = (chkHFloat.Checked ? "f" : "") + (chkHU32.Checked ? "u" : "") + (chkHI32.Checked ? "i" : "") + (chkH16.Checked ? "w" : "") + (chkH64.Checked ? "l" : "") + (chkHText.Checked ? "t" : "") + (chkHFull.Checked ? "p" : "");
-            d["grid.hidden4"] = HiddenGridColumns();
-            d["grid.widths4"] = GridWidths();
+            d["grid.hidden5"] = HiddenGridColumns();
+            d["grid.widths5"] = GridWidths();
         }
 
         void LoadRegScanSettings(Dictionary<string, string> d)
@@ -471,13 +471,21 @@ namespace ModbusScanner
                 chkHFloat.Checked = v.IndexOf('f') >= 0; chkHU32.Checked = v.IndexOf('u') >= 0; chkHI32.Checked = v.IndexOf('i') >= 0;
                 chkH16.Checked = v.IndexOf('w') >= 0; chkH64.Checked = v.IndexOf('l') >= 0; chkHText.Checked = v.IndexOf('t') >= 0; chkHFull.Checked = v.IndexOf('p') >= 0;
             }
-            if (d.TryGetValue("grid.hidden4", out v)) ApplyHiddenGridColumns(v);
+            if (d.TryGetValue("grid.hidden5", out v)) ApplyHiddenGridColumns(v);
+            else if (d.TryGetValue("grid.hidden4", out v))
+            {
+                // 1.8.4 – 1.8.5: fără coloana Interval, care pornește ascunsă
+                var l = new List<string>();
+                foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { int old; if (int.TryParse(x, out old)) l.Add(ColFromV184(old).ToString(CultureInfo.InvariantCulture)); }
+                l.Add(ColInterval.ToString(CultureInfo.InvariantCulture));
+                ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
+            }
             else if (d.TryGetValue("grid.hidden3", out v))
             {
                 // 1.8.0 – 1.8.3: fără coloana Zecimale, care pornește ascunsă
                 var l = new List<string>();
                 foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { int old; if (int.TryParse(x, out old)) l.Add(ColFromV18(old).ToString(CultureInfo.InvariantCulture)); }
-                l.Add(ColDecimals.ToString(CultureInfo.InvariantCulture));
+                l.Add(ColDecimals.ToString(CultureInfo.InvariantCulture)); l.Add(ColInterval.ToString(CultureInfo.InvariantCulture));
                 ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
             }
             else if (d.TryGetValue("grid.hidden2", out v))
@@ -492,7 +500,8 @@ namespace ModbusScanner
                 foreach (int c in ColHiddenByDefault) l.Add(c.ToString(CultureInfo.InvariantCulture));
                 ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
             }
-            if (d.TryGetValue("grid.widths4", out v)) ApplyGridWidths(v);
+            if (d.TryGetValue("grid.widths5", out v)) ApplyGridWidths(v);
+            else if (d.TryGetValue("grid.widths4", out v)) ApplyGridWidths(v, false, false, true);
             else if (d.TryGetValue("grid.widths3", out v)) ApplyGridWidths(v, false, true);
             else if (d.TryGetValue("grid.widths", out v)) ApplyGridWidths(v, true);
         }

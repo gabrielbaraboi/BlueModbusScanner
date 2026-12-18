@@ -48,6 +48,8 @@ namespace ModbusScanner
             gridMenu.Items.Add(new ToolStripSeparator());
             gridMenu.Items.Add(new ToolStripMenuItem("Șterge rândurile selectate", null, (s, e) => DeleteSelected()) { ShortcutKeyDisplayString = "Del" });
             gridMenu.Items.Add(new ToolStripSeparator());
+            // C3: valorile alese, cu cifre mari, într-o fereastră separată
+            gridMenu.Items.Add(new ToolStripMenuItem("Afișaj mare (rândurile selectate)…", null, (s, e) => ShowBigDisplay()) { ShortcutKeyDisplayString = "F11" });
             // A12: alegerea coloanelor, găsită și fără click dreapta pe antet
             gridMenu.Items.Add("Coloane…", null, (s, e) => BeginInvoke((Action)(() => headerMenu.Show(Cursor.Position))));
             gridMenu.Opening += (s, e) =>
@@ -192,7 +194,7 @@ namespace ModbusScanner
         void DefaultGridWidths()
         {
             float k = DpiScale();
-            int[] w = { 66, 180, 48, 92, 62, 70, 90, 86, 0, 52, 70, 160, 64, 90, 90, 110, 0, 150 };
+            int[] w = { 66, 180, 48, 92, 62, 70, 90, 86, 0, 52, 70, 64, 160, 64, 90, 90, 110, 0, 150 };
             for (int c = 0; c < w.Length && c < grid.Columns.Count; c++) if (w[c] > 0) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, (int)(w[c] * k));
             var f = grid.DefaultCellStyle.Font ?? grid.Font;
             grid.Columns[ColTime].Width = Math.Max((int)(72 * k), TextW("00:00:00", f));
@@ -219,13 +221,13 @@ namespace ModbusScanner
         }
 
         // fromV17: lățimile vin din setările vechi (12 coloane, altă ordine); fromV18: 17 coloane, fără Zecimale
-        void ApplyGridWidths(string csv, bool fromV17 = false, bool fromV18 = false)
+        void ApplyGridWidths(string csv, bool fromV17 = false, bool fromV18 = false, bool fromV184 = false)
         {
             var p = csv.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-            if (p.Length != (fromV17 ? ColFromV17.Length : fromV18 ? grid.Columns.Count - 1 : grid.Columns.Count)) return;
+            if (p.Length != (fromV17 ? ColFromV17.Length : fromV18 ? grid.Columns.Count - 2 : fromV184 ? grid.Columns.Count - 1 : grid.Columns.Count)) return;
             for (int i = 0; i < p.Length; i++)
             {
-                int w, c = fromV17 ? ColFromV17[i] : fromV18 ? ColFromV18(i) : i;
+                int w, c = fromV17 ? ColFromV17[i] : fromV18 ? ColFromV18(i) : fromV184 ? ColFromV184(i) : i;
                 if (int.TryParse(p[i], out w) && w >= 20 && w <= 3000) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, w);
             }
         }

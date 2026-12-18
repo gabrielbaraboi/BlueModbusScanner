@@ -353,6 +353,79 @@ namespace ModbusScanner
             Notify("Slave: sortat după " + gridSlave.Columns[col].HeaderText + "  (Ctrl+Z = anulează)", Lv.Ok, false);
         }
 
+        // ---------- C2: taburile grupate pe flux ----------
+        // Un singur rând de navigare, cu cele 9 taburi în trei grupuri: Lucru · Căutare · Diagnoză.
+        // Nimic nu dispare și ordinea rămâne; antetul vechi al taburilor se ascunde (Ctrl+Tab merge în continuare).
+
+        FlowLayoutPanel nav;
+        readonly List<RadioButton> navButtons = new List<RadioButton>();
+        bool navSync;
+
+        static readonly string[] NavGroupNames = { "Lucru", "Căutare", "Diagnoză" };
+        static readonly string[] NavGroupTips =
+        {
+            "Ce folosești zilnic: citești, scrii, urmărești pe grafic și loghezi.",
+            "Când nu știi încă setările sau adresele: găsește dispozitivele de pe linie și registrele care răspund.",
+            "Când ceva nu merge: cadrele pe fir, terminal brut, simulator slave, decodor de cadre, convertor HEX."
+        };
+        static readonly int[][] NavGroupTabs = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5, 6, 7, 8 } };
+        static readonly string[] NavNames = { "Citire / scriere", "Grafic și logare", "Dispozitive", "Registre", "Trafic", "Terminal", "Slave", "Parser", "HEX" };
+
+        Control WrapTabsWithNav()
+        {
+            var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            nav = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 4) };
+            var tip = new ToolTip { AutoPopDelay = 12000 };
+            var accentBack = Color.FromArgb(222, 233, 250);
+            for (int g = 0; g < NavGroupNames.Length; g++)
+            {
+                var gl = new Label { Text = NavGroupNames[g].ToUpperInvariant(), AutoSize = true, ForeColor = Ui.Muted, Font = new Font(Font.FontFamily, 7.5f, FontStyle.Bold), Margin = new Padding(g == 0 ? 2 : 14, 9, 2, 0) };
+                tip.SetToolTip(gl, NavGroupTips[g]);
+                nav.Controls.Add(gl);
+                foreach (int idx in NavGroupTabs[g])
+                {
+                    if (idx >= tabs.TabPages.Count) continue;
+                    var b = new RadioButton
+                    {
+                        Text = NavNames[idx], Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, AutoSize = true, Tag = idx,
+                        Margin = new Padding(0, 2, 0, 2), Padding = new Padding(4, 1, 4, 1), TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand
+                    };
+                    b.FlatAppearance.BorderSize = 0;
+                    b.FlatAppearance.CheckedBackColor = accentBack;
+                    b.FlatAppearance.MouseOverBackColor = Color.FromArgb(236, 240, 246);
+                    b.CheckedChanged += (s, e) =>
+                    {
+                        var rb = (RadioButton)s;
+                        rb.Font = new Font(Font, rb.Checked ? FontStyle.Bold : FontStyle.Regular);
+                        rb.ForeColor = rb.Checked ? Ui.Accent : SystemColors.ControlText;
+                        if (rb.Checked && !navSync) tabs.SelectedIndex = (int)rb.Tag;
+                    };
+                    tip.SetToolTip(b, NavGroupNames[g] + " › " + tabs.TabPages[idx].Text + "   (Ctrl+Tab = tabul următor)");
+                    navButtons.Add(b);
+                    nav.Controls.Add(b);
+                }
+            }
+            // antetul TabControl-ului devine 1 pixel: navigarea de mai sus îl înlocuiește
+            tabs.Appearance = TabAppearance.FlatButtons;
+            tabs.SizeMode = TabSizeMode.Fixed;
+            tabs.ItemSize = new Size(0, 1);
+            tabs.SelectedIndexChanged += (s, e) => SyncNav();
+            body.Controls.Add(nav, 0, 0);
+            body.Controls.Add(tabs, 0, 1);
+            SyncNav();
+            return body;
+        }
+
+        void SyncNav()
+        {
+            navSync = true;
+            try { foreach (var b in navButtons) { bool on = (int)b.Tag == tabs.SelectedIndex; if (b.Checked != on) b.Checked = on; } }
+            finally { navSync = false; }
+        }
+
         // ---------- A2: Folosește și conectează ----------
 
         void UseHitAndConnect()

@@ -22,6 +22,8 @@ namespace ModbusScanner
         public int Decimals = -1;    // zecimale afișate în tabel: -1 = automat (după tip), 0…6
         public double Offset;        // B7: valoare = brut × Scale + Offset
         public string Range = "";    // B7: domeniul din care vin Scale și Offset, „brutMin;brutMax;valMin;valMax” (gol = doar factor)
+        public int IntervalMs;       // C1: cât de des se citește rândul; 0 = la fiecare ciclu (intervalul principal)
+        public DateTime LastPoll = DateTime.MinValue;   // C1: ultima dată când a intrat într-un ciclu (nu se salvează)
 
 
         // stare la rulare (scrisa de firul de citire)
@@ -47,7 +49,7 @@ namespace ModbusScanner
         public void ResetRuntime()
         {
             ValueText = ""; RawText = ""; Status = ""; Value = double.NaN; HasValue = false; Error = false; Solo = false;
-            Raw = null; Min = Max = double.NaN; Changed = DateTime.MinValue; RespMs = -1;
+            Raw = null; Min = Max = double.NaN; Changed = DateTime.MinValue; RespMs = -1; LastPoll = DateTime.MinValue;
         }
 
         public void ResetMinMax() { Min = Max = HasValue && !Error ? Value : double.NaN; }
@@ -56,7 +58,7 @@ namespace ModbusScanner
         public void CopyDefFrom(Tag o)
         {
             Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
-            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals; Offset = o.Offset; Range = o.Range;
+            Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals; Offset = o.Offset; Range = o.Range; IntervalMs = o.IntervalMs;
         }
 
         public Tag CloneDef() { var t = new Tag(); t.CopyDefFrom(this); return t; }
@@ -105,14 +107,14 @@ namespace ModbusScanner
         {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
-            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu");
+            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu\tInterval");
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
                 sb.Append(Clean(t.Name)).Append('\t').Append(t.Slave).Append('\t').Append((int)t.Area).Append('\t')
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
-                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).Append('\t').Append(Clean(t.Range)).AppendLine();
+                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).Append('\t').Append(Clean(t.Range)).Append('\t').Append(t.IntervalMs > 0 ? t.IntervalMs.ToString(ci) : "").AppendLine();
             }
             return sb.ToString();
         }
@@ -143,6 +145,7 @@ namespace ModbusScanner
                 if (f.Length > 9) t.Paused = f[9] == "1";
                 if (f.Length > 10 && int.TryParse(f[10], out i) && i >= 0 && i <= 6) t.Decimals = i;
                 if (f.Length > 11 && f[11].Trim().Length > 0) Scaling.ApplyRange(t, f[11].Trim());
+                if (f.Length > 12 && int.TryParse(f[12], out i) && i > 0) t.IntervalMs = i;
                 if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
                 else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
                 list.Add(t);
@@ -216,6 +219,7 @@ namespace ModbusScanner
             if (running) return;
             running = true;
             ResetHealth();
+            forceAll = true;   // C1: primul ciclu citește tot, inclusiv rândurile lente
             thread = new Thread(Loop) { IsBackground = true, Name = "Poller" };
             thread.Start();
         }
@@ -232,7 +236,7 @@ namespace ModbusScanner
         // un singur ciclu, fără citire continuă (butonul „Citește o dată”)
         public bool ReadOnce()
         {
-            if (running) { wake.Set(); return true; }
+            if (running) { forceAll = true; wake.Set(); return true; }   // „O dată” citește și rândurile lente
             if (oneShot || Client == null) return false;
             oneShot = true;
             ResetHealth();
@@ -267,7 +271,7 @@ namespace ModbusScanner
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             Tag[] tags = GetTags();
-            try { RunCycle(tags); }
+            try { RunCycle(Due(tags)); }
             catch (Exception ex)
             {
                 foreach (var t in tags) if (!t.Paused) { t.Error = true; t.Status = ex.Message; }
@@ -279,6 +283,27 @@ namespace ModbusScanner
         }
 
         void ResetHealth() { lock (health) health.Clear(); }
+
+        volatile bool forceAll;
+
+        // C1: rândurile cu interval propriu (ex. contoare la 60 s) intră doar când le vine rândul;
+        // „O dată” (F6) și primul ciclu le citesc pe toate. Toleranță: jumătate din ciclul principal.
+        Tag[] Due(Tag[] tags)
+        {
+            bool all = forceAll || oneShot;
+            forceAll = false;
+            var now = DateTime.Now;
+            var due = new List<Tag>(tags.Length);
+            foreach (var t in tags)
+            {
+                if (all || t.IntervalMs <= 0 || t.LastPoll == DateTime.MinValue || (now - t.LastPoll).TotalMilliseconds >= t.IntervalMs - IntervalMs / 2.0)
+                {
+                    t.LastPoll = now;
+                    due.Add(t);
+                }
+            }
+            return due.Count == tags.Length ? tags : due.ToArray();
+        }
 
         SlaveState State(byte slave)
         {
