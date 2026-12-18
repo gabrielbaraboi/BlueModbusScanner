@@ -1,5 +1,10 @@
 # Istoricul versiunilor
 
+## 1.9.3 – 18 decembrie 2026
+
+- Fiecare grup din navigare într-o casetă cu chenar, cu numele scris închis, nu gri.
+- Tab-ul ales: fond albastru închis, text alb, fără îngroșare – vecinii nu se mai mută.
+
 ## 1.9.2 – 18 decembrie 2026
 
 - Sus stă mereu conexiunea tab-ului: pe Terminal și Slave bara lor (Mod, IP / COM, Conectează / Pornește slave) urcă în locul celei principale.

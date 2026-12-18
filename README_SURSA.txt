@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.9.2 - cod sursa
+BlueModbus Scanner v1.9.3 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -22,15 +22,16 @@ STRUCTURA
                           conexiuni recente, conexiunea in sablon (cu simulatorul slave)
               E6Hook.cs = teste 1.9.0 (etapa 6): interval de citire pe rand, afisaj mare,
                           navigarea grupata pe LUCRU / CAUTARE / DIAGNOZA
-              E7Hook.cs = teste 1.9.1 - 1.9.2: asezarea - fara spatii goale, aceleasi pozitii pe toate
+              E7Hook.cs = teste 1.9.1 - 1.9.3: asezarea - fara spatii goale, aceleasi pozitii pe toate
                           tab-urile, fereastra ingusta / lata (WrapFlow din Dialogs.cs); bara de sus a
-                          Terminalului / Slave-ului, grupul SIMULARE, Ctrl+Tab in ordinea navigarii
+                          Terminalului / Slave-ului, grupul SIMULARE, Ctrl+Tab in ordinea navigarii,
+                          casetele grupurilor, tab-ul ales fara ingrosare
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.9.2.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.9.3.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\

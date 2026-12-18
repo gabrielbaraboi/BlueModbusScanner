@@ -427,6 +427,11 @@ namespace ModbusScanner
             "Când ceva nu merge: cadrele pe fir, terminal brut, decodor de cadre, convertor HEX.",
             "Programul se dă drept echipament Modbus (slave): testezi un SCADA, un HMI sau un PLC fără aparatul real."
         };
+        static readonly Color NavSelBack = Color.FromArgb(0, 90, 158);       // tab ales: albastru închis, text alb
+        static readonly Color NavHoverBack = Color.FromArgb(220, 232, 246);
+        static readonly Color NavGroupBack = Color.FromArgb(228, 235, 244);  // celula cu numele grupului
+        static readonly Color NavGroupText = Color.FromArgb(25, 55, 95);
+        static readonly Color NavLine = Color.FromArgb(140, 160, 185);       // chenarul grupului
         static readonly int[][] NavGroupTabs = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5, 7, 8 }, new[] { 6 } };
         static readonly string[] NavNames = { "Citire / scriere", "Grafic și logare", "Dispozitive", "Registre", "Trafic", "Terminal", "Slave", "Parser", "HEX" };
 
@@ -438,34 +443,65 @@ namespace ModbusScanner
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             nav = new WrapFlow { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 4) };
             var tip = new ToolTip { AutoPopDelay = 12000 };
-            var accentBack = Color.FromArgb(222, 233, 250);
+            // fiecare grup e o casetă cu chenar: în stânga numele grupului, apoi tab-urile lui.
+            // Tab-ul ales: fond albastru închis, text alb, aceeași grosime a literelor – nimic nu se mută.
+            var groupFont = new Font(Font.FontFamily, 7.5f, FontStyle.Bold);
+            int h = TextRenderer.MeasureText("Ag", Font).Height + 10;
             for (int g = 0; g < NavGroupNames.Length; g++)
             {
-                var gl = new Label { Text = NavGroupNames[g].ToUpperInvariant(), AutoSize = true, ForeColor = Ui.Muted, Font = new Font(Font.FontFamily, 7.5f, FontStyle.Bold), Margin = new Padding(g == 0 ? 2 : 14, 9, 2, 0) };
+                var box = new FlowLayoutPanel
+                {
+                    AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(1),
+                    Margin = new Padding(0, 2, 10, 2), BackColor = SystemColors.Window
+                };
+                var name = NavGroupNames[g].ToUpperInvariant();
+                var gl = new Label
+                {
+                    Text = name, AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Font = groupFont,
+                    ForeColor = NavGroupText, BackColor = NavGroupBack, Margin = new Padding(0, 0, 1, 0),
+                    Size = new Size(TextRenderer.MeasureText(name, groupFont).Width + 14, h)
+                };
                 tip.SetToolTip(gl, NavGroupTips[g]);
-                nav.Controls.Add(gl);
+                box.Controls.Add(gl);
                 foreach (int idx in NavGroupTabs[g])
                 {
                     if (idx >= tabs.TabPages.Count) continue;
                     var b = new RadioButton
                     {
-                        Text = NavNames[idx], Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, AutoSize = true, Tag = idx,
-                        Margin = new Padding(0, 2, 0, 2), Padding = new Padding(4, 1, 4, 1), TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand
+                        Text = NavNames[idx], Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, AutoSize = false, Tag = idx,
+                        Margin = new Padding(0), Padding = new Padding(0), TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand,
+                        UseVisualStyleBackColor = false, BackColor = SystemColors.Window, ForeColor = SystemColors.ControlText,
+                        // lățimea se socotește pe textul îngroșat: chiar dacă fontul s-ar schimba, vecinii nu se mută
+                        Size = new Size(TextRenderer.MeasureText(NavNames[idx], new Font(Font, FontStyle.Bold)).Width + 22, h)
                     };
                     b.FlatAppearance.BorderSize = 0;
-                    b.FlatAppearance.CheckedBackColor = accentBack;
-                    b.FlatAppearance.MouseOverBackColor = Color.FromArgb(236, 240, 246);
+                    b.FlatAppearance.CheckedBackColor = NavSelBack;
+                    b.FlatAppearance.MouseOverBackColor = NavHoverBack;
+                    b.FlatAppearance.MouseDownBackColor = NavHoverBack;
                     b.CheckedChanged += (s, e) =>
                     {
                         var rb = (RadioButton)s;
-                        rb.Font = new Font(Font, rb.Checked ? FontStyle.Bold : FontStyle.Regular);
-                        rb.ForeColor = rb.Checked ? Ui.Accent : SystemColors.ControlText;
+                        rb.ForeColor = rb.Checked ? Color.White : SystemColors.ControlText;
+                        rb.BackColor = rb.Checked ? NavSelBack : SystemColors.Window;   // și unde CheckedBackColor nu e respectat
+                        rb.FlatAppearance.MouseOverBackColor = rb.Checked ? NavSelBack : NavHoverBack;
+                        rb.FlatAppearance.MouseDownBackColor = rb.FlatAppearance.MouseOverBackColor;
                         if (rb.Checked && !navSync) tabs.SelectedIndex = (int)rb.Tag;
                     };
                     tip.SetToolTip(b, NavGroupNames[g] + " › " + tabs.TabPages[idx].Text + "   (Ctrl+Tab = tabul următor)");
                     navButtons.Add(b);
-                    nav.Controls.Add(b);
+                    box.Controls.Add(b);
                 }
+                // chenarul grupului și linia dintre numele grupului și tab-uri
+                box.Paint += (s, e) =>
+                {
+                    var p = (Control)s;
+                    using (var pen = new Pen(NavLine))
+                    {
+                        e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+                        if (p.Controls.Count > 0) { int x = p.Controls[0].Right; e.Graphics.DrawLine(pen, x, 0, x, p.Height - 1); }
+                    }
+                };
+                nav.Controls.Add(box);
             }
             // antetul TabControl-ului devine 1 pixel: navigarea de mai sus îl înlocuiește
             tabs.Appearance = TabAppearance.FlatButtons;
