@@ -428,6 +428,8 @@ namespace ModbusScanner
     class WriteDialog : Form
     {
         readonly Func<ModbusClient> getClient;
+        public string ConnText = "";            // conexiunea, pentru jurnalul scrierilor
+        public Action<string, bool> Done;       // rezultatul fiecărei scrieri, pentru istoricul din bara de stare
         NumericUpDown nSlave;
         TextBox tAddr, tVal, tScale, tModicon, tPlc;
         ComboBox cArea, cType, cOrder, cModel;
@@ -572,9 +574,11 @@ namespace ModbusScanner
             }
             bWrite.Enabled = false;
             lRes.ForeColor = Ui.Muted; lRes.Text = "Se scrie…";
+            string shownValue = words == null ? (on ? "ON" : "OFF") : tVal.Text.Trim();
+            string conn = ConnText;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string msg; bool ok;
+                string msg, errText = null; bool ok;
                 try
                 {
                     if (words == null)
@@ -590,8 +594,13 @@ namespace ModbusScanner
                     }
                     ok = true;
                 }
-                catch (Exception ex) { msg = "Eroare: " + ex.Message; ok = false; }
+                catch (Exception ex) { msg = "Eroare: " + ex.Message; ok = false; errText = ex.Message; }
+                WriteLog.Add(conn, slave, area, addr, "", shownValue, multi, words, on, ok ? "OK" : "EROARE: " + errText);
                 try { BeginInvoke(new Action(() => { Show(msg, ok); bWrite.Enabled = true; })); } catch { }
+                var done = Done;
+                if (done != null)
+                    done((ok ? "Scris „" + shownValue + "” la " : "Nu s-a scris „" + shownValue + "” la ") + AreaInfo.Short(area) + " " + addr + " @" + slave
+                        + (ok ? "" : ": " + errText) + "  (fereastra Scriere)", ok);
             });
         }
 

@@ -1,5 +1,12 @@
 # Istoricul versiunilor
 
+## 1.8.2 – 18 decembrie 2026 · etapa 2 a auditului UX
+
+- Bara de stare jos, cu ora și culoare după nivel; „Istoric” cu ultimele 200 de evenimente.
+- Starea reală a legăturii: Port deschis / Comunică / niciun răspuns.
+- Jurnalul scrierilor (scrieri.log).
+- Avertismentele mici apar în bara de jos, nu în ferestre.
+
 ## 1.8.1 – 18 decembrie 2026 · etapa 1 a auditului UX
 
 - Lista se salvează singură la 2 secunde după orice schimbare; setările la 30 de secunde.

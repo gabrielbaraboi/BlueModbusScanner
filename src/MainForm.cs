@@ -81,12 +81,13 @@ namespace ModbusScanner
             tabs.TabPages.Add(BuildHexTab());
             root.Controls.Add(tabs, 0, 1);
             root.SetColumnSpan(tabs, 2);
+            Controls.Add(BuildStatusBar());   // după root: se așază jos, root ocupă restul
 
             poller.GetTags = () => { lock (tagsLock) return tags.ToArray(); };
             poller.CycleDone += OnCycleDone;
 
             uiTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); };
+            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); };
             uiTimer.Start();
 
             InitAutoSave();
@@ -273,7 +274,7 @@ namespace ModbusScanner
             if (Connected) { Disconnect(); return; }
             string err;
             var s = ReadConnSettings(out err);
-            if (s == null) { SetConnStatus(err, true); return; }
+            if (s == null) { SetConnStatus(err, true); Notify(err, Lv.Warn, false); return; }
             var t = Transport.Create(s);
             t.Traffic += OnTraffic;
             btnConnect.Enabled = false;
@@ -289,14 +290,17 @@ namespace ModbusScanner
                     {
                         t.Close();
                         SetConnStatus("Eroare: " + FriendlyOpenError(fail, s), true);
+                        Notify("Conectarea a eșuat: " + FriendlyOpenError(fail, s), Lv.Error);
                         return;
                     }
                     client = new ModbusClient(t);
                     poller.Client = client;
                     connDescription = s.Describe();
-                    SetConnStatus("Conectat: " + s.Describe(), false);
+                    connSettings = s;
+                    ResetLinkTracking();
+                    UpdateLinkStatus();   // „Port deschis” până la primul răspuns, apoi „Comunică”
+                    Notify(s.Type == Conn.Rtu ? "Port deschis: " + s.Describe() + " – aștept primul răspuns de la aparat." : "Conectat: " + s.Describe());
                     UpdateTitle();
-                    lblConn.ForeColor = Ui.Ok;
                     UpdateConnUi();
                     SaveSettings();
                 }));
@@ -314,9 +318,12 @@ namespace ModbusScanner
         {
             StopPolling();
             if (client != null) client.Close();
+            bool was = client != null;
             client = null;
             poller.Client = null;
             SetConnStatus("Deconectat", false);
+            if (was) Notify("Deconectat (" + connDescription + ").", Lv.Info);
+            link = Link.None;
             UpdateConnUi();
             UpdateTitle();
         }
@@ -496,21 +503,8 @@ namespace ModbusScanner
             return page;
         }
 
-        Label lblHint;
-        System.Windows.Forms.Timer hintTimer;
+        Label lblHint;   // ajutorul fix de sub tabel; mesajele merg în bara de stare comună (Notify)
         const string HintText = "Adrese 0-based (Modicon în coloana alăturată). Mai multe rânduri + F2 = schimbi deodată. Scrii în Valoare = scriere. Ctrl+Z anulează, Ctrl+V lipește din Excel.";
-
-        // mesaj scurt în bara de jos (ex. „Șablon salvat”), revine la text după 6 s
-        void SetHint(string msg, bool info = false)
-        {
-            lblHint.Text = (info ? "ⓘ " : "✓ ") + msg; lblHint.ForeColor = info ? Ui.Accent : Ui.Ok;
-            if (hintTimer == null)
-            {
-                hintTimer = new System.Windows.Forms.Timer { Interval = 6000 };
-                hintTimer.Tick += (s, e) => { hintTimer.Stop(); lblHint.Text = HintText; lblHint.ForeColor = Ui.Muted; };
-            }
-            hintTimer.Stop(); hintTimer.Start();
-        }
 
         Tag TagAt(int row)
         {
@@ -629,7 +623,7 @@ namespace ModbusScanner
                 foreach (DataGridViewRow row in grid.Rows) if (multi.Contains(row.Tag as Tag)) FillRow(row, (Tag)row.Tag);
                 foreach (DataGridViewRow row in grid.Rows) row.Selected = row.Visible && multi.Contains(row.Tag as Tag);
                 fillingGrid = false;
-                SetHint("Am schimbat " + ColumnTitle(col) + " pe " + multi.Count + " rânduri  (Ctrl+Z = anulează)");
+                Notify("Am schimbat " + ColumnTitle(col) + " pe " + multi.Count + " rânduri  (Ctrl+Z = anulează)");
             }
             else
             {
@@ -637,12 +631,12 @@ namespace ModbusScanner
                 fillingGrid = true;
                 FillRow(r, t);
                 fillingGrid = false;
-                if (!ok && cellError != null) SetHint(cellError, true);
+                if (!ok && cellError != null) Notify(cellError, Lv.Warn, false);
             }
             if (ok && col == ColSlave)
             {
                 var note = Ui.SlaveIdNote(t.Slave, ConnType);
-                if (note != null) SetHint(note.Substring(2), true);
+                if (note != null) Notify(note.Substring(2), note.StartsWith("⚠") ? Lv.Warn : Lv.Info);
             }
             if (ok) PushUndoStep(step);
             if (col == ColChart || col == ColName || col == ColUnit) SyncChartSeries();
@@ -851,12 +845,17 @@ namespace ModbusScanner
             // selecția trece pe rândul de după cele șterse, ca să poți șterge mai departe cu Delete
             for (int i = Math.Min(Math.Max(0, keepIndex), grid.Rows.Count - 1); i >= 0 && i < grid.Rows.Count; i++)
                 if (grid.Rows[i].Visible) { grid.ClearSelection(); grid.CurrentCell = grid.Rows[i].Cells[ColName]; grid.Rows[i].Selected = true; break; }
-            SetHint("Șterse " + sel.Count + (sel.Count == 1 ? " rând" : " rânduri") + "  (Ctrl+Z = anulează)");
+            Notify("Șterse " + sel.Count + (sel.Count == 1 ? " rând" : " rânduri") + "  (Ctrl+Z = anulează)");
         }
 
         void OpenWrite(Tag t)
         {
-            using (var d = new WriteDialog(() => client, t)) d.ShowDialog(this);
+            using (var d = new WriteDialog(() => client, t))
+            {
+                d.ConnText = connDescription;
+                d.Done = (msg, ok) => Notify(msg, ok ? Lv.Ok : Lv.Error);
+                d.ShowDialog(this);
+            }
         }
 
         void StartPolling()
@@ -864,7 +863,7 @@ namespace ModbusScanner
             if (!Connected) return;
             int n;
             lock (tagsLock) n = tags.Count;
-            if (n == 0) { MessageBox.Show(this, "Adaugă întâi registre de citit (butonul „+ Adaugă…”).", AboutForm.AppName); return; }
+            if (n == 0) { Notify("Lista e goală – adaugă întâi registre de citit (+ Adaugă…, Ctrl+N).", Lv.Warn, false); return; }
             poller.IntervalMs = (int)nInterval.Value;
             poller.Group = chkGroup.Checked;
             poller.MaxRegs = (int)nMaxRegs.Value;
@@ -873,12 +872,14 @@ namespace ModbusScanner
             poller.SkipDead = chkSkipDead.Checked;
             poller.Cycles = 0;
             poller.Start();
+            Notify("Citirea a pornit: " + Ui.Count(n, "registru", "registre") + ", la fiecare " + nInterval.Value + " ms.", Lv.Info);
             btnPoll.Text = "■  Oprește citirea";
             btnReadOnce.Enabled = false;
         }
 
         void StopPolling()
         {
+            if (poller.Running) Notify("Citirea s-a oprit după " + Ui.Count((int)poller.Cycles, "ciclu", "cicluri") + ".", Lv.Info);
             poller.Stop();
             btnPoll.Text = "▶  Pornește citirea";
             if (btnReadOnce != null) btnReadOnce.Enabled = Connected;
@@ -930,9 +931,9 @@ namespace ModbusScanner
                 RebuildGrid();
                 currentTemplate = Path.GetFileNameWithoutExtension(path);
                 UpdateTitle();
-                SetHint("Listă deschisă: " + Path.GetFileName(path) + "  (" + l.Count + " registre)");
+                Notify("Listă deschisă: " + Path.GetFileName(path) + "  (" + Ui.Count(l.Count, "registru", "registre") + ")");
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { Notify("Nu pot deschide " + Path.GetFileName(path) + ": " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         void SaveList()
@@ -940,8 +941,8 @@ namespace ModbusScanner
             using (var d = new SaveFileDialog { Filter = "Listă de registre (*.mbl)|*.mbl", FileName = "lista.mbl" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { lock (tagsLock) TagIO.Save(d.FileName, tags); }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                try { lock (tagsLock) TagIO.Save(d.FileName, tags); Notify("Listă salvată: " + d.FileName); }
+                catch (Exception ex) { Notify("Nu pot salva " + Path.GetFileName(d.FileName) + ": " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
 

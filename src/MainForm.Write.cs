@@ -31,7 +31,7 @@ namespace ModbusScanner
 
         void WriteInline(List<Tag> targets, string text)
         {
-            if (client == null) { SetHint("Conectează-te ca să scrii o valoare.", true); return; }
+            if (client == null) { Notify("Conectează-te ca să scrii o valoare.", Lv.Warn, false); return; }
             text = (text ?? "").Trim();
             if (text.Length == 0) return;
             var ops = new List<WriteOp>();
@@ -58,7 +58,7 @@ namespace ModbusScanner
                 MessageBox.Show(this, "Nu pot scrie „" + text + "”:\n\n" + string.Join("\n", errors.ToArray()), "Scriere", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            if (ops.Count == 0) { SetHint("Rândurile alese sunt doar de citire (input register / discrete input).", true); return; }
+            if (ops.Count == 0) { Notify("Rândurile alese sunt doar de citire (input register / discrete input).", Lv.Warn, false); return; }
             RunWrites(ops);
         }
 
@@ -69,7 +69,7 @@ namespace ModbusScanner
             foreach (var t in SelectedTags())
             {
                 if (t.Area != Area.Coil) continue;
-                if (!t.HasValue || t.Error) { SetHint("Citește întâi coil-urile, ca să știu în ce stare sunt.", true); return; }
+                if (!t.HasValue || t.Error) { Notify("Citește întâi coil-urile, ca să știu în ce stare sunt.", Lv.Warn, false); return; }
                 bool on = t.Value == 0;
                 ops.Add(new WriteOp { Tag = t, Coil = true, On = on, Shown = on ? "ON" : "OFF" });
             }
@@ -86,7 +86,8 @@ namespace ModbusScanner
             }
             var c = client;
             if (c == null) return;
-            SetHint("Se scrie…", true);
+            Notify("Se scrie…", Lv.Info, false);
+            string conn = connDescription;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var fails = new List<string>();
@@ -94,14 +95,21 @@ namespace ModbusScanner
                 foreach (var op in ops)
                 {
                     var t = op.Tag;
+                    string result;
                     try
                     {
                         if (op.Coil) c.WriteCoil(t.Slave, t.Address, op.On);
                         else if (op.Words.Length == 1) c.WriteReg(t.Slave, t.Address, op.Words[0]);
                         else c.WriteRegs(t.Slave, t.Address, op.Words);
                         ok++;
+                        result = "OK";
                     }
-                    catch (Exception ex) { fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message); }
+                    catch (Exception ex)
+                    {
+                        fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message);
+                        result = "EROARE: " + ex.Message;
+                    }
+                    WriteLog.Add(conn, t.Slave, t.Area, t.Address, t.DisplayName, op.Shown + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " " + t.Unit : ""), false, op.Coil ? null : op.Words, op.On, result);
                 }
                 // citim înapoi, ca să vezi imediat ce a rămas în echipament
                 if (ok > 0 && !poller.Running)
@@ -115,10 +123,13 @@ namespace ModbusScanner
                     BeginInvoke((Action)(() =>
                     {
                         if (fails.Count == 0)
-                            SetHint("Scris „" + ops[0].Shown + "” în " + (ops.Count == 1 ? ops[0].Tag.DisplayName : ops.Count + " registre") + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")");
+                            Notify("Scris „" + ops[0].Shown + "” în " + (ops.Count == 1 ? ops[0].Tag.DisplayName + " (" + AreaInfo.Short(ops[0].Tag.Area) + " " + ops[0].Tag.Address + " @" + ops[0].Tag.Slave + ")" : ops.Count + " registre"));
                         else
+                        {
+                            Notify((ok > 0 ? "Scrise " + ok + ", " : "") + "nu s-au scris " + fails.Count + ": " + fails[0] + (fails.Count > 1 ? " …" : ""), Lv.Error);
                             MessageBox.Show(this, (ok > 0 ? "Scrise: " + ok + ". " : "") + "Nu s-au scris:\n\n" + string.Join("\n", fails.ToArray()),
                                 "Scriere", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
                     }));
                 }
                 catch { }

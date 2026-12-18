@@ -82,7 +82,7 @@ namespace ModbusScanner { public partial class MainForm {
         lock (tagsLock) { tags[0].Chart = true; tags[1].Chart = true; tags[6].Error = true; tags[6].Status = "Excepție 02: adresă invalidă"; }
         RebuildGrid();
         grid.ClearSelection(); for (int i = 0; i < 4; i++) grid.Rows[i].Selected = true;
-        SetHint("4 rânduri selectate – ce schimbi la Slave / Zonă / Tip / Ordine / Scală / Grafic se aplică la toate (sau click dreapta → Setează…)", true);
+        Notify("4 rânduri selectate – ce schimbi la Slave / Zonă / Tip / Ordine / Scală / Grafic se aplică la toate (sau click dreapta → Setează…)", Lv.Info, false);
         if (Environment.GetEnvironmentVariable("XMENU") != null) {
           var tm = new Timer { Interval = 800 };
           tm.Tick += (a, b) => { tm.Stop(); var r = grid.GetCellDisplayRectangle(ColName, 2, true); grid.ContextMenuStrip.Show(grid, r.X + 60, r.Y + 8);

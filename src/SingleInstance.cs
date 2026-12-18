@@ -19,8 +19,9 @@ namespace ModbusScanner
         const int WM_COPYDATA = 0x004A;
         const uint SMTO_ABORTIFHUNG = 0x0002;
 
-        static Mutex held;   // ținut cât rulează programul: fereastra 1 e „ocupată”
 #pragma warning disable 414
+        static Mutex held;   // ținut cât rulează programul: fereastra 1 e „ocupată”
+#pragma warning restore 414
         static uint queryMsg;
 
         [StructLayout(LayoutKind.Sequential)]

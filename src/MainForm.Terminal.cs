@@ -338,6 +338,7 @@ namespace ModbusScanner
                         assembler.Clear();
                         TermStatus(desc, false);
                         lblTStatus.ForeColor = Ui.Ok;
+                        Notify("Terminal: " + desc);
                         TermEnqueue(new TermEvt { Kind = 2, Text = char.ToUpper(desc[0]) + desc.Substring(1), Time = DateTime.Now });
                         UpdateTermUi();
                         RefreshTermClients();
@@ -358,13 +359,18 @@ namespace ModbusScanner
                 try { l.Close(); } catch { }
                 assembler.Tick(true);
                 TermEnqueue(new TermEvt { Kind = 2, Text = "Închis", Time = DateTime.Now });
+                if (!IsDisposed && !Disposing) Notify("Terminal închis.", Lv.Info);
             }
             TermStatus("Închis", false);
             UpdateTermUi();
             RefreshTermClients();
         }
 
-        void TermStatus(string s, bool err) { lblTStatus.Text = s; lblTStatus.ForeColor = err ? Ui.Err : Ui.Muted; }
+        void TermStatus(string s, bool err)
+        {
+            lblTStatus.Text = s; lblTStatus.ForeColor = err ? Ui.Err : Ui.Muted;
+            if (err) Notify("Terminal: " + s, Lv.Warn);
+        }
 
         void RefreshTermClients()
         {

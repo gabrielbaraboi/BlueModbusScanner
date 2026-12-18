@@ -19,7 +19,7 @@ namespace ModbusScanner
             try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); } catch { }
             if (string.IsNullOrEmpty(text) || (text.IndexOf('\t') < 0 && text.IndexOf('\n') < 0 && text.IndexOf(';') < 0 && text.IndexOf(',') < 0))
             {
-                SetHint("În clipboard nu e un tabel. Copiază rândurile din Excel (cu antetul) și apasă Ctrl+V în tabel.", true);
+                Notify("În clipboard nu e un tabel. Copiază rândurile din Excel (cu antetul) și apasă Ctrl+V în tabel.", Lv.Warn, false);
                 return;
             }
             ShowImport(text, "clipboard");
@@ -34,7 +34,7 @@ namespace ModbusScanner
         void ImportFile(string path)
         {
             try { ShowImport(DecodeText(File.ReadAllBytes(path)), Path.GetFileName(path)); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Nu pot citi fișierul", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { Notify("Importul a eșuat: nu pot citi " + Path.GetFileName(path) + " (" + ex.Message + ")", Lv.Error); MessageBox.Show(this, ex.Message, "Nu pot citi fișierul", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         // UTF-8 dacă e valid, altfel ANSI-ul Windows-ului (1250 pe Windows românesc)
@@ -61,7 +61,7 @@ namespace ModbusScanner
             lock (tagsLock) { if (replace) tags.Clear(); tags.AddRange(result); }
             RebuildKeepSelection(result);
             ScrollToLastVisible();
-            SetHint("Importate " + result.Count + " registre din " + source + "  (Ctrl+Z = anulează)");
+            Notify("Importate " + result.Count + " registre din " + source + "  (Ctrl+Z = anulează)");
         }
     }
 

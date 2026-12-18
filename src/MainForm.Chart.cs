@@ -144,7 +144,7 @@ namespace ModbusScanner
             if (tbLogFile.Text.Length == 0) return;
             var list = new List<Tag>();
             lock (tagsLock) foreach (var t in tags) if (!chkLogChartOnly.Checked || t.Chart) list.Add(t);
-            if (list.Count == 0) { lblLog.Text = "Nu există registre de logat."; lblLog.ForeColor = Ui.Err; return; }
+            if (list.Count == 0) { lblLog.Text = "Nu există registre de logat."; lblLog.ForeColor = Ui.Err; Notify("Logare: nu există registre de logat.", Lv.Warn, false); return; }
             try
             {
                 bool exists = File.Exists(tbLogFile.Text) && new FileInfo(tbLogFile.Text).Length > 0;
@@ -160,11 +160,13 @@ namespace ModbusScanner
                 btnLog.Text = "■  Oprește logarea";
                 lblLog.ForeColor = Ui.Ok;
                 lblLog.Text = "Loghează " + logTags.Length + " registre" + (poller.Running ? "" : " (pornește citirea!)");
+                Notify("Logarea a pornit: " + Ui.Count(logTags.Length, "registru", "registre") + " → " + Path.GetFileName(tbLogFile.Text));
             }
             catch (Exception ex)
             {
                 logWriter = null;
                 lblLog.ForeColor = Ui.Err; lblLog.Text = "Nu pot scrie fișierul: " + ex.Message;
+                Notify("Logarea nu a pornit: nu pot scrie " + Path.GetFileName(tbLogFile.Text) + " (" + ex.Message + ")", Lv.Error);
             }
         }
 
@@ -175,6 +177,7 @@ namespace ModbusScanner
             logWriter = null; logTags = null;
             if (btnLog != null) btnLog.Text = "●  Pornește logarea";
             if (lblLog != null) { lblLog.ForeColor = Ui.Muted; lblLog.Text = "Oprit. " + logRows + " rânduri scrise."; }
+            Notify("Logarea s-a oprit: " + Ui.Count((int)logRows, "rând scris", "rânduri scrise") + ".", Lv.Info);
         }
 
         char Sep { get { return chkComma.Checked ? ';' : ','; } }
@@ -215,6 +218,7 @@ namespace ModbusScanner
             {
                 StopLogging();
                 lblLog.ForeColor = Ui.Err; lblLog.Text = "Logarea s-a oprit: " + ex.Message;
+                Notify("Logarea s-a oprit din cauza unei erori: " + ex.Message, Lv.Error);
             }
         }
 

@@ -341,12 +341,14 @@ namespace ModbusScanner
                 else if (ex is System.Net.Sockets.SocketException && ((System.Net.Sockets.SocketException)ex).ErrorCode == 10048)
                     msg = "Portul " + nSTcpPort.Value + " e deja folosit de alt program. Alege alt port (ex. 5020).";
                 lblSStatus.Text = "Eroare: " + msg; lblSStatus.ForeColor = Ui.Err;
+                Notify("Slave: nu pornește – " + msg, Lv.Error);
                 return;
             }
             slave = sl;
             ApplySlaveOptions();
             slaveCtx.Reset();
             lblSStatus.ForeColor = Ui.Ok;
+            Notify("Slave pornit: " + lblSStatus.Text);
             UpdateSlaveUi();
         }
 
@@ -354,6 +356,7 @@ namespace ModbusScanner
         {
             var s = slave; slave = null;
             if (s != null) s.Stop();
+            if (s != null && !IsDisposed && !Disposing) Notify("Slave oprit.", Lv.Info);
             lblSStatus.Text = "Oprit"; lblSStatus.ForeColor = Ui.Muted;
             UpdateSlaveUi();
         }

@@ -219,6 +219,7 @@ namespace ModbusScanner
             {
                 scanning = false;
                 lblScan.Text = text;
+                Notify("Căutare dispozitive: " + text, Lv.Info);
                 UpdateDiscoveryUi();
             }));
         }
@@ -432,6 +433,7 @@ namespace ModbusScanner
             ApplyConnSettings(hit.Settings);
             if (hit.Id >= 0) lastSlave = hit.Id;
             lblScan.Text = "Setările au fost copiate în Conexiune" + (hit.Id >= 0 ? " (slave ID " + hit.Id + " devine implicit la „Adaugă”)." : ".");
+            Notify(lblScan.Text, Lv.Info);
         }
 
         void SaveDiscoverySettings(Dictionary<string, string> d)

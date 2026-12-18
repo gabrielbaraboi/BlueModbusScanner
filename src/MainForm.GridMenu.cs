@@ -40,7 +40,7 @@ namespace ModbusScanner
             var miPause = new ToolStripMenuItem("Pune pe pauză citirea", null, (s, e) => SetPaused(true));
             var miResume = new ToolStripMenuItem("Reia citirea", null, (s, e) => SetPaused(false));
             gridMenu.Items.Add(miPause); gridMenu.Items.Add(miResume);
-            gridMenu.Items.Add("Resetează min / max", null, (s, e) => { foreach (var t in SelectedTags()) t.ResetMinMax(); SetHint("Min / max resetat"); });
+            gridMenu.Items.Add("Resetează min / max", null, (s, e) => { foreach (var t in SelectedTags()) t.ResetMinMax(); Notify("Min / max resetat"); });
             gridMenu.Items.Add(new ToolStripSeparator());
             var miSet = BuildSelectionMenu();
             gridMenu.Items.Add(miSet);
@@ -114,7 +114,7 @@ namespace ModbusScanner
                         AddrSync.PlcIndex = idx;
                         if (idx >= 0 && !grid.Columns[ColPlc].Visible) SetColumnVisible(ColPlc, true);
                         RebuildKeepSelection(SelectedTags());
-                        SetHint(idx < 0 ? "Fără model de PLC" : "Coloana „Adresă PLC” arată adresele pentru " + Plc.Models[idx].Short);
+                        Notify(idx < 0 ? "Fără model de PLC" : "Coloana „Adresă PLC” arată adresele pentru " + Plc.Models[idx].Short);
                     };
                     miModel.DropDownItems.Add(m);
                 }
@@ -164,7 +164,7 @@ namespace ModbusScanner
                   .Append(Ui.Modicon(t.Area, t.Address)).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(Codec.OrderLabel(t.Type, t.Order)).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.HasValue ? t.ValueText : "").Append('\t').Append(t.Unit).Append('\t')
                   .Append(t.RawText).Append('\t').Append(t.Status).Append("\r\n");
-            try { Clipboard.SetText(sb.ToString()); SetHint("Copiat: " + arr.Count + " rânduri (se lipesc direct în Excel)"); } catch { }
+            try { Clipboard.SetText(sb.ToString()); Notify("Copiat: " + arr.Count + " rânduri (se lipesc direct în Excel)"); } catch { }
         }
 
         string HiddenGridColumns()

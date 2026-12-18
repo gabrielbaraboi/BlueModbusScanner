@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.8.1 - cod sursa
+BlueModbus Scanner v1.8.2 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -12,12 +12,14 @@ STRUCTURA
                            ID-uri sarite, reconectare (cu simulatorul slave din program)
               E1Hook.cs = teste 1.8.1 (etapa 1): scriere sigura, salvare automata, fereastra 1 / 2,
                           Slave Inlocuieste / Adauga, avertismente Slave ID
+              E2Hook.cs = teste 1.8.2 (etapa 2): niveluri de mesaje, istoric, jurnalul scrierilor,
+                          Port deschis / Comunica / niciun raspuns (cu simulatorul slave)
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.8.1.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.8.2.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -32,9 +34,11 @@ FISIERELE DIN src\
   Dialogs.cs              ferestrele Adauga / Scriere / Despre + helperi de interfata (Ui.Ask = intrebare cu butoane)
   SafeFile.cs             scrierea sigura a fisierelor (.tmp + inlocuire + copie in "Copii de rezerva")
   SingleInstance.cs       fereastra principala: fisierele deschise cu dublu-click merg in ea
+  WriteLog.cs             jurnalul scrierilor (scrieri.log)
   MainForm.cs             fereastra principala, conexiunea, tab-ul Citire / scriere, setari
   MainForm.*.cs           cate un fisier pe tab (Chart, Discovery, Traffic, Terminal, Slave, Parser,
                           HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates),
-                          salvarea automata si semnalul "lista s-a schimbat" (Persist)
+                          salvarea automata si semnalul "lista s-a schimbat" (Persist),
+                          bara de stare, istoricul si starea legaturii (Status)
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, fara garantii.

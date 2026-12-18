@@ -120,28 +120,6 @@ namespace ModbusScanner
 
         string connDescription = "";
 
-        void UpdateLinkStatus()
-        {
-            var c = client;
-            if (c == null) return;
-            var problem = c.T.LinkProblem;
-            if (problem != null)
-            {
-                var txt = "⚠ " + problem;
-                if (lblConn.Text != txt) { lblConn.Text = txt; lblConn.ForeColor = Color.FromArgb(176, 82, 0); }
-            }
-            else if (c.T.Restored)
-            {
-                c.T.Restored = false;
-                lblConn.Text = "Conectat: " + connDescription; lblConn.ForeColor = Ui.Ok;
-                SetHint("Conexiunea a revenit – citirea continuă.");
-            }
-            else if (lblConn.Text.StartsWith("⚠"))
-            {
-                lblConn.Text = "Conectat: " + connDescription; lblConn.ForeColor = Ui.Ok;
-            }
-        }
-
         void UpdateTitle()
         {
             var t = AboutForm.AppName + " " + AboutForm.VersionText;
@@ -155,13 +133,13 @@ namespace ModbusScanner
 
         void ReadOnce()
         {
-            if (!Connected) { SetHint("Conectează-te întâi.", true); return; }
+            if (!Connected) { Notify("Conectează-te întâi (bara Conexiune de sus).", Lv.Warn, false); return; }
             int n; lock (tagsLock) n = tags.Count;
-            if (n == 0) { SetHint("Lista e goală – adaugă registre.", true); return; }
+            if (n == 0) { Notify("Lista e goală – adaugă registre.", Lv.Warn, false); return; }
             poller.IntervalMs = (int)nInterval.Value;
             poller.Group = chkGroup.Checked; poller.MaxRegs = (int)nMaxRegs.Value; poller.MaxGap = (int)nGapRegs.Value;
             poller.SkipDead = chkSkipDead.Checked;
-            if (poller.ReadOnce()) SetHint(poller.Running ? "Ciclu nou pornit acum." : "Citesc lista o dată…", true);
+            if (poller.ReadOnce()) Notify(poller.Running ? "Ciclu nou pornit acum." : "Citesc lista o dată…", Lv.Info, false);
         }
 
         void ReadSelectedNow()
@@ -173,7 +151,7 @@ namespace ModbusScanner
             {
                 try { poller.ReadTagsNow(sel); } catch { }
             });
-            SetHint("Citesc " + sel.Count + (sel.Count == 1 ? " rând" : " rânduri") + "…", true);
+            Notify("Citesc " + sel.Count + (sel.Count == 1 ? " rând" : " rânduri") + "…", Lv.Info, false);
         }
 
         void SetPaused(bool on)
@@ -183,7 +161,7 @@ namespace ModbusScanner
             PushUndo(on ? "Pauză pe " + sel.Count + " rânduri" : "Reia citirea pe " + sel.Count + " rânduri");
             foreach (var t in sel) t.Paused = on;
             RebuildKeepSelection(sel);
-            SetHint(on ? sel.Count + " rânduri pe pauză – nu se mai citesc (Reia citirea din același meniu)" : "Citirea a fost reluată pentru " + sel.Count + " rânduri");
+            Notify(on ? sel.Count + " rânduri pe pauză – nu se mai citesc (Reia citirea din același meniu)" : "Citirea a fost reluată pentru " + sel.Count + " rânduri");
         }
 
         // ---------- tooltip pe valoare: biții, hex, durata cererii ----------

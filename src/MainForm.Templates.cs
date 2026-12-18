@@ -85,17 +85,17 @@ namespace ModbusScanner
                 RebuildGrid();
                 currentTemplate = name;
                 UpdateTitle();
-                SetHint("Șablon deschis: " + name + "  (" + l.Count + " registre)");
+                Notify("Șablon deschis: " + name + "  (" + Ui.Count(l.Count, "registru", "registre") + ")");
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { Notify("Nu pot deschide șablonul „" + name + "”: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         void DeleteTemplate(string name)
         {
             if (MessageBox.Show(this, "Ștergi șablonul „" + name + "”?\n(Lista din tabel rămâne neschimbată.)", "Șterge șablon",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            try { File.Delete(TemplatePath(name)); if (name == currentTemplate) currentTemplate = ""; }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la ștergere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            try { File.Delete(TemplatePath(name)); if (name == currentTemplate) currentTemplate = ""; Notify("Șablon șters: " + name, Lv.Info); }
+            catch (Exception ex) { Notify("Nu pot șterge șablonul „" + name + "”: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la ștergere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         // ---------- salvare: doar numele ----------
@@ -103,7 +103,7 @@ namespace ModbusScanner
         void SaveTemplate()
         {
             int count; lock (tagsLock) count = tags.Count;
-            if (count == 0) { MessageBox.Show(this, "Lista e goală – adaugă întâi registre.", AboutForm.AppName); return; }
+            if (count == 0) { Notify("Lista e goală – adaugă întâi registre, apoi salvează.", Lv.Warn, false); return; }
 
             using (var f = new Form())
             {
@@ -146,10 +146,10 @@ namespace ModbusScanner
                         lock (tagsLock) TagIO.Save(path, tags);
                         currentTemplate = name;
                         UpdateTitle();
-                        SetHint("Șablon salvat: " + name + "  (" + count + " registre)");
+                        Notify("Șablon salvat: " + name + "  (" + Ui.Count(count, "registru", "registre") + ")");
                         f.DialogResult = DialogResult.OK;
                     }
-                    catch (Exception ex) { MessageBox.Show(f, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { Notify("Nu pot salva șablonul „" + name + "”: " + ex.Message, Lv.Error); MessageBox.Show(f, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 };
                 Ui.Fit(f, t);
                 f.ShowDialog(this);

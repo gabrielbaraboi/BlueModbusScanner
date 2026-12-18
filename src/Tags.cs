@@ -244,6 +244,14 @@ namespace ModbusScanner
             return (parts.Count == 1 ? "ID " : "ID-urile ") + string.Join(", ", parts.ToArray()) + (parts.Count == 1 ? " nu răspunde" : " nu răspund") + " – reîncerc la " + SkipSeconds + " s";
         }
 
+        // ID-urile care au dat timeout de cel puțin 2 ori la rând și n-au mai răspuns de atunci (pentru istoric)
+        public List<byte> FailingIds()
+        {
+            var l = new List<byte>();
+            lock (health) foreach (var kv in health) if (kv.Value.Fails >= 2) l.Add(kv.Key);
+            return l;
+        }
+
         class Block { public byte Slave; public Area Area; public int Start, End; public List<Tag> Tags = new List<Tag>(); }
 
         List<Block> Plan(Tag[] tags, bool includePaused = false)

@@ -1,13 +1,31 @@
-﻿BlueModbus Scanner  v1.8.1   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.8.2   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.8.1.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.8.2.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.8.2 (etapa 2 din auditul UX - mesaje si diagnoza):
+ - o bara de stare jos, comuna pentru toata fereastra: ultimul mesaj, cu ora lui.
+   Trei niveluri: verde = reusit, albastru = informatie, portocaliu / rosu = atentie / eroare.
+   Reusitele trec pe gri dupa 6 s, dar raman vizibile; avertismentele si erorile raman colorate
+   pana la mesajul urmator (click pe mesaj = l-am vazut).
+ - "Istoric" (dreapta jos): ultimele 200 de evenimente, cu ora - conectat / deconectat,
+   primul raspuns, niciun raspuns, legatura pierduta / revenita, ID care nu mai raspunde /
+   raspunde din nou, scrieri, importuri, exporturi, sabloane, logare, cautari, slave, terminal,
+   erori. "Toate evenimentele..." le arata intr-o fereastra, cu Copiaza tot.
+ - eticheta conexiunii spune ce se intampla de fapt: "Port deschis" (RTU) / "Conectat" (TCP)
+   pana la primul raspuns, apoi "Comunica" cu punct verde; daca nimic nu raspunde:
+   "Port deschis, niciun raspuns", portocaliu, iar in istoric apare ce sa verifici.
+ - jurnalul scrierilor: fiecare scriere (din tabel sau din fereastra Scriere) se adauga in
+   %APPDATA%\BlueModbusScanner\scrieri.log - ora, conexiunea, slave, adresa + Modicon, valoarea,
+   functia si registrele trimise, rezultatul. Se deschide din Istoric -> Jurnalul scrierilor.
+ - "Lista e goala" la Porneste citirea / Export / Salveaza nu mai deschide o fereastra:
+   apare ca avertisment in bara de stare.
 
 Nou in 1.8.1 (etapa 1 din auditul UX - siguranta datelor):
  - lista din Citire / scriere se salveaza singura la 2 secunde dupa orice schimbare, nu doar

@@ -167,11 +167,11 @@ namespace ModbusScanner { public partial class MainForm {
     tz.Slave = 5; K(StatusText(tz) == "Nu răspunde (timeout)", "ID 5: starea rămâne cea obișnuită");
     tz.Slave = 0; tz.Error = false; tz.Status = "OK"; K(StatusText(tz) == "OK", "ID 0 fără eroare: fără text în plus");
     grid.Rows[0].Cells[ColSlave].Value = "0"; Pump(100);
-    K(lblHint.Text.Contains("broadcast"), "Slave ID 0 scris în tabel → avertisment în bara de jos: " + lblHint.Text);
+    K(stMsg.Text.Contains("broadcast") && stMsg.ForeColor == WarnColor, "Slave ID 0 scris în tabel → avertisment în bara de stare: " + stMsg.Text);
     var t0r = grid.Rows[0].Tag as Tag;
     K(t0r.Slave == 0, "… dar ID 0 rămâne permis");
     grid.Rows[0].Cells[ColSlave].Value = "250"; Pump(100);
-    K(lblHint.Text.Contains("rezervate"), "Slave ID 250 → avertisment: " + lblHint.Text);
+    K(stMsg.Text.Contains("rezervate"), "Slave ID 250 → avertisment: " + stMsg.Text);
 
     // ---------- AddDialog: avertisment lângă Slave ID ----------
     using (var d = new AddDialog(0, Area.HoldingRegister, DataType.Int16, WordOrder.ABCD))

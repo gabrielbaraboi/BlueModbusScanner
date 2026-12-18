@@ -311,6 +311,7 @@ namespace ModbusScanner
             int found = AreaInfo.IsBit(rsArea) ? rsBits.Count : rsRegs.Count;
             lblRs.Text = sc.Result + "  " + found + (found == 1 ? " adresă" : " adrese") + " în " + ranges.Count + (ranges.Count == 1 ? " zonă" : " zone") + ", " + sc.Requests + " cereri.";
             lblRs.ForeColor = sc.Aborted && sc.Result != "Oprit." ? Ui.Err : Ui.Ok;
+            Notify("Căutare registre: " + lblRs.Text, sc.Aborted && sc.Result != "Oprit." ? Lv.Warn : Lv.Ok);
         }
 
         void RebuildRsRows(bool force)
@@ -385,6 +386,7 @@ namespace ModbusScanner
             lock (tagsLock) tags.AddRange(added);
             RebuildGrid();
             lblRs.Text = added.Count + (added.Count == 1 ? " registru adăugat" : " registre adăugate") + " în Citire / scriere.";
+            Notify(lblRs.Text + "  (din Căutare registre)");
             lblRs.ForeColor = Ui.Ok;
         }
 

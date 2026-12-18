@@ -55,24 +55,24 @@ namespace ModbusScanner
 
         void Undo()
         {
-            if (undo.Count == 0) { SetHint("Nu mai am ce anula.", true); return; }
+            if (undo.Count == 0) { Notify("Nu mai am ce anula.", Lv.Info, false); return; }
             grid.EndEdit();
             var step = undo[undo.Count - 1];
             undo.RemoveAt(undo.Count - 1);
             redo.Add(CaptureUndo(step.What));
             Restore(step);
-            SetHint("Anulat: " + step.What + "   (Ctrl+Y = refă)");
+            Notify("Anulat: " + step.What + "   (Ctrl+Y = refă)");
         }
 
         void Redo()
         {
-            if (redo.Count == 0) { SetHint("Nu mai am ce reface.", true); return; }
+            if (redo.Count == 0) { Notify("Nu mai am ce reface.", Lv.Info, false); return; }
             grid.EndEdit();
             var step = redo[redo.Count - 1];
             redo.RemoveAt(redo.Count - 1);
             undo.Add(CaptureUndo(step.What));
             Restore(step);
-            SetHint("Refăcut: " + step.What);
+            Notify("Refăcut: " + step.What);
         }
 
         string UndoText { get { return undo.Count > 0 ? undo[undo.Count - 1].What : null; } }

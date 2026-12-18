@@ -77,7 +77,7 @@ namespace ModbusScanner
         void ExportHarta()
         {
             int total; lock (tagsLock) total = tags.Count;
-            if (total == 0) { MessageBox.Show(this, "Lista e goală.", AboutForm.AppName); return; }
+            if (total == 0) { Notify("Lista e goală – nu am ce exporta.", Lv.Warn, false); return; }
             using (var f = new Form { Text = "Exportă harta registrelor", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
             {
                 var t = Ui.Form2Col();
@@ -113,10 +113,10 @@ namespace ModbusScanner
                     try
                     {
                         int n = WriteHarta(d.FileName, proj, TagsForExport(chkVis.Checked), chkWrite.Checked, chkGroup.Checked);
-                        SetHint("Harta registrelor exportată: " + n + " rânduri → " + Path.GetFileName(d.FileName));
+                        Notify("Harta registrelor exportată: " + n + " rânduri → " + Path.GetFileName(d.FileName));
                         if (chkOpen.Checked) OpenFile(d.FileName);
                     }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la export", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { Notify("Exportul a eșuat: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la export", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }
             }
         }
@@ -187,7 +187,7 @@ namespace ModbusScanner
         void ExportValues()
         {
             int total; lock (tagsLock) total = tags.Count;
-            if (total == 0) { MessageBox.Show(this, "Lista e goală.", AboutForm.AppName); return; }
+            if (total == 0) { Notify("Lista e goală – nu am ce exporta.", Lv.Warn, false); return; }
             var list = TagsForExport(FilterActive);
             using (var d = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "Citire " + (currentTemplate.Length > 0 ? CleanName(currentTemplate) + " " : "") + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".xlsx" })
             {
@@ -195,10 +195,10 @@ namespace ModbusScanner
                 try
                 {
                     WriteValues(d.FileName, list);
-                    SetHint("Tabel exportat: " + list.Count + " rânduri → " + Path.GetFileName(d.FileName));
+                    Notify("Tabel exportat: " + list.Count + " rânduri → " + Path.GetFileName(d.FileName));
                     OpenFile(d.FileName);
                 }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la export", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception ex) { Notify("Exportul a eșuat: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la export", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
 

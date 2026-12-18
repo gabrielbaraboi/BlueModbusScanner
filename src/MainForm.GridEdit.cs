@@ -62,7 +62,7 @@ namespace ModbusScanner
                 if (e.ColumnIndex == ColValue && client == null)
                 {
                     e.Cancel = true;
-                    SetHint("Conectează-te ca să scrii o valoare în echipament.", true);
+                    Notify("Conectează-te ca să scrii o valoare în echipament.", Lv.Warn, false);
                     return;
                 }
                 if (!MultiEditable(e.ColumnIndex)) return;
@@ -84,7 +84,7 @@ namespace ModbusScanner
             {
                 if (grid.IsCurrentCellInEditMode || fillingGrid) return;
                 int n = grid.SelectedRows.Count;
-                if (n > 1) SetHint(n + " rânduri selectate – ce schimbi (F2) la Slave / Zonă / Tip / Ordine / Scală / Unitate / Grafic se aplică la toate (sau click dreapta → Setează…)", true);
+                if (n > 1) Notify(n + " rânduri selectate – ce schimbi (F2) la Slave / Zonă / Tip / Ordine / Scală / Unitate / Grafic se aplică la toate (sau click dreapta → Setează…)", Lv.Info, false);
             };
             grid.CellEndEdit += (s, e) => { if (!grid.IsCurrentCellDirty) BeginInvoke((Action)(() => multiEdit = null)); };
 
@@ -120,7 +120,7 @@ namespace ModbusScanner
             foreach (var t in list) t.Chart = !all;
             RefreshChartCells();
             string scope = FilterActive ? " afișate" : "";
-            SetHint(all ? "Am scos toate registrele" + scope + " de pe grafic" : "Toate registrele" + scope + " sunt pe grafic");
+            Notify(all ? "Am scos toate registrele" + scope + " de pe grafic" : "Toate registrele" + scope + " sunt pe grafic");
         }
 
         void ToggleChartSelected()
@@ -298,7 +298,7 @@ namespace ModbusScanner
             if (skipped < sel.Count) PushUndoStep(step);
             RebuildKeepSelection(sel);
             if (col == ColChart || col == ColName) SyncChartSeries();
-            SetHint(grid.Columns[col].HeaderText + " schimbat pe " + (sel.Count - skipped) + " rânduri" + (skipped > 0 ? " (" + skipped + " nu se potriveau, ex. tip de registru pe un coil)" : ""));
+            Notify(grid.Columns[col].HeaderText + " schimbat pe " + (sel.Count - skipped) + " rânduri" + (skipped > 0 ? " (" + skipped + " nu se potriveau, ex. tip de registru pe un coil)" : ""), skipped > 0 ? Lv.Warn : Lv.Ok);
         }
 
         void RebuildKeepSelection(List<Tag> sel)
@@ -362,7 +362,7 @@ namespace ModbusScanner
                 lock (tagsLock) tags.AddRange(added);
                 RebuildKeepSelection(added);
                 if (added.Count > 0) try { grid.FirstDisplayedScrollingRowIndex = Math.Max(0, grid.Rows.Count - added.Count); } catch { }
-                SetHint("Am adăugat " + added.Count + " rânduri (" + k + " copii)");
+                Notify("Am adăugat " + added.Count + " rânduri (" + k + " copii)");
             }
         }
 
@@ -435,7 +435,7 @@ namespace ModbusScanner
             foreach (DataGridViewRow r in grid.Rows) r.Selected = r.Visible;
             fillingGrid = false;
             int n = grid.SelectedRows.Count;
-            if (n > 1) SetHint(n + " rânduri selectate", true);
+            if (n > 1) Notify(n + " rânduri selectate", Lv.Info, false);
         }
 
         // ---------- mărime text în tabel (Ctrl + rotița, Ctrl+plus / minus / 0) ----------
@@ -448,7 +448,7 @@ namespace ModbusScanner
             z = Math.Max(0.7f, Math.Min(2.2f, z));
             if (Math.Abs(z - 1f) < 0.04f) z = 1f;
             ApplyZoom(z, true);
-            SetHint("Mărime text în tabel: " + (int)Math.Round(zoom * 100) + "%  (Ctrl+0 = normal)", true);
+            Notify("Mărime text în tabel: " + (int)Math.Round(zoom * 100) + "%  (Ctrl+0 = normal)", Lv.Info, false);
         }
 
         // scaleWidths: la Ctrl+rotița lățimile cresc odată cu textul; la pornire lățimile salvate sunt deja cele bune

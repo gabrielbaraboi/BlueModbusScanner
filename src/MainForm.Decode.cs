@@ -80,7 +80,7 @@ namespace ModbusScanner
                 t.ResetMinMax();
             }
             RebuildKeepSelection(new List<Tag> { t });
-            SetHint(t.DisplayName + " citit acum ca " + Codec.Name(type) + " " + Codec.OrderLabel(type, order) + " = " + t.ValueText + "  (Ctrl+Z = anulează)");
+            Notify(t.DisplayName + " citit acum ca " + Codec.Name(type) + " " + Codec.OrderLabel(type, order) + " = " + t.ValueText + "  (Ctrl+Z = anulează)");
         }
     }
 }

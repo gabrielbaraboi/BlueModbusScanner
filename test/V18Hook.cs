@@ -269,8 +269,8 @@ namespace ModbusScanner { public partial class MainForm {
     UpdateLinkStatus();
     K(lblConn.Text.StartsWith("⚠"), "eticheta conexiune: " + lblConn.Text);
     sl.StartTcp(5502, false);
-    Wait(() => { UpdateLinkStatus(); return lblConn.Text.StartsWith("Conectat"); }, 8000);
-    K(lblConn.Text.StartsWith("Conectat"), "legătura revenită: " + lblConn.Text);
+    Wait(() => { UpdateLinkStatus(); return !lblConn.Text.StartsWith("⚠") && lblConn.Text.Contains("127.0.0.1:5502"); }, 8000);
+    K(!lblConn.Text.StartsWith("⚠") && lblConn.Text.Contains("127.0.0.1:5502"), "legătura revenită: " + lblConn.Text);
     StopPolling();
     Disconnect();
     sl.Stop();
