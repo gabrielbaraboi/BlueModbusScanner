@@ -72,6 +72,11 @@ namespace ModbusScanner
 
         public static void Save(string path, IList<Tag> tags)
         {
+            SafeFile.WriteAllText(path, Serialize(tags), new UTF8Encoding(true));
+        }
+
+        public static string Serialize(IList<Tag> tags)
+        {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
             sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza");
@@ -83,7 +88,7 @@ namespace ModbusScanner
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
                   .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").AppendLine();
             }
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
+            return sb.ToString();
         }
 
         static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '); }

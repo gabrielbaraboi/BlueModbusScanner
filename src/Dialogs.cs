@@ -145,6 +145,68 @@ namespace ModbusScanner
             c.Margin = new Padding(0, 2, 0, 4);
             t.Controls.Add(c);
         }
+
+        public static readonly Color Warn = Color.FromArgb(196, 98, 0);
+
+        // „1 registru”, „12 registre”, „40 de registre”, „101 registre”
+        public static string Count(int n, string one, string many)
+        {
+            if (n == 1) return "1 " + one;
+            int r = n % 100;
+            return n + (n >= 20 && (r == 0 || r >= 20) ? " de " : " ") + many;
+        }
+
+        // Întrebare cu butoane care spun acțiunea („Înlocuiește / Adaugă / Anulează”), nu Da / Nu.
+        // Întoarce indicele butonului apăsat. Ultimul buton e „Anulează”: răspunde și la Esc și la închiderea ferestrei.
+        public static int Ask(IWin32Window owner, string title, string text, string note, int defaultButton, params string[] buttons)
+        {
+            using (var f = new Form())
+            {
+                f.Text = title;
+                f.Font = new Font("Segoe UI", 9.5f);
+                f.AutoScaleMode = AutoScaleMode.Dpi;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = false;
+                f.StartPosition = owner != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
+                var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(16, 14, 16, 12) };
+                t.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(0, 0, 0, 6) });
+                if (!string.IsNullOrEmpty(note))
+                    t.Controls.Add(new Label { Text = note, AutoSize = true, ForeColor = Muted, MaximumSize = new Size(440, 0), Margin = new Padding(0, 0, 0, 6) });
+                var row = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 0, 0) };
+                int result = -1;
+                for (int i = buttons.Length - 1; i >= 0; i--)
+                {
+                    int idx = i;
+                    var b = new Button { Text = buttons[i], AutoSize = true, MinimumSize = new Size(88, 0), Margin = new Padding(6, 0, 0, 0) };
+                    b.Click += (s, e) => { result = idx; f.DialogResult = DialogResult.OK; };
+                    row.Controls.Add(b);
+                    if (i == buttons.Length - 1) f.CancelButton = b;
+                    if (i == defaultButton) { f.AcceptButton = b; f.Shown += (s, e) => b.Focus(); }
+                }
+                t.Controls.Add(row);
+                f.Controls.Add(t);
+                Fit(f, t);
+                var r = owner != null ? f.ShowDialog(owner) : f.ShowDialog();
+                return r == DialogResult.OK && result >= 0 ? result : buttons.Length - 1;
+            }
+        }
+
+        // ID-uri care nu se folosesc pentru citiri: 0 = broadcast pe RTU, 248…255 rezervate.
+        // Pe Modbus TCP direct, 0 și 255 înseamnă „aparatul de la acest IP” și sunt normale.
+        // Întoarce null dacă ID-ul e obișnuit; textul începe cu ⚠ (avertisment) sau ⓘ (doar informație).
+        public static string SlaveIdNote(int id, Conn conn)
+        {
+            bool tcp = conn == Conn.Tcp;
+            if (id == 0)
+                return tcp ? "ⓘ ID 0: aparatul TCP direct îl acceptă de obicei; printr-un gateway spre RS485 e broadcast (fără răspuns)."
+                           : "⚠ ID 0 = broadcast: aparatele execută scrierile, dar nu răspund la citiri.";
+            if (id >= 248)
+            {
+                if (tcp && id == 255) return null;
+                return tcp ? "⚠ ID 248…254 sunt rezervate: un gateway spre RS485 nu le trimite mai departe."
+                           : "⚠ ID 248…255 sunt rezervate în Modbus RTU: aparatele nu răspund la ele.";
+            }
+            return null;
+        }
     }
 
     // Adresa se poate scrie în trei feluri, sincronizate între ele: 0-based, Modicon (40001) sau adresă de PLC (HD0).
@@ -263,8 +325,10 @@ namespace ModbusScanner
         NumericUpDown nSlave, nCount;
         TextBox tAddr, tName, tModicon, tPlc, tUnit;
         ComboBox cArea, cType, cOrder, cModel;
-        Label lErr, lAddrInfo;
+        Label lErr, lAddrInfo, lSlaveNote;
         public List<Tag> Result = new List<Tag>();
+        // avertisment lângă Slave ID (ID 0, 248…255); null = fără (ex. în simulator, unde orice ID e permis)
+        public Func<int, string> SlaveNote;
 
         public AddDialog(int slave, Area area, DataType type, WordOrder order)
         {
@@ -286,7 +350,10 @@ namespace ModbusScanner
             tModicon = new TextBox { Width = 110 };
             var plcRow = AddrSync.PlcRow(out cModel, out tPlc);
             lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // mărime fixă: fereastra nu sare când apare textul
-            Ui.Row(t, "Slave ID:", nSlave);
+            var slaveRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            lSlaveNote = new Label { AutoSize = false, Size = new Size(350, 34), ForeColor = Ui.Warn, Margin = new Padding(8, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft };
+            slaveRow.Controls.Add(nSlave); slaveRow.Controls.Add(lSlaveNote);
+            Ui.Row(t, "Slave ID:", slaveRow);
             Ui.Row(t, "Zonă:", cArea);
             Ui.Row(t, "Adresă start (0-based):", tAddr);
             Ui.Row(t, "sau Modicon (40001…):", tModicon);
@@ -320,6 +387,21 @@ namespace ModbusScanner
             var addrSync = new AddrSync(cArea, tAddr, tModicon, cModel, tPlc, lAddrInfo);
             addrSync.PlcUsed = m => { if (!Codec.Is16(Ui.Get<DataType>(cType))) Ui.Select(cOrder, Codec.Normalize(Ui.Get<DataType>(cType), m.DefaultOrder)); };
             ok.Click += (s, e) => Build();
+            nSlave.ValueChanged += (s, e) => UpdateSlaveNote((int)nSlave.Value);
+            nSlave.KeyUp += (s, e) =>
+            {
+                // valoarea tastată, înainte ca NumericUpDown s-o confirme
+                int typed;
+                UpdateSlaveNote(int.TryParse(nSlave.Text.Trim(), out typed) ? typed : (int)nSlave.Value);
+            };
+            Load += (s, e) => UpdateSlaveNote((int)nSlave.Value);
+        }
+
+        void UpdateSlaveNote(int id)
+        {
+            string note = SlaveNote != null ? SlaveNote(id) : null;
+            lSlaveNote.Text = note ?? "";
+            lSlaveNote.ForeColor = note != null && note.StartsWith("ⓘ") ? Ui.Muted : Ui.Warn;
         }
 
         void Build()

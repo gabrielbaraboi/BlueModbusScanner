@@ -145,6 +145,7 @@ namespace ModbusScanner
         void UpdateTitle()
         {
             var t = AboutForm.AppName + " " + AboutForm.VersionText;
+            if (Program.Window > 1) t += "  (fereastra " + Program.Window + ")";
             if (currentTemplate.Length > 0) t += "  —  " + currentTemplate;
             if (Connected && connDescription.Length > 0) t += "  —  " + connDescription;
             if (Text != t) Text = t;

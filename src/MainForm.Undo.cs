@@ -33,6 +33,7 @@ namespace ModbusScanner
             undo.Add(step);
             if (undo.Count > UndoMax) undo.RemoveAt(0);
             redo.Clear();
+            ListChanged();
         }
 
         void Restore(UndoStep step)
@@ -49,6 +50,7 @@ namespace ModbusScanner
             lock (tagsLock) { tags.Clear(); tags.AddRange(list); }
             RebuildGrid();
             ApplyFilter();
+            ListChanged();
         }
 
         void Undo()

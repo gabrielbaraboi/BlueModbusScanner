@@ -1,5 +1,13 @@
 # Istoricul versiunilor
 
+## 1.8.1 – 18 decembrie 2026 · etapa 1 a auditului UX
+
+- Lista se salvează singură la 2 secunde după orice schimbare; setările la 30 de secunde.
+- Scriere sigură a fișierelor, cu copii de rezervă în %APPDATA%\BlueModbusScanner\Copii de rezervă.
+- O listă .mbl deschisă cu dublu-click merge în fereastra existentă; o fereastră în plus își ține setările separat.
+- Slave: butoane cu acțiunea scrisă (Înlocuiește / Adaugă / Anulează).
+- Avertisment pentru slave ID 0 și 248…255.
+
 ## 1.8 – 17 decembrie 2026
 
 - Adresa se poate scrie ca Modicon (40001…) sau ca adresă de PLC (Xinje, Delta, Kinco).

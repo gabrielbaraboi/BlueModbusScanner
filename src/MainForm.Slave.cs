@@ -77,7 +77,7 @@ namespace ModbusScanner
 
         const int SP_NAME = 0, SP_AREA = 1, SP_ADDR = 2, SP_TYPE = 3, SP_ORDER = 4, SP_SCALE = 5, SP_SIM = 6, SP_VAL = 7, SP_MIN = 8, SP_MAX = 9, SP_PER = 10, SP_WR = 11;
 
-        string SlavePointsPath { get { return Path.Combine(Program.DataDir, "slave_registre.txt"); } }
+        string SlavePointsPath { get { return FileWithSuffix("slave_registre", ".txt"); } }
 
         TabPage BuildSlaveTab()
         {
@@ -672,10 +672,13 @@ namespace ModbusScanner
             bool replace = true;
             if (simPoints.Count > 0)
             {
-                var r = MessageBox.Show(this, "Înlocuiești registrii simulați cu " + source + "?\n\nDa = înlocuiește   ·   Nu = adaugă la cei existenți", "Slave",
-                    MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-                if (r == DialogResult.Cancel) return;
-                replace = r == DialogResult.Yes;
+                int n; lock (simLock) n = simPoints.Count;
+                int r = Ui.Ask(this, "Slave – registre noi",
+                    "În simulator ai deja " + Ui.Count(n, "registru", "registre") + ".\nCe fac cu " + (list.Count == 1 ? "registrul" : "cele " + Ui.Count(list.Count, "registru", "registre")) + " din " + source + "?",
+                    "„Înlocuiește” șterge registrele simulate acum și nu se poate anula. „Adaugă” le păstrează și le pune pe cele noi după ele.",
+                    1, "Înlocuiește", "Adaugă", "Anulează");
+                if (r != 0 && r != 1) return;
+                replace = r == 0;
             }
             var ids = new SortedDictionary<int, bool>();
             lock (simLock)
@@ -833,7 +836,10 @@ namespace ModbusScanner
                           .Append(p.Type).Append('\t').Append(p.Order).Append('\t').Append(p.Scale.ToString("R", ci)).Append('\t')
                           .Append(p.Sim).Append('\t').Append(p.Value.ToString("R", ci)).Append('\t').Append(p.Min.ToString("R", ci)).Append('\t')
                           .Append(p.Max.ToString("R", ci)).Append('\t').Append(p.Period.ToString("R", ci)).Append("\r\n");
-                File.WriteAllText(SlavePointsPath, sb.ToString(), new UTF8Encoding(true));
+                var text = sb.ToString();
+                if (text == lastSlaveText) return;
+                SafeFile.WriteAllText(SlavePointsPath, text, new UTF8Encoding(true));
+                lastSlaveText = text;
             }
             catch { }
         }
@@ -842,9 +848,10 @@ namespace ModbusScanner
         {
             try
             {
-                if (!File.Exists(SlavePointsPath)) return;
+                var path = SafeFile.ResolveForRead(SlavePointsPath);
+                if (path == null) return;
                 var ci = CultureInfo.InvariantCulture;
-                foreach (var line in File.ReadAllLines(SlavePointsPath, Encoding.UTF8))
+                foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
                 {
                     var f = line.Split('\t');
                     if (f.Length < 11) continue;

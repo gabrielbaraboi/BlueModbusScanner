@@ -89,6 +89,7 @@ namespace ModbusScanner
             uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); };
             uiTimer.Start();
 
+            InitAutoSave();
             LoadSettings();
             LoadAutoList();
             UpdateConnUi();
@@ -638,6 +639,11 @@ namespace ModbusScanner
                 fillingGrid = false;
                 if (!ok && cellError != null) SetHint(cellError, true);
             }
+            if (ok && col == ColSlave)
+            {
+                var note = Ui.SlaveIdNote(t.Slave, ConnType);
+                if (note != null) SetHint(note.Substring(2), true);
+            }
             if (ok) PushUndoStep(step);
             if (col == ColChart || col == ColName || col == ColUnit) SyncChartSeries();
             UpdateChartHeader();
@@ -731,6 +737,14 @@ namespace ModbusScanner
         }
 
         static readonly Color ErrBack = Color.FromArgb(253, 236, 236), ChangedBack = Color.FromArgb(255, 243, 176);
+
+        // un timeout pe ID 0 sau 248…255 își spune cauza
+        string StatusText(Tag t)
+        {
+            if (!t.Error || (t.Slave != 0 && t.Slave < 248)) return t.Status;
+            var note = Ui.SlaveIdNote(t.Slave, ConnType);
+            return note != null && note.StartsWith("⚠") ? note.Substring(2) + "  ·  " + t.Status : t.Status;
+        }
         bool highlightChanges = true;
 
         void RefreshGrid()
@@ -755,7 +769,7 @@ namespace ModbusScanner
                         var vc = r.Cells[ColValue];
                         if (vc != editCell) SetCell(vc, t.HasValue ? DisplayValue(t) : "");
                         SetCell(r.Cells[ColRaw], t.RawText);
-                        SetCell(r.Cells[ColStatus], t.Paused ? "⏸ pauză – nu se citește" : t.Status);
+                        SetCell(r.Cells[ColStatus], t.Paused ? "⏸ pauză – nu se citește" : StatusText(t));
                         SetCell(r.Cells[ColTime], t.HasValue ? t.Time.ToString("HH:mm:ss") : "");
                         SetCell(r.Cells[ColMin], double.IsNaN(t.Min) ? "" : Codec.FmtValue(t.Min, t.Type, t.Scale));
                         SetCell(r.Cells[ColMax], double.IsNaN(t.Max) ? "" : Codec.FmtValue(t.Max, t.Type, t.Scale));
@@ -814,6 +828,8 @@ namespace ModbusScanner
             var order = cur != null ? cur.Order : WordOrder.ABCD;
             using (var d = new AddDialog(cur != null ? cur.Slave : lastSlave, area, type, order))
             {
+                var conn = ConnType;
+                d.SlaveNote = id => Ui.SlaveIdNote(id, conn);
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 PushUndo("Adaugă " + d.Result.Count + (d.Result.Count == 1 ? " registru" : " registre"));
                 lock (tagsLock) tags.AddRange(d.Result);
@@ -877,25 +893,22 @@ namespace ModbusScanner
 
         // ================= liste =================
 
-        string AutoListPath { get { return Path.Combine(Program.DataDir, "lista_curenta.mbl"); } }
+        string AutoListPath { get { return FileWithSuffix("lista_curenta", ".mbl"); } }
 
         void LoadAutoList()
         {
             try
             {
-                if (File.Exists(AutoListPath))
+                var p = SafeFile.ResolveForRead(AutoListPath);   // dacă fișierul e stricat: .tmp sau copia de rezervă
+                if (p != null)
                 {
-                    var l = TagIO.Load(AutoListPath);
+                    var l = TagIO.Load(p);
                     lock (tagsLock) { tags.Clear(); tags.AddRange(l); }
+                    if (p == AutoListPath) lastListText = ListText();
                 }
             }
             catch { }
             RebuildGrid();
-        }
-
-        void SaveAutoList()
-        {
-            try { lock (tagsLock) TagIO.Save(AutoListPath, tags); } catch { }
         }
 
         void OpenList()
@@ -934,7 +947,7 @@ namespace ModbusScanner
 
         // ================= setari =================
 
-        string SettingsPath { get { return Path.Combine(Program.DataDir, "setari.txt"); } }
+        string SettingsPath { get { return FileWithSuffix("setari", ".txt"); } }
 
         void SaveSettings()
         {
@@ -961,7 +974,10 @@ namespace ModbusScanner
                 SaveSlaveSettings(d);
                 var sb = new StringBuilder();
                 foreach (var kv in d) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
-                File.WriteAllText(SettingsPath, sb.ToString());
+                var text = sb.ToString();
+                if (text == lastSettingsText) return;
+                SafeFile.WriteAllText(SettingsPath, text, new UTF8Encoding(false));
+                lastSettingsText = text;
             }
             catch { }
         }
@@ -971,8 +987,11 @@ namespace ModbusScanner
             var d = new Dictionary<string, string>();
             try
             {
-                if (File.Exists(SettingsPath))
-                    foreach (var line in File.ReadAllLines(SettingsPath))
+                // o fereastră în plus pornește de la setările ferestrei principale
+                var p = SafeFile.ResolveForRead(SettingsPath);
+                if (p == null && Program.Window > 1) p = SafeFile.ResolveForRead(Path.Combine(Program.DataDir, "setari.txt"));
+                if (p != null)
+                    foreach (var line in File.ReadAllLines(p))
                     {
                         int eq = line.IndexOf('=');
                         if (eq > 0) d[line.Substring(0, eq)] = line.Substring(eq + 1);

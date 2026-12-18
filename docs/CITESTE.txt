@@ -1,13 +1,30 @@
-﻿BlueModbus Scanner  v1.8   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.8.1   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.8.0.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.8.1.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.8.1 (etapa 1 din auditul UX - siguranta datelor):
+ - lista din Citire / scriere se salveaza singura la 2 secunde dupa orice schimbare, nu doar
+   la inchidere; setarile se verifica la 30 de secunde. O cadere de tensiune nu mai pierde lucrul.
+ - setarile, listele, sabloanele si registrele simulate se scriu sigur: intai intr-un fisier
+   temporar, apoi il inlocuiesc pe cel vechi. Versiunea anterioara ramane in
+   %APPDATA%\BlueModbusScanner\Copii de rezerva\; daca un fisier e stricat, se citeste copia.
+ - o lista .mbl deschisa cu dublu-click cand programul ruleaza deja se deschide in fereastra
+   existenta, care trece in fata (lista de dinainte se poate recupera cu Ctrl+Z).
+   Programul pornit din nou din meniul Start deschide o fereastra in plus, ca pana acum
+   (ex. pentru inca un COM); ea scrie "(fereastra 2)" in titlu si isi tine setarile si lista
+   separat, deci nu le mai suprascrie pe ale ferestrei principale.
+ - Slave -> "Din Citire / scriere" sau "Din sablon": butoanele spun actiunea
+   (Inlocuieste / Adauga / Anuleaza) in loc de Da / Nu; implicit e Adauga.
+ - Slave ID 0 (broadcast) si 248...255 (rezervate): avertisment langa campul din Adauga si in
+   bara de jos cand le scrii in tabel; daca randul nu raspunde, Starea spune de ce.
+   Raman permise (la scriere broadcast si in simulator sunt utile).
 
 Nou in 1.8:
  - adresa se poate scrie si ca Modicon (40001, 43010 – coloana Modicon, editabila) sau direct

@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.8 - cod sursa
+BlueModbus Scanner v1.8.1 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -10,12 +10,14 @@ STRUCTURA
               ErgoHook.cs = teste pentru editarea pe mai multe randuri, ordine AB/BA, sortare, duplicare
               V18Hook.cs = teste 1.8: Modicon, adrese PLC, Anuleaza/Refa, filtru, import/export, scriere din tabel,
                            ID-uri sarite, reconectare (cu simulatorul slave din program)
+              E1Hook.cs = teste 1.8.1 (etapa 1): scriere sigura, salvare automata, fereastra 1 / 2,
+                          Slave Inlocuieste / Adauga, avertismente Slave ID
 
 COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.8.0.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.8.1.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -27,9 +29,12 @@ FISIERELE DIN src\
   Slave.cs                simulatorul de slave: server TCP / RTU over TCP / serial, functiile Modbus
   Tags.cs                 registrele din lista, citirea ciclica (poller), fisierele .mbl
   ChartPanel.cs           graficul
-  Dialogs.cs              ferestrele Adauga / Scriere / Despre + helperi de interfata
+  Dialogs.cs              ferestrele Adauga / Scriere / Despre + helperi de interfata (Ui.Ask = intrebare cu butoane)
+  SafeFile.cs             scrierea sigura a fisierelor (.tmp + inlocuire + copie in "Copii de rezerva")
+  SingleInstance.cs       fereastra principala: fisierele deschise cu dublu-click merg in ea
   MainForm.cs             fereastra principala, conexiunea, tab-ul Citire / scriere, setari
   MainForm.*.cs           cate un fisier pe tab (Chart, Discovery, Traffic, Terminal, Slave, Parser,
-                          HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates)
+                          HexConv, RegScan), meniurile tabelului (GridMenu), sabloanele (Templates),
+                          salvarea automata si semnalul "lista s-a schimbat" (Persist)
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, fara garantii.

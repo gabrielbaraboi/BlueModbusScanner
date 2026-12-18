@@ -8,14 +8,18 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Unealtă de test Modbus RTU / TCP – citire, scriere, căutare, decodare, import / export, simulator slave")]
 [assembly: System.Reflection.AssemblyCompany("Gabriel Baraboi")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Gabriel Baraboi")]
-[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.8.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.8.1.0")]
 
 namespace ModbusScanner
 {
     static class Program
     {
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+        // 1 = fereastra principală; 2, 3… = ferestre în plus, cu setările și lista lor (vezi SingleInstance)
+        public static int Window = 1;
+        public static string WindowSuffix { get { return Window <= 1 ? "" : "_" + Window; } }
 
         public static string DataDir
         {
@@ -51,8 +55,19 @@ namespace ModbusScanner
                 try { if (Environment.OSVersion.Version.Major >= 6) SetProcessDPIAware(); } catch { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                string file = args != null && args.Length > 0 ? args[0] : null;
+                try
+                {
+                    if (!SingleInstance.TryClaim(1))
+                    {
+                        // programul rulează deja: fișierul se deschide în fereastra existentă
+                        if (file != null && SingleInstance.HandOff(file)) return;
+                        Window = SingleInstance.ClaimSecondary();
+                    }
+                }
+                catch { Window = 1; }
                 var form = new MainForm();
-                if (args != null && args.Length > 0) form.StartupFile = args[0];
+                if (file != null) form.StartupFile = file;
                 Application.Run(form);
             }
             catch (Exception ex) { Report(ex, true); }
