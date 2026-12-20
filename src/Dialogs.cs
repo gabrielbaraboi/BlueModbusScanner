@@ -75,9 +75,9 @@ namespace ModbusScanner
     static class Ui
     {
         // culorile de text: gândite pentru fundal alb, mai deschise la tema închisă
-        public static Color Accent { get { return Theme.Fore(Color.FromArgb(0, 102, 153)); } }
-        public static Color Err { get { return Theme.Fore(Color.FromArgb(190, 30, 30)); } }
-        public static Color Ok { get { return Theme.Fore(Color.FromArgb(30, 130, 60)); } }
+        public static Color Accent { get { return Theme.Fore(Theme.CyanText); } }
+        public static Color Err { get { return Theme.Fore(Theme.BrandRed); } }
+        public static Color Ok { get { return Theme.Fore(Theme.GreenText); } }
         public static Color Muted { get { return Theme.Muted; } }
 
         public static ComboBox Combo(int width)

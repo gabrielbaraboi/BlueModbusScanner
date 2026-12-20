@@ -46,9 +46,10 @@ namespace ModbusScanner
 
         static readonly Color[] Palette =
         {
-            Color.FromArgb(0, 102, 153), Color.FromArgb(214, 96, 0), Color.FromArgb(40, 150, 60), Color.FromArgb(190, 30, 45),
-            Color.FromArgb(120, 70, 170), Color.FromArgb(140, 90, 60), Color.FromArgb(220, 60, 150), Color.FromArgb(90, 90, 90),
-            Color.FromArgb(150, 160, 20), Color.FromArgb(20, 170, 180)
+            // primele patru: culorile BlueNote
+            Color.FromArgb(0, 182, 237), Color.FromArgb(227, 4, 19), Color.FromArgb(149, 193, 30), Color.FromArgb(0, 0, 0),
+            Color.FromArgb(214, 96, 0), Color.FromArgb(120, 70, 170), Color.FromArgb(140, 90, 60), Color.FromArgb(220, 60, 150),
+            Color.FromArgb(0, 123, 163), Color.FromArgb(120, 120, 120)
         };
         public static Color ColorFor(int i) { return Palette[i % Palette.Length]; }
 
@@ -186,7 +187,7 @@ namespace ModbusScanner
             long cursorT = -1;
             if (mouseX >= plot.Left && mouseX <= plot.Right)
             {
-                using (var cp = new Pen(Color.FromArgb(160, Theme.Dark ? Color.White : Color.FromArgb(40, 60, 90))))
+                using (var cp = new Pen(Color.FromArgb(160, Theme.Dark ? Color.White : Color.FromArgb(30, 30, 30))))
                     g.DrawLine(cp, mouseX, plot.Top, mouseX, plot.Bottom);
                 cursorT = t0 + (long)((mouseX - plot.Left) / (double)plot.Width * (t1 - t0));
                 foreach (var s in Series)
@@ -204,7 +205,7 @@ namespace ModbusScanner
                 var ts = new DateTime(cursorT).ToString("HH:mm:ss", ci);
                 var tsz = g.MeasureString(ts, valFont);
                 var tr = new RectangleF(mouseX - tsz.Width / 2 - 4 * k, plot.Bottom + 2 * k, tsz.Width + 8 * k, tsz.Height + 2 * k);
-                using (var b = new SolidBrush(Theme.Blue)) g.FillRectangle(b, tr);
+                using (var b = new SolidBrush(Theme.BrandBlack)) g.FillRectangle(b, tr);
                 g.DrawString(ts, valFont, Brushes.White, tr.X + 4 * k, tr.Y + 1 * k);
             }
 
@@ -226,7 +227,7 @@ namespace ModbusScanner
                     using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
                         g.DrawString(s.Name, nameFont, tb, nr, sf);
                     string val = cursorT > 0 ? ValueAt(s, cursorT) : LastValue(s);
-                    using (var vb = new SolidBrush(col)) g.DrawString(val, valFont, vb, lx + 14 * k, ly + nameFont.Height);
+                    using (var vb = new SolidBrush(Theme.Text)) g.DrawString(val, valFont, vb, lx + 14 * k, ly + nameFont.Height);   // 1.11: valoarea neagră (cyan / verde deschis nu se citesc pe alb); culoarea e în punct
                     ly += rowH + nameFont.Height;
                 }
             }
@@ -241,7 +242,7 @@ namespace ModbusScanner
                     var sz = g.MeasureString(lbl, nameFont);
                     using (var bg = new SolidBrush(Color.FromArgb(215, back))) g.FillRectangle(bg, plot.Left + 6 * k, ly - 1, sz.Width + 20 * k, sz.Height + 1);
                     using (var br = new SolidBrush(SeriesColor(s))) g.FillRectangle(br, plot.Left + 9 * k, ly + sz.Height / 2 - 2, 10 * k, 4);
-                    using (var br = new SolidBrush(SeriesColor(s))) g.DrawString(lbl, nameFont, br, plot.Left + 22 * k, ly);
+                    using (var br = new SolidBrush(Theme.Text)) g.DrawString(lbl, nameFont, br, plot.Left + 22 * k, ly);
                     ly += sz.Height + 1;
                 }
             }
@@ -251,7 +252,7 @@ namespace ModbusScanner
                 var sz = g.MeasureString(msg, Font);
                 g.DrawString(msg, Font, textBrush, plot.Left + (plot.Width - sz.Width) / 2, plot.Top + (plot.Height - sz.Height) / 2);
             }
-            if (Paused) g.DrawString("PAUZĂ", valFont, Brushes.IndianRed, plot.Right - 60 * k, plot.Top + 6 * k);
+            if (Paused) using (var pb = new SolidBrush(Theme.BrandRed)) g.DrawString("PAUZĂ", valFont, pb, plot.Right - 60 * k, plot.Top + 6 * k);
             grid.Dispose(); axis.Dispose(); textBrush.Dispose(); valFont.Dispose();
         }
 

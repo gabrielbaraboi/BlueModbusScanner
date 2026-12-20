@@ -240,12 +240,12 @@ namespace ModbusScanner
             gridSlave.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.Font = new Font("Consolas", 10.5f, FontStyle.Bold);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.ForeColor = Ui.Accent;
-            gridSlave.Columns[SP_VAL].DefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);
+            gridSlave.Columns[SP_VAL].DefaultCellStyle.BackColor = Color.FromArgb(249, 249, 249);
             foreach (int c in new[] { SP_SCALE, SP_VAL, SP_MIN, SP_MAX, SP_PER }) gridSlave.Columns[c].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (DataGridViewColumn c in gridSlave.Columns) { c.SortMode = DataGridViewColumnSortMode.Programmatic; c.MinimumWidth = 30; }
             gridSlave.ColumnHeaderMouseClick += (s, e) => { if (e.Button == MouseButtons.Left) SlaveSortBy(e.ColumnIndex); };
             gridSlave.Columns[SP_WR].DefaultCellStyle.ForeColor = Color.FromArgb(176, 82, 0);
-            gridSlave.Columns[SP_WR].DefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);
+            gridSlave.Columns[SP_WR].DefaultCellStyle.BackColor = Color.FromArgb(249, 249, 249);
             gridSlave.CellClick += (s, e) =>
             {
                 if (e.RowIndex < 0) return;

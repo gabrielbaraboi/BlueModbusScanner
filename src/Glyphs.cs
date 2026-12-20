@@ -153,7 +153,7 @@ namespace ModbusScanner
                 if (mi.Image == null)
                 {
                     char g = Find(mi.Text);
-                    if (g != '\0') mi.Image = Make(g, 16, Color.FromArgb(45, 55, 70));
+                    if (g != '\0') mi.Image = Make(g, 16, Color.FromArgb(30, 30, 30));
                 }
             }
         }

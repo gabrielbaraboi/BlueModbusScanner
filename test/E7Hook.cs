@@ -97,8 +97,8 @@ namespace ModbusScanner { public partial class MainForm {
     for (int t = 0; t < 9; t++) { tabs.SelectedIndex = t; Pump(60); for (int q = 0; q < navButtons.Count; q++) { if (ScreenX(navButtons[q]) != xs[q]) still = false; if (navButtons[q].Font.Bold) bold = true; } }
     K(still && !bold, "Tab-ul ales: fără îngroșare, niciun tab nu se mută (9 tab-uri verificate)");
     tabs.SelectedIndex = 3; Pump(60); RadioButton reg = null; foreach (var b in navButtons) if ((int)b.Tag == 3) reg = b;
-    K(reg.Checked && TabSelBack().B > 120 && TabSelBack().R < 40, "Tab-ul ales: fond albastru închis (" + TabSelBack().Name + "), text alb");
-    bool grayLabel = false; foreach (var c in navGroupLabels) if (c.ForeColor.R == c.ForeColor.G && c.ForeColor.G == c.ForeColor.B && c.ForeColor != Color.White) grayLabel = true;
+    K(reg.Checked && TabSelBack().B > 120 && TabSelBack().R < 40, "Tab-ul ales: fond cyan BlueNote (" + TabSelBack().Name + "), text negru");
+    bool grayLabel = false; foreach (var c in navGroupLabels) if (c.ForeColor.R == c.ForeColor.G && c.ForeColor.G == c.ForeColor.B && c.ForeColor.R > 60 && c.ForeColor.R < 200) grayLabel = true;
     K(!grayLabel, "Numele grupurilor nu mai sunt gri");
     tabs.SelectedIndex = 0; Pump(150);
 

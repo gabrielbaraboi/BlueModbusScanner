@@ -54,12 +54,12 @@ namespace ModbusScanner { public partial class MainForm {
 
     // ---------- 4: acțiunea principală ----------
     K(btnPoll.FlatStyle == FlatStyle.Flat && (btnPoll.Enabled ? btnPoll.BackColor.ToArgb() == Theme.Go.ToArgb() : btnPoll.BackColor.ToArgb() == Theme.ButtonBack.ToArgb()), "4: „Pornește citirea” verde (când e activ)");
-    K(btnConnect.BackColor.ToArgb() == Theme.Blue.ToArgb() && btnConnect.ForeColor == Color.White, "4: „Conectează” albastru");
+    K(btnConnect.BackColor.ToArgb() == Theme.Blue.ToArgb() && btnConnect.ForeColor == Color.Black, "4: „Conectează” cyan, text negru");
     var mem = new SlaveMemory(); var sl = new ModbusSlave(mem); sl.Units[1] = true; sl.StartTcp(5551, false);
     Ui.Select(cbConn, Conn.Tcp); UpdateConnUi(); tbHost.Text = "127.0.0.1"; nTcpPort.Value = 5551; nTimeout.Value = 200;
     ToggleConnect(); Wait(() => Connected, 3000); Pump(200);
     K(btnConnect.Text.Contains("Deconectează") && btnConnect.BackColor.ToArgb() == Theme.ButtonBack.ToArgb(), "4: „Deconectează” e buton obișnuit");
-    K(btnPoll.Enabled && btnPoll.BackColor.ToArgb() == Theme.Go.ToArgb() && btnPoll.ForeColor == Color.White, "4: conectat → „Pornește citirea” verde, text alb");
+    K(btnPoll.Enabled && btnPoll.BackColor.ToArgb() == Theme.Go.ToArgb() && btnPoll.ForeColor == Color.Black, "4: conectat → „Pornește citirea” verde, text negru");
     StartPolling(); Pump(400);
     K(btnPoll.Text.Contains("Oprește") && btnPoll.BackColor.ToArgb() == Theme.ButtonBack.ToArgb(), "4: „Oprește citirea” e buton obișnuit");
     StopPolling(); Pump(200);
@@ -89,6 +89,19 @@ namespace ModbusScanner { public partial class MainForm {
     K(!d.ContainsKey("ui.dark"), "8: setările nu mai scriu ui.dark");
     bool allLight = true; foreach (var g2 in new[] { grid, gridSlave, gridRs, gridScan }) foreach (DataGridViewColumn c in g2.Columns) { var b2 = c.DefaultCellStyle.BackColor; if (!b2.IsEmpty && L(b2) < 0.5) allLight = false; }
     K(allLight, "8: nicio coloană închisă în tabelele Citire, Slave, Registre, Dispozitive");
+
+    // ---------- 1.11: cromatica BlueNote ----------
+    K(Theme.BrandCyan.ToArgb() == Color.FromArgb(0x00, 0xb6, 0xed).ToArgb() && Theme.BrandGreen.ToArgb() == Color.FromArgb(0x95, 0xc1, 0x1e).ToArgb() && Theme.BrandRed.ToArgb() == Color.FromArgb(0xe3, 0x04, 0x13).ToArgb(),
+      "BN: culorile din cromatica BlueNote (#00b6ed, #95c11e, #e30413)");
+    K(Theme.Blue.ToArgb() == Theme.BrandCyan.ToArgb() && Theme.Go.ToArgb() == Theme.BrandGreen.ToArgb() && Theme.StatusOk.ToArgb() == Theme.BrandGreen.ToArgb() && Theme.StatusErr.ToArgb() == Theme.BrandRed.ToArgb(),
+      "BN: butoanele pline și punctele de stare folosesc cyan / verde / roșu BlueNote");
+    K(NavSelBack.ToArgb() == Theme.BrandCyan.ToArgb() && NavGroupActiveBack.ToArgb() == Color.Black.ToArgb(), "BN: tab-ul ales cyan, grupul activ negru");
+    K(ChartPanel.ColorFor(0).ToArgb() == Theme.BrandCyan.ToArgb() && ChartPanel.ColorFor(1).ToArgb() == Theme.BrandRed.ToArgb() && ChartPanel.ColorFor(2).ToArgb() == Theme.BrandGreen.ToArgb(), "BN: primele serii din grafic în culorile BlueNote");
+    // textul colorat pe alb rămâne citibil (contrast WCAG ≥ 4.5)
+    Func<Color, double> lum = c => { Func<int, double> f = v => { double x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.R) + 0.7152 * f(c.G) + 0.0722 * f(c.B); };
+    Func<Color, Color, double> cr = (a, b) => { double x = lum(a), y = lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); };
+    K(cr(Ui.Accent, Color.White) >= 4.5 && cr(Ui.Ok, Color.White) >= 4.5 && cr(Ui.Err, Color.White) >= 4.5, "BN: valorile / OK / erorile citibile pe alb (" + cr(Ui.Accent, Color.White).ToString("0.0") + " / " + cr(Ui.Ok, Color.White).ToString("0.0") + " / " + cr(Ui.Err, Color.White).ToString("0.0") + ")");
+    K(cr(Color.Black, Theme.BrandCyan) >= 4.5 && cr(Color.Black, Theme.BrandGreen) >= 4.5, "BN: textul negru pe cyan / verde citibil");
 
     // ---------- 10: graficul ----------
     var s0 = new Series { Name = "T" }; s0.Add(DateTime.Now.AddSeconds(-2), 1); s0.Add(DateTime.Now.AddSeconds(-1), 2); s0.Add(DateTime.Now, 3);

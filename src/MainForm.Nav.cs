@@ -44,14 +44,14 @@ namespace ModbusScanner
         // loc rezervat pentru semnul de activitate: număr de erori, procent de căutare, punct
         static readonly int[] NavBadgeRoom = { 26, 16, 34, 34, 16, 16, 22, 16, 16 };
 
-        static readonly Color NavSelBack = Color.FromArgb(0, 90, 158);        // tab ales: albastru închis, text alb
-        static Color NavGroupBack { get { return Theme.Dark ? Color.FromArgb(44, 51, 62) : Color.FromArgb(228, 235, 244); } }   // celula cu numele grupului
-        static Color NavGroupText { get { return Theme.Dark ? Color.FromArgb(170, 196, 230) : Color.FromArgb(25, 55, 95); } }
-        static readonly Color NavGroupActiveBack = Color.FromArgb(46, 117, 190);
-        static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(140, 160, 185); } }   // chenarul grupului
-        static readonly Color BadgeRed = Color.FromArgb(200, 40, 40);
-        static readonly Color BadgeGreen = Color.FromArgb(30, 140, 60);
-        static readonly Color BadgeAmber = Color.FromArgb(200, 120, 0);
+        static readonly Color NavSelBack = Theme.BrandCyan;                  // tab ales: cyan BlueNote, text negru
+        static Color NavGroupBack { get { return Theme.Dark ? Color.FromArgb(44, 51, 62) : Color.FromArgb(244, 244, 244); } }   // celula cu numele grupului
+        static Color NavGroupText { get { return Theme.Dark ? Color.FromArgb(170, 196, 230) : Color.FromArgb(26, 26, 26); } }
+        static readonly Color NavGroupActiveBack = Theme.BrandBlack;        // grupul activ: negru, text alb
+        static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(190, 190, 190); } }   // chenarul grupului
+        static readonly Color BadgeRed = Theme.BrandRed;
+        static readonly Color BadgeGreen = Theme.BrandGreen;
+        static readonly Color BadgeAmber = Theme.BrandCyan;   // căutare în curs
 
         Control WrapTabsWithNav()
         {
@@ -526,9 +526,9 @@ namespace ModbusScanner
         static int PadX { get { return Theme.S(9); } }
         static int IconPx { get { return Theme.S(16); } }
         static int IconGap { get { return Theme.S(5); } }
-        static readonly Color SelBack = Color.FromArgb(0, 90, 158);
-        static Color HoverBack { get { return Theme.Dark ? Color.FromArgb(50, 60, 76) : Color.FromArgb(220, 232, 246); } }
-        static Color IconColor { get { return Theme.Dark ? Color.FromArgb(205, 210, 218) : Color.FromArgb(45, 55, 70); } }
+        static readonly Color SelBack = Theme.BrandCyan;
+        static Color HoverBack { get { return Theme.Dark ? Color.FromArgb(50, 60, 76) : Color.FromArgb(230, 247, 253); } }
+        static Color IconColor { get { return Theme.Dark ? Color.FromArgb(205, 210, 218) : Color.FromArgb(30, 30, 30); } }
         public void ThemeChanged() { icoNormal = null; BackColor = Theme.Work; Invalidate(); }
 
         public NavButton()
@@ -559,7 +559,7 @@ namespace ModbusScanner
         {
             var g = e.Graphics;
             var back = Checked ? SelBack : hot ? HoverBack : Theme.Work;
-            var fore = Checked ? Color.White : Theme.Text;
+            var fore = Checked ? Color.Black : Theme.Text;
             g.Clear(back);
             int room = Theme.S(BadgeRoom);
             int left = PadX, right = Width - PadX - room;
@@ -569,7 +569,7 @@ namespace ModbusScanner
             int x = Badge == null && !detached ? Math.Max(left, (Width - cw) / 2) : left + Math.Max(0, (right - left - cw) / 2);
             if (HasIcon)
             {
-                var img = Checked ? (icoSel ?? (icoSel = Glyphs.Make(Glyph, IconPx, Color.White))) : (icoNormal ?? (icoNormal = Glyphs.Make(Glyph, IconPx, IconColor)));
+                var img = Checked ? (icoSel ?? (icoSel = Glyphs.Make(Glyph, IconPx, Color.Black))) : (icoNormal ?? (icoNormal = Glyphs.Make(Glyph, IconPx, IconColor)));
                 if (img != null) g.DrawImage(img, x, (Height - IconPx) / 2, IconPx, IconPx);
                 x += IconPx + IconGap;
             }
@@ -585,7 +585,10 @@ namespace ModbusScanner
         {
             var old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var br = new SolidBrush(BadgeColor))
+            // pe tab-ul ales (cyan), un semn tot cyan s-ar pierde: îl facem negru
+            var fill = Checked && BadgeColor.ToArgb() == SelBack.ToArgb() ? Theme.BrandBlack : BadgeColor;
+            var ink = fill.GetBrightness() > 0.4f && fill.ToArgb() != Theme.BrandRed.ToArgb() ? Color.Black : Color.White;
+            using (var br = new SolidBrush(fill))
             using (var edge = new Pen(Color.White, 1.5f))
             {
                 if (Badge.Length == 0)
@@ -606,7 +609,7 @@ namespace ModbusScanner
                         g.FillPath(br, path);
                         if (Checked) g.DrawPath(edge, path);
                     }
-                    TextRenderer.DrawText(g, Badge, badgeFont, r, Color.White, BadgeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    TextRenderer.DrawText(g, Badge, badgeFont, r, ink, fill, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 }
             }
             g.SmoothingMode = old;

@@ -1,5 +1,14 @@
 # Istoricul versiunilor
 
+## 1.11.0 – 20 decembrie 2026
+
+- Culorile programului urmează cromatica BlueNote: cyan #00b6ed, verde #95c11e, roșu #e30413 și negru.
+- Tab-ul ales e cyan cu text negru; numele grupului activ e pe fond negru. Butoanele pline au text negru: „Pornește…” / „Caută…” verde, „Conectează” / „Deschide” cyan.
+- Punctele de stare și semnele de pe tab-uri sunt verde / roșu BlueNote; căutarea în curs e cyan.
+- Selecția din tabele e cyan deschis; liniile și antetele sunt gri neutru.
+- Graficul începe cu seriile cyan, roșu, verde, negru; valorile din legendă sunt negre.
+- Textele colorate pe alb (valori, OK, erori) folosesc variante mai închise, ca să rămână citibile.
+
 ## 1.10.2 – 20 decembrie 2026
 
 - Tema închisă a fost scoasă: unele părți Windows (bare de derulare, săgețile câmpurilor numerice, bifele) rămâneau albe, iar schimbarea se vedea pe bucăți. Butonul ◐ nu mai există, iar o setare veche „temă închisă” e ignorată.

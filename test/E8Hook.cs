@@ -102,7 +102,7 @@ namespace ModbusScanner { public partial class MainForm {
 
     // ---------- 5: grupul tab-ului deschis ----------
     tabs.SelectedIndex = 7; Pump(100);
-    K(navActiveGroup == 4 && navGroupLabels[4].BackColor == NavGroupActiveBack && navGroupLabels[4].ForeColor == Color.White && navGroupLabels[0].BackColor == NavGroupBack, "5: pe Parser, grupul UNELTE e evidențiat, celelalte nu");
+    K(navActiveGroup == 4 && navGroupLabels[4].BackColor == NavGroupActiveBack && navGroupLabels[4].ForeColor == Color.White && NavGroupActiveBack.ToArgb() == Color.Black.ToArgb() && navGroupLabels[0].BackColor == NavGroupBack, "5: pe Parser, grupul UNELTE e evidențiat, celelalte nu");
     tabs.SelectedIndex = 0; Pump(100);
     K(navActiveGroup == 0 && navGroupLabels[0].BackColor == NavGroupActiveBack && navGroupLabels[4].BackColor == NavGroupBack, "5: pe Citire / scriere, grupul LUCRU e evidențiat");
 

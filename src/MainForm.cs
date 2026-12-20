@@ -495,7 +495,7 @@ namespace ModbusScanner
             grid.Columns[ColValue].DefaultCellStyle.Font = new Font("Consolas", 11f, FontStyle.Bold);
             foreach (int c in new[] { ColRaw, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.Font = new Font("Consolas", 9.75f);
             grid.Columns[ColValue].DefaultCellStyle.ForeColor = Ui.Accent;
-            foreach (int c in new[] { ColValue, ColRaw, ColStatus, ColTime, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);
+            foreach (int c in new[] { ColValue, ColRaw, ColStatus, ColTime, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.BackColor = Color.FromArgb(249, 249, 249);
             foreach (int c in new[] { ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.ForeColor = Ui.Muted;
             // A6: numerele aliniate la dreapta, ca zecimalele să stea una sub alta (fontul e monospațiu)
             foreach (int c in new[] { ColValue, ColMin, ColMax, ColScale, ColDecimals }) grid.Columns[c].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

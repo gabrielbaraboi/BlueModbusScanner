@@ -25,21 +25,30 @@ namespace ModbusScanner
         public static Color Input { get { return Dark ? Color.FromArgb(44, 46, 51) : Color.White; } }
         public static Color Text { get { return Dark ? Color.FromArgb(228, 230, 234) : SystemColors.ControlText; } }
         public static Color Muted { get { return Dark ? Color.FromArgb(150, 155, 163) : Color.FromArgb(105, 105, 105); } }
-        public static Color Line { get { return Dark ? Color.FromArgb(70, 73, 80) : Color.FromArgb(200, 205, 213); } }
-        public static Color GridLine { get { return Dark ? Color.FromArgb(48, 50, 56) : Color.FromArgb(228, 231, 236); } }
-        public static Color HeaderBack { get { return Dark ? Color.FromArgb(38, 40, 45) : Color.FromArgb(246, 247, 249); } }
-        public static Color HeaderText { get { return Dark ? Color.FromArgb(185, 190, 198) : Color.FromArgb(70, 76, 86); } }
-        public static Color SelBack { get { return Dark ? Color.FromArgb(37, 72, 112) : Color.FromArgb(207, 227, 248); } }
-        public static Color SelText { get { return Dark ? Color.White : Color.FromArgb(20, 24, 30); } }
+        public static Color Line { get { return Dark ? Color.FromArgb(70, 73, 80) : Color.FromArgb(204, 204, 204); } }
+        public static Color GridLine { get { return Dark ? Color.FromArgb(48, 50, 56) : Color.FromArgb(232, 232, 232); } }
+        public static Color HeaderBack { get { return Dark ? Color.FromArgb(38, 40, 45) : Color.FromArgb(244, 244, 244); } }
+        public static Color HeaderText { get { return Dark ? Color.FromArgb(185, 190, 198) : Color.FromArgb(40, 40, 40); } }
+        public static Color SelBack { get { return Dark ? Color.FromArgb(37, 72, 112) : Color.FromArgb(204, 240, 251); } }
+        public static Color SelText { get { return Dark ? Color.White : Color.Black; } }
         public static Color ButtonBack { get { return Dark ? Color.FromArgb(48, 50, 56) : Color.White; } }
-        public static Color ButtonHover { get { return Dark ? Color.FromArgb(60, 66, 76) : Color.FromArgb(229, 239, 250); } }
-        public static Color ButtonLine { get { return Dark ? Color.FromArgb(86, 90, 99) : Color.FromArgb(172, 180, 192); } }
-        public static Color PaleCol { get { return Dark ? Color.FromArgb(32, 33, 37) : Color.FromArgb(250, 251, 252); } }  // coloanele calculate
+        public static Color ButtonHover { get { return Dark ? Color.FromArgb(60, 66, 76) : Color.FromArgb(230, 247, 253); } }
+        public static Color ButtonLine { get { return Dark ? Color.FromArgb(86, 90, 99) : Color.FromArgb(176, 176, 176); } }
+        public static Color PaleCol { get { return Dark ? Color.FromArgb(32, 33, 37) : Color.FromArgb(250, 250, 250); } }  // coloanele calculate
         public static Color Changed1 { get { return Dark ? Color.FromArgb(92, 78, 22) : Color.FromArgb(255, 243, 176); } }   // valoare tocmai schimbată
         public static Color PausedText { get { return Dark ? Color.FromArgb(120, 124, 132) : Color.FromArgb(150, 150, 150); } }
-        public static readonly Color Go = Color.FromArgb(46, 125, 50), GoHover = Color.FromArgb(36, 105, 40);
-        public static readonly Color Blue = Color.FromArgb(0, 90, 158), BlueHover = Color.FromArgb(0, 74, 132);
-        public static readonly Color StatusOk = Color.FromArgb(76, 160, 60), StatusErr = Color.FromArgb(220, 60, 60), StatusOff = Color.FromArgb(160, 164, 170);
+        // 1.11: cromatica BlueNote (Pantone 298 C / 376 C / 485 C și negru). Pe fondurile pline, textul e negru;
+        // pentru text pe alb se folosesc variante mai închise ale aceleiași nuanțe, ca să rămână citibil.
+        public static readonly Color BrandCyan = Color.FromArgb(0, 182, 237);    // #00b6ed
+        public static readonly Color BrandGreen = Color.FromArgb(149, 193, 30);  // #95c11e
+        public static readonly Color BrandRed = Color.FromArgb(227, 4, 19);      // #e30413
+        public static readonly Color BrandBlack = Color.Black;                   // #000000
+        public static readonly Color CyanText = Color.FromArgb(0, 123, 163);     // #007ba3, cyan citibil pe alb
+        public static readonly Color GreenText = Color.FromArgb(86, 119, 15);    // #56770f, verde citibil pe alb
+        public static readonly Color CyanTint = Color.FromArgb(230, 247, 253);   // hover
+        public static readonly Color Go = BrandGreen, GoHover = Color.FromArgb(134, 174, 27);
+        public static readonly Color Blue = BrandCyan, BlueHover = Color.FromArgb(0, 163, 212);
+        public static readonly Color StatusOk = BrandGreen, StatusErr = BrandRed, StatusOff = Color.FromArgb(170, 170, 170);
 
         // o culoare de text gândită pentru fundal alb, citibilă și pe fundal închis (aceeași nuanță, mai deschisă)
         public static Color Fore(Color c)
@@ -197,7 +206,7 @@ namespace ModbusScanner
             if (prim)
             {
                 b.BackColor = fill;
-                b.ForeColor = Color.White;
+                b.ForeColor = Color.Black;
                 b.FlatAppearance.BorderColor = fill;
                 b.FlatAppearance.MouseOverBackColor = fill == Go ? GoHover : BlueHover;
                 b.FlatAppearance.MouseDownBackColor = b.FlatAppearance.MouseOverBackColor;
@@ -210,14 +219,14 @@ namespace ModbusScanner
                 b.FlatAppearance.MouseOverBackColor = ButtonHover;
                 b.FlatAppearance.MouseDownBackColor = ButtonHover;
             }
-            Glyphs.Recolor(b, prim ? Color.White : (Color?)null);
+            Glyphs.Recolor(b, prim ? Color.Black : (Color?)null);
         }
 
         public static Color IconColorFor(Button b)
         {
             Color fill;
-            if (primary.TryGetValue(b, out fill) && IsGoText(b.Text) && b.Enabled) return Color.White;
-            return Dark ? Color.FromArgb(205, 210, 218) : Color.FromArgb(45, 55, 70);
+            if (primary.TryGetValue(b, out fill) && IsGoText(b.Text) && b.Enabled) return Color.Black;
+            return Dark ? Color.FromArgb(205, 210, 218) : Color.FromArgb(30, 30, 30);
         }
 
         // ---------- tabele ----------

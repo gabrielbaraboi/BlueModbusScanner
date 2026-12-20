@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Aspectul (1.10): tabele, butoane, separatoare, fundal alb (tema închisă a fost scoasă în 1.10.2)
+    // Aspectul (1.10, culori BlueNote în 1.11): tabele, butoane, separatoare, fundal alb (tema închisă a fost scoasă în 1.10.2)
     public partial class MainForm
     {
         readonly List<Control> toolbarSeparators = new List<Control>();

@@ -47,8 +47,8 @@ namespace ModbusScanner
         System.Windows.Forms.Timer termTimer, repeatTimer;
         int termDropped;
 
-        static readonly Color CRx = Color.FromArgb(0, 84, 160), CTx = Color.FromArgb(176, 82, 0), CInfo = Color.FromArgb(110, 110, 110),
-            CErr = Color.FromArgb(190, 30, 30), CDec = Color.FromArgb(70, 120, 70), CDecBad = Color.FromArgb(170, 60, 60);
+        static readonly Color CRx = Color.FromArgb(0, 123, 163), CTx = Color.FromArgb(176, 82, 0), CInfo = Color.FromArgb(110, 110, 110),
+            CErr = Color.FromArgb(227, 4, 19), CDec = Color.FromArgb(86, 119, 15), CDecBad = Color.FromArgb(170, 60, 60);
 
         TabPage BuildTerminalTab()
         {
