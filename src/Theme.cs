@@ -15,8 +15,9 @@ namespace ModbusScanner
     // fundalurile deschise devin închise, textele închise devin deschise, păstrând nuanța (roșu, verde, albastru).
     static class Theme
     {
-        public static bool Dark;
-        public static event Action Changed;
+        // 1.10.2: tema închisă a fost scoasă (unele părți Windows rămâneau albe, iar schimbarea se vedea pe bucăți).
+        // Culorile de mai jos păstrează varianta închisă doar ca valoare moartă; Dark e mereu false.
+        public const bool Dark = false;
 
         // ---------- culori ----------
         public static Color Chrome { get { return Dark ? Color.FromArgb(36, 37, 41) : SystemColors.Control; } }   // barele de sus / jos
@@ -108,22 +109,10 @@ namespace ModbusScanner
         // controale desenate de mână (navigarea, afișajul mare): își iau singure culorile
         public static void Skip(Control c) { skip[c] = true; }
 
-        public static void SetDark(bool dark, IEnumerable<Form> forms)
-        {
-            if (Dark == dark) return;
-            Dark = dark;
-            ToolStripManager.Renderer = dark ? (ToolStripRenderer)new DarkRenderer() : new ToolStripProfessionalRenderer(new LightColors());
-            foreach (var f in forms) Apply(f);
-            Glyphs.RefreshAll();
-            var h = Changed; if (h != null) h();
-        }
-
         public static void Apply(Control root)
         {
             Remember(root);
             Paint(root);
-            var f = root as Form;
-            if (f != null) DarkTitle(f);
         }
 
         static void Remember(Control c)
@@ -262,70 +251,6 @@ namespace ModbusScanner
             g.Invalidate();
         }
 
-        // ---------- bara de titlu închisă (Windows 10 1809+ / 11) ----------
-
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
-        public static void DarkTitle(Form f)
-        {
-            if (Type.GetType("Mono.Runtime") != null) return;
-            if (!f.IsHandleCreated) { f.HandleCreated -= OnHandle; f.HandleCreated += OnHandle; return; }
-            try
-            {
-                int v = Dark ? 1 : 0;
-                if (DwmSetWindowAttribute(f.Handle, 20, ref v, 4) != 0) DwmSetWindowAttribute(f.Handle, 19, ref v, 4);
-            }
-            catch { }
-        }
-
-        static void OnHandle(object s, EventArgs e) { DarkTitle((Form)s); }
-
-        // ---------- meniuri și bara de jos ----------
-
-        class LightColors : ProfessionalColorTable { }
-
-        class DarkColors : ProfessionalColorTable
-        {
-            static readonly Color B = Color.FromArgb(40, 42, 47), Hi = Color.FromArgb(55, 80, 112), Ln = Color.FromArgb(70, 73, 80);
-            public override Color ToolStripDropDownBackground { get { return B; } }
-            public override Color ImageMarginGradientBegin { get { return B; } }
-            public override Color ImageMarginGradientMiddle { get { return B; } }
-            public override Color ImageMarginGradientEnd { get { return B; } }
-            public override Color MenuBorder { get { return Ln; } }
-            public override Color MenuItemBorder { get { return Hi; } }
-            public override Color MenuItemSelected { get { return Hi; } }
-            public override Color MenuItemSelectedGradientBegin { get { return Hi; } }
-            public override Color MenuItemSelectedGradientEnd { get { return Hi; } }
-            public override Color MenuItemPressedGradientBegin { get { return Hi; } }
-            public override Color MenuItemPressedGradientEnd { get { return Hi; } }
-            public override Color SeparatorDark { get { return Ln; } }
-            public override Color SeparatorLight { get { return B; } }
-            public override Color StatusStripGradientBegin { get { return Color.FromArgb(36, 37, 41); } }
-            public override Color StatusStripGradientEnd { get { return Color.FromArgb(36, 37, 41); } }
-            public override Color ToolStripBorder { get { return Ln; } }
-            public override Color ToolStripGradientBegin { get { return B; } }
-            public override Color ToolStripGradientMiddle { get { return B; } }
-            public override Color ToolStripGradientEnd { get { return B; } }
-            public override Color ButtonSelectedHighlight { get { return Hi; } }
-            public override Color ButtonSelectedGradientBegin { get { return Hi; } }
-            public override Color ButtonSelectedGradientEnd { get { return Hi; } }
-            public override Color ButtonPressedGradientBegin { get { return Hi; } }
-            public override Color ButtonPressedGradientEnd { get { return Hi; } }
-            public override Color CheckBackground { get { return Hi; } }
-            public override Color CheckSelectedBackground { get { return Hi; } }
-        }
-
-        class DarkRenderer : ToolStripProfessionalRenderer
-        {
-            public DarkRenderer() : base(new DarkColors()) { RoundedEdges = false; }
-            protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
-            {
-                e.TextColor = e.Item.Enabled ? Color.FromArgb(228, 230, 234) : Color.FromArgb(120, 124, 132);
-                base.OnRenderItemText(e);
-            }
-            protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = Color.FromArgb(200, 204, 210); base.OnRenderArrow(e); }
-        }
-
         // ---------- scalare (Windows la 125 %, 150 % …) ----------
         // Fonturile cresc singure; mărimile fixe din cod (lățimea unei liste, a unei coloane) se înmulțesc aici,
         // o singură dată pe control. Lățimile coloanelor din Citire / scriere au deja calculul lor.
@@ -393,14 +318,13 @@ namespace ModbusScanner
 
         public static void EarlyInit(string settingsFile)
         {
-            bool dpiOff = false, dark = false;
+            bool dpiOff = false;
             try
             {
                 if (System.IO.File.Exists(settingsFile))
                     foreach (var line in System.IO.File.ReadAllLines(settingsFile))
                     {
                         if (line == "ui.dpi=0") dpiOff = true;
-                        if (line == "ui.dark=1") dark = true;
                     }
             }
             catch { }
@@ -409,12 +333,9 @@ namespace ModbusScanner
             try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) Dpi = Math.Max(1f, g.DpiX / 96f); } catch { Dpi = 1f; }
             float forced;   // doar pentru teste: scalarea fără un ecran cu 150 %
             if (float.TryParse(Environment.GetEnvironmentVariable("BMS_DPI") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out forced) && forced >= 1 && forced <= 3) Dpi = forced;
-            // tema închisă se pune după ce fereastra principală e construită (culorile din cod sunt cele „deschise”)
-            StartDark = dark;
-            ToolStripManager.Renderer = new ToolStripProfessionalRenderer(new LightColors());
         }
 
-        public static bool DpiAwareOff, StartDark;
+        public static bool DpiAwareOff;
     }
 
     // Toate ferestrele programului: la deschidere primesc tema și scalarea

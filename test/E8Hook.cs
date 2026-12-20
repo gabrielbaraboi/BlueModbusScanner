@@ -173,7 +173,6 @@ namespace ModbusScanner { public partial class MainForm {
     scanning = true; pbScan.Maximum = 100; pbScan.Value = 62;
     tabs.SelectedIndex = int.Parse(Environment.GetEnvironmentVariable("XTAB") ?? "3");
     RemeasureNav();
-    if ((Environment.GetEnvironmentVariable("XDARK") != null) != Theme.Dark) ToggleTheme();
     if (tabs.SelectedIndex == 1) ChartScene();
     Pump(1500);
   }

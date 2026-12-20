@@ -1,5 +1,11 @@
 # Istoricul versiunilor
 
+## 1.10.2 – 20 decembrie 2026
+
+- Tema închisă a fost scoasă: unele părți Windows (bare de derulare, săgețile câmpurilor numerice, bifele) rămâneau albe, iar schimbarea se vedea pe bucăți. Butonul ◐ nu mai există, iar o setare veche „temă închisă” e ignorată.
+- Afișajul mare (F11) își păstrează tema lui închisă.
+- Restul aspectului din 1.10 rămâne la fel.
+
 ## 1.10.1 – 18 decembrie 2026
 
 - Corectat: după tema închisă și înapoi, coloanele Valoare, Brut (hex), Ora și Stare rămâneau cu fundal închis. Acum tot tabelul revine exact cum era.

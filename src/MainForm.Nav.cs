@@ -22,7 +22,7 @@ namespace ModbusScanner
         readonly List<FlowLayoutPanel> navBoxes = new List<FlowLayoutPanel>();
         readonly List<Label> navGroupLabels = new List<Label>();
         NavPill lblNavStatus;
-        Button btnNavHelp, btnTheme;
+        Button btnNavHelp;
         ToolTip navTip;
         int navActiveGroup = -1;
         bool navSync;
@@ -80,14 +80,6 @@ namespace ModbusScanner
             lblNavStatus.Click += (s, e) => tabs.SelectedIndex = 0;
             navTip.SetToolTip(lblNavStatus, "Conexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
             navRight.Controls.Add(lblNavStatus);
-
-            // tema închisă / deschisă
-            btnTheme = new Button
-            {
-                Size = new Size(h + 4, h + 4), Margin = new Padding(0, 2, 6, 2), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, UseVisualStyleBackColor = false
-            };
-            btnTheme.Click += (s, e) => ToggleTheme();
-            navRight.Controls.Add(btnTheme);
 
             // „?” = Despre (înainte era un buton mare în bara de sus)
             btnNavHelp = new Button
@@ -182,13 +174,11 @@ namespace ModbusScanner
         {
             foreach (var bx in navBoxes) bx.BackColor = Theme.Work;
             lblNavStatus.BackColor = Theme.Work; lblNavStatus.Line = NavLine;
-            foreach (var b in new[] { btnNavHelp, btnTheme })
+            foreach (var b in new[] { btnNavHelp })
             {
                 b.BackColor = Theme.Work; b.ForeColor = NavGroupText;
                 b.FlatAppearance.BorderColor = NavLine; b.FlatAppearance.MouseOverBackColor = Theme.ButtonHover;
             }
-            btnTheme.Text = "◐";
-            navTip.SetToolTip(btnTheme, Theme.Dark ? "Temă deschisă" : "Temă închisă (pentru camere slab luminate)");
             navActiveGroup = -1; SyncNav();
             foreach (NavButton b in navButtons) b.ThemeChanged();
             nav.Invalidate(true);

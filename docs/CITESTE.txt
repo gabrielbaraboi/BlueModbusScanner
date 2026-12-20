@@ -1,13 +1,18 @@
-﻿BlueModbus Scanner  v1.10.1   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.10.2   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.10.1.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.10.2.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau butonul "Despre" / F1 din program).
+
+Nou in 1.10.2:
+ - Tema inchisa a fost scoasa: unele parti Windows (bare de derulare, sagetile campurilor
+   numerice, bifele) ramaneau albe, iar schimbarea se vedea pe bucati. Butonul ◐ nu mai exista;
+   o setare veche "tema inchisa" e ignorata. Afisajul mare (F11) isi pastreaza tema lui inchisa.
 
 Nou in 1.10.1:
  - Corectat: dupa tema inchisa si inapoi, coloanele Valoare, Brut (hex), Ora si Stare ramaneau

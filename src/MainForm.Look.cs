@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Aspectul (1.10): tabele, butoane, separatoare, fundal alb, temă închisă
+    // Aspectul (1.10): tabele, butoane, separatoare, fundal alb (tema închisă a fost scoasă în 1.10.2)
     public partial class MainForm
     {
         readonly List<Control> toolbarSeparators = new List<Control>();
@@ -61,7 +61,6 @@ namespace ModbusScanner
             tabs.SelectedIndexChanged += (s, e) => ClipTabs();
             ClipTabs();
 
-            Theme.Changed += OnThemeChanged;
         }
 
         void ClipTabs()
@@ -90,35 +89,10 @@ namespace ModbusScanner
             Theme.NoScale(sep);
         }
 
-        void OnThemeChanged()
-        {
-            foreach (var s in toolbarSeparators) s.BackColor = Theme.Line;
-            ApplyNavTheme();
-            if (chart != null) chart.Invalidate();
-            RebuildKeepSelection(SelectedTags());
-            UpdateTitle();
-        }
-
-        internal void ToggleTheme()
-        {
-            var forms = new List<Form>();
-            foreach (Form f in Application.OpenForms) if (!(f is AppForm) || !((AppForm)f).OwnTheme) forms.Add(f);
-            Theme.SetDark(!Theme.Dark, forms);
-            Notify(Theme.Dark ? "Temă închisă. Click pe ◐ (dreapta sus) ca să revii la cea deschisă." : "Temă deschisă.", Lv.Info, false);
-            SaveSettings();
-        }
-
-        protected override void OnLoad(EventArgs e)
-        {
-            base.OnLoad(e);   // scalare + culorile temei deschise, ținute minte ca „originale”
-            if (Theme.StartDark) Theme.SetDark(true, new Form[] { this });
-        }
-
         internal void SaveSettingsNow() { SaveSettings(); }
 
         void SaveLookSettings(Dictionary<string, string> d)
         {
-            d["ui.dark"] = Theme.Dark ? "1" : "0";
             if (Theme.DpiAwareOff) d["ui.dpi"] = "0";
         }
 
