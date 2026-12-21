@@ -28,6 +28,7 @@ namespace ModbusScanner
             grid.Columns[ColChart].SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[ColMin].SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[ColMax].SortMode = DataGridViewColumnSortMode.NotSortable;
+            foreach (int c in new[] { ColLimits, ColDiff, ColSpark }) grid.Columns[c].SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[ColChart].ToolTipText = "Click pe antet: bifează / debifează toate rândurile pentru grafic";
             foreach (int c in new[] { ColName, ColSlave, ColArea, ColAddr, ColType, ColStatus })
                 grid.Columns[c].ToolTipText = "Click: sortează după " + grid.Columns[c].HeaderText.ToLowerInvariant() + " · click dreapta: alegi coloanele";
@@ -166,6 +167,7 @@ namespace ModbusScanner
                 case ColStatus: cmp = (a, b) => a.Error.CompareTo(b.Error) != 0 ? b.Error.CompareTo(a.Error) : string.CompareOrdinal(a.Status ?? "", b.Status ?? ""); break;
                 case ColModicon: case ColPlc: cmp = (a, b) => AddrKey(a).CompareTo(AddrKey(b)) != 0 ? AddrKey(a).CompareTo(AddrKey(b)) : a.Slave.CompareTo(b.Slave); break;
                 case ColUnit: cmp = (a, b) => NaturalCompare(a.Unit, b.Unit); break;
+                case ColGroup: cmp = (a, b) => NaturalCompare(a.Group, b.Group); break;
                 default: return;
             }
             PushUndo("Sortare după " + ColumnTitle(col));
@@ -257,6 +259,21 @@ namespace ModbusScanner
                 SetColumnVisible(ColInterval, true);
                 ApplyToSelection(ColInterval, v);
             });
+            root.DropDownItems.Add("Praguri…", null, (s, e) =>
+            {
+                var sel = SelectedTags(); if (sel.Count == 0) return;
+                var v = Ui.Prompt(this, "Praguri", "Domeniul normal pentru " + Ui.Count(sel.Count, "rând", "rânduri") + ": ex. 210…240, „min 210” sau „max 50”. Gol = fără praguri.\nO valoare în afara lui se colorează și intră în Istoric, cu ora.", Limits.Show(sel[0]),
+                    x => { double a, b; return Limits.TryParse(x, out a, out b) ? null : Limits.Help; });
+                if (v == null) return;
+                if (v.Trim().Length > 0) SetColumnVisible(ColLimits, true);
+                ApplyToSelection(ColLimits, v.Trim());
+            });
+            root.DropDownItems.Add("Grup…", null, (s, e) =>
+            {
+                var sel = SelectedTags(); if (sel.Count == 0) return;
+                var v = Ui.Prompt(this, "Grup", "Grupul pentru " + Ui.Count(sel.Count, "rând", "rânduri") + " (ex. TG1, Chiller 2). Gol = fără grup:", sel[0].Group);
+                if (v != null) SetGroupOnSelection(v.Trim());
+            });
             root.DropDownItems.Add(new ToolStripSeparator());
             root.DropDownItems.Add("Pune pe grafic", null, (s, e) => SetChartSelected(true));
             root.DropDownItems.Add("Scoate de pe grafic", null, (s, e) => SetChartSelected(false));
@@ -314,6 +331,7 @@ namespace ModbusScanner
         void RebuildKeepSelection(List<Tag> sel)
         {
             int first = grid.FirstDisplayedScrollingRowIndex;
+            ExpandFor(sel);
             RebuildGrid();
             foreach (DataGridViewRow r in grid.Rows) r.Selected = r.Visible && sel.Contains(r.Tag as Tag);
             if (first >= 0 && first < grid.Rows.Count && grid.Rows[first].Visible) try { grid.FirstDisplayedScrollingRowIndex = first; } catch { }
@@ -362,7 +380,8 @@ namespace ModbusScanner
                     {
                         int addr = o.Address + (int)nOff.Value * k;
                         if (addr < 0 || addr > 65535) continue;
-                        var c = new Tag { Name = o.Name, Slave = (byte)id, Area = o.Area, Address = addr, Type = o.Type, Order = o.Order, Scale = o.Scale, Chart = false, Unit = o.Unit };
+                        var c = o.CloneDef();   // 1.16: toată definiția (și domeniul, zecimalele, intervalul, pragurile), nu doar o parte
+                        c.Slave = (byte)id; c.Address = addr; c.Chart = false; c.Paused = false;
                         if (chkSuffix.Checked) c.Name = StripIdSuffix(o.Name) + " (ID " + id + ")";
                         added.Add(c);
                     }
@@ -436,7 +455,7 @@ namespace ModbusScanner
         void SelectAllVisible()
         {
             fillingGrid = true;
-            foreach (DataGridViewRow r in grid.Rows) r.Selected = r.Visible;
+            foreach (DataGridViewRow r in grid.Rows) r.Selected = r.Visible && r.Tag is ModbusScanner.Tag;
             fillingGrid = false;
             int n = grid.SelectedRows.Count;
             if (n > 1) Notify(n + " rânduri selectate", Lv.Info, false);

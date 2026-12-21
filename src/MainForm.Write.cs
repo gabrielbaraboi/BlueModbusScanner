@@ -18,7 +18,7 @@ namespace ModbusScanner
             public Tag Tag; public ushort[] Words; public bool Coil; public bool On; public string Shown;
         }
 
-        static bool TryParseOnOff(string s, out bool on)
+        internal static bool TryParseOnOff(string s, out bool on)
         {
             s = Norm((s ?? "").Trim());
             switch (s)

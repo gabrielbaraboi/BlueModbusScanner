@@ -1,5 +1,20 @@
 # Istoricul versiunilor
 
+## 1.16.0 – 22 decembrie 2026
+
+Cuprinde etapele 1.13 – 1.16, livrate împreună.
+- De ce nu merge?: cauzele probabile ale unei erori, cu butoane care le verifică.
+- Instantaneu: ține minte valorile și arată ce s-a schimbat de atunci.
+- Praguri pe rând: ieșirile din domeniu și revenirile intră în Istoric, cu ora.
+- Grafic: zoom cu rotița, derulare cu mouse-ul, a doua axă, salvare și copiere ca imagine.
+- Evoluție: mini-grafic pe fiecare rând, coloană ascunsă implicit.
+- Listă de scrieri: un set de valori pe unul sau mai multe ID-uri, cu verificare și revenire.
+- Identificarea aparatului (FC43): producător, model și versiune, la aparatele care știu funcția.
+- Asistent de conectare: la prima pornire și din Recente ▾.
+- Grupuri pliabile în tabel, după slave ID sau după nume, oprite implicit.
+- Corectat: „Duplică pentru alte ID-uri” pierdea domeniul de scalare, zecimalele și intervalul.
+- Corectat: un rând cu numele care începe cu # dispărea din listă la repornire.
+
 ## 1.12.1 – 21 decembrie 2026
 
 - Corectat: cu opțiunile „⚙ Citire” deschise, un click pe fereastra principală trimitea tot programul în spatele altor ferestre. Acum se închide doar fereastra mică.

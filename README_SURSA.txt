@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.12.1 - cod sursa
+BlueModbus Scanner v1.16.0 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -35,7 +35,7 @@ COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.12.1.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.16.0.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\
@@ -56,6 +56,13 @@ FISIERELE DIN src\
   Scaling.cs              scala unui rand: factor sau domeniu (0...27648 -> 0...10)
   MainForm.Assist.cs      1.12: doar citire, gaseste tipul dupa valoare, F1 = manualul la sectiune
   MainForm.LineTest.cs    1.12: testul de linie
+  MainForm.Diagnose.cs    1.13: "De ce nu merge?"
+  MainForm.Watch.cs       1.13: praguri si instantaneu (Limits.cs: citirea pragurilor)
+  MainForm.ChartTools.cs  1.14: axe, imagine, mini-grafic
+  MainForm.Recipe.cs      1.15: lista de scrieri
+  MainForm.Identify.cs    1.15: identificarea FC43
+  MainForm.Wizard.cs      1.15: asistentul de conectare
+  MainForm.Groups.cs      1.16: grupuri pliabile
   ManualPages.cs          pagina din PDF a fiecarei sectiuni (pentru F1)
   Theme.cs                aspectul: culorile BlueNote (1.11), tabele, butoane, scalarea Windows (tema inchisa scoasa in 1.10.2),
                           AppForm = baza tuturor ferestrelor (primesc tema si scalarea la deschidere)

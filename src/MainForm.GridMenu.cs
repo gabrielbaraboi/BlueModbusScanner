@@ -33,12 +33,18 @@ namespace ModbusScanner
                 foreach (var t in SelectedTags()) if (t.RawText.Length > 0) sb.Append(t.RawText).Append(' ');
                 if (sb.Length > 0) SendToHex(sb.ToString().Trim());
             });
+            var miWhy = new ToolStripMenuItem("De ce nu merge?…", null, (s, e) => ShowWhy(null));
+            gridMenu.Items.Insert(0, miWhy);
             var miWrite = new ToolStripMenuItem("Scriere…", null, (s, e) => { var t = SelectedTag(); if (t != null && client != null) OpenWrite(t); }) { ShortcutKeyDisplayString = "Ctrl+Enter" };
             gridMenu.Items.Add(miWrite);
+            var miRecipe = new ToolStripMenuItem("Listă de scrieri cu rândurile selectate…", null, (s, e) => ShowRecipe(SelectedTags()));
+            gridMenu.Items.Add(miRecipe);
             var miToggle = new ToolStripMenuItem("Comută coil (ON ↔ OFF)", null, (s, e) => ToggleCoils());
             gridMenu.Items.Add(miToggle);
             var miReadNow = new ToolStripMenuItem("Citește acum rândurile selectate", null, (s, e) => ReadSelectedNow());
             gridMenu.Items.Add(miReadNow);
+            var miIdent = new ToolStripMenuItem("Identifică aparatul (FC43)…", null, (s, e) => IdentifySelected());
+            gridMenu.Items.Add(miIdent);
             var miPause = new ToolStripMenuItem("Pune pe pauză citirea", null, (s, e) => SetPaused(true));
             var miResume = new ToolStripMenuItem("Reia citirea", null, (s, e) => SetPaused(false));
             gridMenu.Items.Add(miPause); gridMenu.Items.Add(miResume);
@@ -50,6 +56,7 @@ namespace ModbusScanner
             gridMenu.Items.Add(new ToolStripSeparator());
             gridMenu.Items.Add(new ToolStripMenuItem("Șterge rândurile selectate", null, (s, e) => DeleteSelected()) { ShortcutKeyDisplayString = "Del" });
             gridMenu.Items.Add(new ToolStripSeparator());
+            gridMenu.Items.Add(BuildGroupMenu());   // 1.16
             // C3: valorile alese, cu cifre mari, într-o fereastră separată
             gridMenu.Items.Add(new ToolStripMenuItem("Afișaj mare (rândurile selectate)…", null, (s, e) => ShowBigDisplay()) { ShortcutKeyDisplayString = "F11" });
             // A12: alegerea coloanelor, găsită și fără click dreapta pe antet
@@ -68,8 +75,10 @@ namespace ModbusScanner
                 foreach (var t in sel) { if (t.Area == Area.Coil) anyCoil = true; if (t.Paused) anyPaused = true; else anyActive = true; }
                 miToggle.Visible = anyCoil;
                 miToggle.Enabled = client != null;
+                miIdent.Enabled = client != null && n > 0;
                 miReadNow.Enabled = client != null && n > 0;
                 miPause.Visible = anyActive; miResume.Visible = anyPaused;
+                miWhy.Visible = n >= 1 && sel[0].Error && !sel[0].Paused;
                 miFind.Enabled = n == 1 && !AreaInfo.IsBit(sel[0].Area);
                 FillDecodeMenu(miDecode, n == 1 ? sel[0] : null);
             };
@@ -96,7 +105,7 @@ namespace ModbusScanner
             foreach (var dc in cols)
             {
                 int c = dc.Index;
-                if (c == ColName || c == ColValue) continue;
+                if (c == ColName || c == ColValue || c == ColDiff) continue;   // „Față de instantaneu” apare singură
                 int col = c;
                 var it = new ToolStripMenuItem(c == ColChart ? "Grafic" : grid.Columns[c].HeaderText) { Checked = grid.Columns[c].Visible, CheckOnClick = true };
                 it.CheckedChanged += (s, e) => { grid.Columns[col].Visible = it.Checked; };
@@ -196,7 +205,7 @@ namespace ModbusScanner
         void DefaultGridWidths()
         {
             float k = DpiScale();
-            int[] w = { 66, 180, 48, 92, 62, 70, 90, 86, 0, 52, 70, 64, 160, 64, 90, 90, 110, 0, 150 };
+            int[] w = { 66, 180, 48, 92, 62, 70, 90, 86, 0, 52, 70, 64, 160, 64, 90, 90, 110, 0, 150, 90, 170, 110, 90 };
             for (int c = 0; c < w.Length && c < grid.Columns.Count; c++) if (w[c] > 0) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, (int)(w[c] * k));
             var f = grid.DefaultCellStyle.Font ?? grid.Font;
             grid.Columns[ColTime].Width = Math.Max((int)(72 * k), TextW("00:00:00", f));
@@ -227,7 +236,7 @@ namespace ModbusScanner
         void ApplyGridWidths(string csv, bool fromV17 = false, bool fromV18 = false, bool fromV184 = false)
         {
             var p = csv.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-            if (p.Length != (fromV17 ? ColFromV17.Length : fromV18 ? grid.Columns.Count - 2 : fromV184 ? grid.Columns.Count - 1 : grid.Columns.Count)) return;
+            if (p.Length != (fromV17 ? ColFromV17.Length : fromV18 ? ColCount5 - 2 : fromV184 ? ColCount5 - 1 : p.Length == ColCount5 ? ColCount5 : grid.Columns.Count)) return;
             for (int i = 0; i < p.Length; i++)
             {
                 int w, c = fromV17 ? ColFromV17[i] : fromV18 ? ColFromV18(i) : fromV184 ? ColFromV184(i) : i;

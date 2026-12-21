@@ -50,6 +50,7 @@ namespace ModbusScanner
         static readonly Color NavGroupActiveBack = Theme.BrandBlack;        // grupul activ: negru, text alb
         static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(190, 190, 190); } }   // chenarul grupului
         static readonly Color BadgeRed = Theme.BrandRed;
+        static readonly Color BadgeLimit = LimitColor;   // 1.13: valori în afara pragurilor
         static readonly Color BadgeGreen = Theme.BrandGreen;
         static readonly Color BadgeAmber = Theme.BrandCyan;   // căutare în curs
 
@@ -285,7 +286,9 @@ namespace ModbusScanner
             // Citire / scriere: câte rânduri nu răspund, cât merge citirea
             int errs = 0;
             if (poller.Running) lock (tagsLock) foreach (var t in tags) if (t.Error && !t.Paused) errs++;
-            SetNavBadge(0, errs > 0 ? errs.ToString(CultureInfo.InvariantCulture) : null, BadgeRed,
+            if (poller.Running && errs == 0 && limitsOut > 0)
+                SetNavBadge(0, limitsOut.ToString(CultureInfo.InvariantCulture), BadgeLimit, Ui.Count(limitsOut, "valoare în afara pragurilor", "valori în afara pragurilor"));
+            else SetNavBadge(0, errs > 0 ? errs.ToString(CultureInfo.InvariantCulture) : null, BadgeRed,
                 errs > 0 ? Ui.Count(errs, "rând nu răspunde", "rânduri nu răspund") : null);
             // Grafic: logarea în fișier merge
             SetNavBadge(1, logWriter != null ? "" : null, BadgeRed, logWriter != null ? "Logarea în fișier merge" : null);

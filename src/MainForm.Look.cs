@@ -104,6 +104,7 @@ namespace ModbusScanner
             if (t == null) return Color.Empty;
             if (t.Paused) return Theme.StatusOff;
             if (t.Error) return Theme.StatusErr;
+            if (Limits.State(t) != 0) return LimitColor;
             if (t.HasValue) return Theme.StatusOk;
             return Color.Empty;
         }
@@ -112,8 +113,8 @@ namespace ModbusScanner
         {
             if (e.RowIndex < 0 || e.RowIndex >= grid.Rows.Count) return;
             var t = grid.Rows[e.RowIndex].Tag as Tag;
-            if (t == null || !(t.Paused || t.Error)) return;
-            var col = t.Paused ? Theme.StatusOff : Theme.StatusErr;
+            if (t == null || !(t.Paused || t.Error || Limits.State(t) != 0)) return;
+            var col = RowStateColor(t);
             int x = e.RowBounds.Left;
             using (var b = new SolidBrush(col)) e.Graphics.FillRectangle(b, x, e.RowBounds.Top, Theme.S(4), e.RowBounds.Height - 1);
         }

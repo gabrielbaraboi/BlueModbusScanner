@@ -48,16 +48,19 @@ namespace ModbusScanner
             foreach (var w in new[] { new Item<int>(30, "30 secunde"), new Item<int>(60, "1 minut"), new Item<int>(300, "5 minute"), new Item<int>(900, "15 minute"), new Item<int>(3600, "1 oră"), new Item<int>(4 * 3600, "4 ore"), new Item<int>(12 * 3600, "12 ore") })
                 cbWindow.Items.Add(w);
             cbWindow.SelectedIndex = 1;
-            cbWindow.SelectedIndexChanged += (s, e) => { chart.Window = TimeSpan.FromSeconds(Ui.Get<int>(cbWindow)); chart.Invalidate(); };
+            cbWindow.SelectedIndexChanged += (s, e) => { chart.Window = TimeSpan.FromSeconds(Ui.Get<int>(cbWindow)); chart.ResetView(); };
             fc.Controls.Add(cbWindow);
             chkPause = new CheckBox { Text = "Pauză (îngheață graficul)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             chkPause.CheckedChanged += (s, e) => chart.SetPaused(chkPause.Checked);
             fc.Controls.Add(chkPause);
+            BuildChartTools(fc);   // 1.14
             var bClear = new Button { Text = "Golește graficul", AutoSize = true };
-            bClear.Click += (s, e) => { foreach (var se in chart.Series) { se.T.Clear(); se.V.Clear(); } chart.Invalidate(); };
+            bClear.Click += (s, e) => { foreach (var se in chart.Series) { se.T.Clear(); se.V.Clear(); } chart.ResetView(); };
             fc.Controls.Add(bClear);
-            fc.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(225, 0), Margin = new Padding(3, 8, 3, 0),
-                Text = "Seriile = registrele bifate la „Grafic” în tab-ul Citire / scriere. Mouse-ul peste grafic arată valorile la momentul respectiv." });
+            var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(225, 0), Margin = new Padding(3, 8, 3, 0),
+                Text = "Rotița = zoom, tras cu mouse-ul = derulare, dublu-click = live. Click pe o serie din legendă = pe cealaltă axă." };
+            new ToolTip { AutoPopDelay = 15000 }.SetToolTip(hint, "Seriile sunt registrele bifate la „Grafic” în tab-ul Citire / scriere.\nMouse-ul peste grafic arată valorile la momentul respectiv.");
+            fc.Controls.Add(hint);
             side.Controls.Add(gChart);
 
             var gLog = new GroupBox { Text = "Logare CSV", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(245, 0), Padding = new Padding(6), Margin = new Padding(3, 10, 3, 3) };
@@ -111,6 +114,7 @@ namespace ModbusScanner
                 if (!seriesByTag.TryGetValue(t, out s)) { s = new Series(); seriesByTag[t] = s; }
                 s.Name = t.DisplayName + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " [" + t.Unit + "]" : "");
                 s.Color = ChartPanel.ColorFor(i++);
+                s.Unit = IsEnumUnit(t.Unit) ? "" : t.Unit; s.Right = t.ChartRight; s.Owner = t;
                 chart.Series.Add(s);
             }
             chart.Invalidate();

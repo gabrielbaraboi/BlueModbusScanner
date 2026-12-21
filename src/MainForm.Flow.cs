@@ -65,7 +65,9 @@ namespace ModbusScanner
             bPaste.Click += (s, e) => PasteFromClipboard();
             var bFind = new Button { Text = "Caută dispozitive", AutoSize = true, UseVisualStyleBackColor = true };
             bFind.Click += (s, e) => tabs.SelectedIndex = 2;
-            row.Controls.Add(bAdd); row.Controls.Add(bOpen); row.Controls.Add(bPaste); row.Controls.Add(bFind);
+            var bWiz = new Button { Text = "Asistent de conectare", AutoSize = true, UseVisualStyleBackColor = true };
+            bWiz.Click += (s, e) => ShowWizard();
+            row.Controls.Add(bWiz); row.Controls.Add(bAdd); row.Controls.Add(bOpen); row.Controls.Add(bPaste); row.Controls.Add(bFind);
             var hint = new Label { Text = "Lista se salvează singură; o regăsești la următoarea pornire.", AutoSize = true, ForeColor = Ui.Muted, Location = new Point(2, 104) };
             emptyPanel.Controls.Add(title); emptyPanel.Controls.Add(sub); emptyPanel.Controls.Add(row); emptyPanel.Controls.Add(hint);
             grid.Controls.Add(emptyPanel);
@@ -212,7 +214,7 @@ namespace ModbusScanner
         {
             if (grid.Rows.Count == 0) { Notify("Lista e goală – adaugă întâi registre.", Lv.Info, false); return; }
             if (SelectedTags().Count == 0 && grid.CurrentRow == null)
-                foreach (DataGridViewRow r in grid.Rows) if (r.Visible) { grid.CurrentCell = r.Cells[ColName]; r.Selected = true; break; }
+                foreach (DataGridViewRow r in grid.Rows) if (r.Visible && r.Tag is ModbusScanner.Tag) { grid.CurrentCell = r.Cells[ColName]; r.Selected = true; break; }
             gridMenu.Show(anchor, new Point(0, anchor.Height));
         }
 

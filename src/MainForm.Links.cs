@@ -254,6 +254,8 @@ namespace ModbusScanner
                 }
                 m.Items.Add(name); m.Items.Add(del);
             }
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Asistent de conectare…", null, (s, e) => ShowWizard());   // 1.15
             m.Closed += (s, e) => BeginInvoke((Action)(() => m.Dispose()));
             m.Show(btnRecent, new Point(0, btnRecent.Height));
         }

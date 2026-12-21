@@ -146,6 +146,8 @@ namespace ModbusScanner
                             if (off != 0) score += 1.5 + Math.Abs(off);
                             score += scale == 1 ? 0 : scale == 0.1 ? 0.5 : scale == 0.01 ? 0.7 : scale == 0.001 ? 0.9 : 2;
                             score += type == DataType.Float32 ? 0 : n == 1 ? 0.3 : n == 2 ? 0.7 : isFloat ? 0.4 : 1.4;
+                            // un float CDAB urmat de un registru gol seamănă cu un ABCD „tăiat”, decalat cu 1 (231,7 → 231)
+                            if (type == DataType.Float32 && (raw[0] == 0 || raw[1] == 0) && diff > 1e-6) score += 3;
                             int oi = (int)order;
                             score += n == 1 ? (oi == (int)WordOrder.ABCD ? 0 : 1.5) : oi == (int)WordOrder.ABCD ? 0 : oi == (int)WordOrder.CDAB ? 0.1 : 0.8;
                             res.Add(new TypeGuess { Address = first + i, Type = type, Order = order, Scale = scale, Value = v, Text = txt, Diff = diff, Score = score, Raw = raw });

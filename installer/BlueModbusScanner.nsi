@@ -1,13 +1,13 @@
 ; Installer BlueModbus Scanner (NSIS 3, Unicode)
 ; Instalare per-utilizator: nu cere drepturi de administrator.
-; Compilare:  makensis -DVERSION=1.12.1 BlueModbusScanner.nsi
+; Compilare:  makensis -DVERSION=1.16.0 BlueModbusScanner.nsi
 
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.12.1"
+  !define VERSION "1.16.0"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\src"

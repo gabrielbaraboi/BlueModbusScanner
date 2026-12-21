@@ -23,6 +23,9 @@ namespace ModbusScanner
         public double Offset;        // B7: valoare = brut × Scale + Offset
         public string Range = "";    // B7: domeniul din care vin Scale și Offset, „brutMin;brutMax;valMin;valMax” (gol = doar factor)
         public int IntervalMs;       // C1: cât de des se citește rândul; 0 = la fiecare ciclu (intervalul principal)
+        public double LimLo = double.NaN, LimHi = double.NaN;   // 1.13: praguri (domeniul normal)
+        public bool ChartRight;      // 1.14: pe grafic, pe axa din dreapta
+        public string Group = "";    // 1.16: grupul pliabil din tabel
         public DateTime LastPoll = DateTime.MinValue;   // C1: ultima dată când a intrat într-un ciclu (nu se salvează)
 
 
@@ -36,6 +39,9 @@ namespace ModbusScanner
         public double Min = double.NaN, Max = double.NaN;   // de la pornire / ultima resetare
         public DateTime Changed;    // când s-a schimbat ultima dată valoarea
         public int RespMs = -1;     // cât a durat cererea care l-a citit
+        public int LimTold; public DateTime LimSince;       // 1.13: depășirea anunțată (−1 / 1) și de când
+        public readonly List<double> Spark = new List<double>();   // 1.14: ultimele valori, pentru mini-grafic
+        public const int SparkMax = 60;
 
         public int Words { get { return AreaInfo.IsBit(Area) ? 1 : Codec.Words(Type); } }
         public int End { get { return Address + Words - 1; } }
@@ -50,6 +56,7 @@ namespace ModbusScanner
         {
             ValueText = ""; RawText = ""; Status = ""; Value = double.NaN; HasValue = false; Error = false; Solo = false;
             Raw = null; Min = Max = double.NaN; Changed = DateTime.MinValue; RespMs = -1; LastPoll = DateTime.MinValue;
+            LimTold = 0; Spark.Clear();
         }
 
         public void ResetMinMax() { Min = Max = HasValue && !Error ? Value : double.NaN; }
@@ -59,6 +66,7 @@ namespace ModbusScanner
         {
             Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
             Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals; Offset = o.Offset; Range = o.Range; IntervalMs = o.IntervalMs;
+            LimLo = o.LimLo; LimHi = o.LimHi; ChartRight = o.ChartRight; Group = o.Group;
         }
 
         public Tag CloneDef() { var t = new Tag(); t.CopyDefFrom(this); return t; }
@@ -107,50 +115,65 @@ namespace ModbusScanner
         {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
-            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu\tInterval");
+            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu\tInterval\tPraguri\tAxa\tGrup");
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
-                sb.Append(Clean(t.Name)).Append('\t').Append(t.Slave).Append('\t').Append((int)t.Area).Append('\t')
+                sb.Append(t.Name.StartsWith("#") ? " " : "").Append(Clean(t.Name)).Append('\t').Append(t.Slave)   // un nume cu # în față nu e comentariu
+                 .Append('\t').Append((int)t.Area).Append('\t')
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
-                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).Append('\t').Append(Clean(t.Range)).Append('\t').Append(t.IntervalMs > 0 ? t.IntervalMs.ToString(ci) : "").AppendLine();
+                  .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).Append('\t').Append(Clean(t.Range)).Append('\t').Append(t.IntervalMs > 0 ? t.IntervalMs.ToString(ci) : "")
+                  .Append('\t').Append(LimText(t.LimLo)).Append(Limits.Has(t) ? ";" : "").Append(LimText(t.LimHi)).Append('\t').Append(t.ChartRight ? "D" : "").Append('\t').Append(Clean(t.Group)).AppendLine();
             }
             return sb.ToString();
         }
 
-        static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '); }
+        static string LimText(double v) { return double.IsNaN(v) ? "" : v.ToString("R", CultureInfo.InvariantCulture); }
+
+        internal static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '); }
 
         public static List<Tag> Load(string path)
         {
             var list = new List<Tag>();
-            var ci = CultureInfo.InvariantCulture;
-            foreach (var line in File.ReadAllLines(path))
-            {
-                if (line.Length == 0 || line[0] == '#') continue;
-                var f = line.Split(new[] { '\t' });
-                if (f.Length < 5) continue;
-                var t = new Tag();
-                t.Name = f[0];
-                byte b; int i; double d; DataType dt;
-                if (byte.TryParse(f[1], out b)) t.Slave = b;
-                if (int.TryParse(f[2], out i) && Enum.IsDefined(typeof(Area), i)) t.Area = (Area)i;
-                if (int.TryParse(f[3], out i) && i >= 0 && i <= 65535) t.Address = i; else continue;
-                if (Codec.TryParseType(f[4], out dt)) t.Type = dt;
-                if (f.Length > 5)
-                    foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) if (o.ToString() == f[5]) t.Order = o;
-                if (f.Length > 6 && double.TryParse(f[6], NumberStyles.Float, ci, out d) && d != 0) t.Scale = d;
-                if (f.Length > 7) t.Chart = f[7] == "1";
-                if (f.Length > 8) t.Unit = f[8].Trim();
-                if (f.Length > 9) t.Paused = f[9] == "1";
-                if (f.Length > 10 && int.TryParse(f[10], out i) && i >= 0 && i <= 6) t.Decimals = i;
-                if (f.Length > 11 && f[11].Trim().Length > 0) Scaling.ApplyRange(t, f[11].Trim());
-                if (f.Length > 12 && int.TryParse(f[12], out i) && i > 0) t.IntervalMs = i;
-                if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
-                else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
-                list.Add(t);
-            }
+            foreach (var line in File.ReadAllLines(path)) { var t = ParseLine(line); if (t != null) list.Add(t); }
             return list;
+        }
+
+        // un rând din fișier; null = comentariu sau rând greșit
+        internal static Tag ParseLine(string line)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            if (line.Length == 0 || line[0] == '#') return null;
+            var f = line.Split(new[] { '\t' });
+            if (f.Length < 5) return null;
+            var t = new Tag();
+            t.Name = f[0].StartsWith(" #") ? f[0].Substring(1) : f[0];
+            byte b; int i; double d; DataType dt;
+            if (byte.TryParse(f[1], out b)) t.Slave = b;
+            if (int.TryParse(f[2], out i) && Enum.IsDefined(typeof(Area), i)) t.Area = (Area)i;
+            if (int.TryParse(f[3], out i) && i >= 0 && i <= 65535) t.Address = i; else return null;
+            if (Codec.TryParseType(f[4], out dt)) t.Type = dt;
+            if (f.Length > 5)
+                foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) if (o.ToString() == f[5]) t.Order = o;
+            if (f.Length > 6 && double.TryParse(f[6], NumberStyles.Float, ci, out d) && d != 0) t.Scale = d;
+            if (f.Length > 7) t.Chart = f[7] == "1";
+            if (f.Length > 8) t.Unit = f[8].Trim();
+            if (f.Length > 9) t.Paused = f[9] == "1";
+            if (f.Length > 10 && int.TryParse(f[10], out i) && i >= 0 && i <= 6) t.Decimals = i;
+            if (f.Length > 11 && f[11].Trim().Length > 0) Scaling.ApplyRange(t, f[11].Trim());
+            if (f.Length > 12 && int.TryParse(f[12], out i) && i > 0) t.IntervalMs = i;
+            if (f.Length > 13 && f[13].IndexOf(';') >= 0)
+            {
+                var p = f[13].Split(';');
+                if (double.TryParse(p[0], NumberStyles.Float, ci, out d)) t.LimLo = d;
+                if (double.TryParse(p[1], NumberStyles.Float, ci, out d)) t.LimHi = d;
+            }
+            if (f.Length > 14) t.ChartRight = f[14].Trim() == "D";
+            if (f.Length > 15) t.Group = f[15].Trim();
+            if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
+            else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
+            return t;
         }
     }
 

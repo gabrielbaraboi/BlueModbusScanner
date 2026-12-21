@@ -21,7 +21,7 @@ namespace ModbusScanner
 
         // ---------- filtru ----------
 
-        bool FilterActive { get { return (tbFilter != null && tbFilter.Text.Trim().Length > 0) || (chkOnlyErr != null && chkOnlyErr.Checked); } }
+        bool FilterActive { get { return (snap != null && snapOnlyChanged) || (tbFilter != null && tbFilter.Text.Trim().Length > 0) || (chkOnlyErr != null && chkOnlyErr.Checked); } }
 
         // fără diacritice, litere mici
         static string Norm(string s)
@@ -37,12 +37,13 @@ namespace ModbusScanner
         {
             var plc = Plc.Label(Plc.Get(AddrSync.PlcIndex), t.Area, t.Address);
             return Norm(t.DisplayName + " | id" + t.Slave + " @" + t.Slave + " | " + AreaInfo.Short(t.Area) + " | " + t.Address + " | " + Ui.Modicon(t.Area, t.Address)
-                + " | 0x" + t.Address.ToString("X4") + " | " + Codec.Name(t.Type) + " | " + t.Unit + " | " + plc + " | " + (t.Paused ? "pauza" : t.Status));
+                + " | 0x" + t.Address.ToString("X4") + " | " + Codec.Name(t.Type) + " | " + t.Unit + " | " + plc + " | " + (t.Paused ? "pauza" : t.Status) + (t.Group.Length > 0 ? " | " + t.Group : "") + (Limits.State(t) != 0 ? " | praguri " + Limits.StateText(t) : ""));
         }
 
         bool Matches(Tag t, string[] words)
         {
             if (chkOnlyErr.Checked && !(t.Error && !t.Paused)) return false;
+            if (snap != null && snapOnlyChanged && !SnapChanged(t)) return false;
             if (words.Length == 0) return true;
             var h = Haystack(t);
             foreach (var w in words)
@@ -62,14 +63,17 @@ namespace ModbusScanner
             bool any = FilterActive;
             // rândul curent nu poate fi ascuns: îl mutăm întâi
             var cur = grid.CurrentRow;
-            if (cur != null && any && !Matches(cur.Tag as Tag ?? new Tag(), words)) { try { grid.CurrentCell = null; } catch { } }
+            var ct = cur != null ? cur.Tag as Tag : null;
+            if (cur != null && (ct != null ? (any && !Matches(ct, words)) || (!any && IsCollapsed(GroupKey(ct))) : any)) { try { grid.CurrentCell = null; } catch { } }
             fillingGrid = true;
             try
             {
                 foreach (DataGridViewRow r in grid.Rows)
                 {
                     var t = r.Tag as Tag;
-                    bool vis = !any || (t != null && Matches(t, words));
+                    var gh = r.Tag as GroupHead;
+                    // cu filtru se văd toate potrivirile, și din grupurile strânse; un cap de grup rămâne dacă are ce arăta
+                    bool vis = gh != null ? !any || gh.Tags.Exists(x => Matches(x, words)) : any ? t != null && Matches(t, words) : t == null || !IsCollapsed(GroupKey(t));
                     if (r.Visible != vis)
                     {
                         if (!vis && r.Selected) r.Selected = false;
@@ -85,7 +89,9 @@ namespace ModbusScanner
         List<Tag> VisibleTags()
         {
             var l = new List<Tag>();
-            foreach (DataGridViewRow r in grid.Rows) { var t = r.Tag as Tag; if (t != null && r.Visible) l.Add(t); }
+            // rândurile din grupurile strânse contează ca afișate: doar filtrul scoate din listă
+            var words = Norm(tbFilter.Text).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (DataGridViewRow r in grid.Rows) { var t = r.Tag as Tag; if (t != null && (!FilterActive || Matches(t, words))) l.Add(t); }
             return l;
         }
 
@@ -107,19 +113,21 @@ namespace ModbusScanner
             if (dead.Length > 0) parts.Add("⚠ " + dead);
             if (FilterActive)
             {
-                int vis = 0, all = grid.Rows.Count;
-                foreach (DataGridViewRow r in grid.Rows) if (r.Visible) vis++;
+                int vis = 0, all = 0;
+                foreach (DataGridViewRow r in grid.Rows) if (r.Tag is ModbusScanner.Tag) { all++; if (r.Visible) vis++; }
                 parts.Add("Filtru: " + vis + " din " + all + " rânduri");
             }
             int paused = 0;
             lock (tagsLock) foreach (var t in tags) if (t.Paused) paused++;
+            if (snap != null) parts.Add(SnapChangedCount() + " schimbate față de " + snapTime.ToString("HH:mm:ss"));
+            if (limitsOut > 0) parts.Add("⚠ " + limitsOut + " în afara pragurilor");
             if (paused > 0) parts.Add("⏸ " + paused + " pe pauză");
             var text = string.Join("  •  ", parts.ToArray());
             if (lblCycle.Text != text) lblCycle.Text = text;
             var c = dead.Length > 0 ? Color.FromArgb(176, 82, 0) : Ui.Muted;
             if (lblCycle.ForeColor != c) lblCycle.ForeColor = c;
             // „doar cu erori”: rândurile intră / ies din listă pe măsură ce apar / dispar erorile
-            if (chkOnlyErr != null && chkOnlyErr.Checked && ++filterTick % 4 == 0 && !grid.IsCurrentCellInEditMode) ApplyFilter();
+            if (chkOnlyErr != null && (chkOnlyErr.Checked || (snap != null && snapOnlyChanged)) && ++filterTick % 4 == 0 && !grid.IsCurrentCellInEditMode) ApplyFilter();
         }
 
         // ---------- conexiunea: pierdută / revenită ----------

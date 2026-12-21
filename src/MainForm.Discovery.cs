@@ -146,7 +146,10 @@ namespace ModbusScanner
             new ToolTip().SetToolTip(bCopyOnly, "Doar copiază setările în bara Conexiune, fără să conecteze (ca în versiunile vechi).");
             var bClr = new Button { Text = "Golește lista", AutoSize = true };
             bClr.Click += (s, e) => gridScan.Rows.Clear();
-            bottom.Controls.Add(btnUseHit); bottom.Controls.Add(bCopyOnly); bottom.Controls.Add(bClr);
+            var bIdent = new Button { Text = "Identifică", AutoSize = true };
+            bIdent.Click += (s, e) => IdentifyHit();
+            new ToolTip().SetToolTip(bIdent, "Citește producătorul, modelul și versiunea (FC43). Merge doar la aparatele care suportă funcția.");
+            bottom.Controls.Add(btnUseHit); bottom.Controls.Add(bCopyOnly); bottom.Controls.Add(bIdent); bottom.Controls.Add(bClr);
             bottom.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(10, 7, 0, 0), Text = "Dublu-click pe un rezultat = folosește și conectează." });
             right.Controls.Add(bottom, 0, 2);
 

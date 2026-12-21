@@ -196,6 +196,23 @@ namespace ModbusScanner
             }
         }
 
+        // răspunsul FC43 / 0E: antet de 6 octeți, apoi obiecte (id, lungime, text); întoarce lungimea cadrului cu CRC
+        int ReadMei(byte[] resp)
+        {
+            ReadExact(resp, 2, 6, 2);
+            int pos = 8;
+            for (int i = 0; i < resp[7]; i++)
+            {
+                if (pos + 4 > resp.Length) throw new IOException("Răspuns de identificare prea lung");
+                ReadExact(resp, pos, 2, pos);
+                int len = resp[pos + 1];
+                if (pos + 2 + len + 2 > resp.Length) throw new IOException("Răspuns de identificare prea lung");
+                ReadExact(resp, pos + 2, len, pos + 2);
+                pos += 2 + len;
+            }
+            return pos + 2;
+        }
+
         public override byte[] Transact(byte unit, byte[] pdu)
         {
             EnsureOpen();
@@ -226,12 +243,13 @@ namespace ModbusScanner
                     total = 3 + resp[2] + 2;
                 }
                 else if (fc == 5 || fc == 6 || fc == 15 || fc == 16) total = 8;
+                else if (fc == 0x2B) total = ReadMei(resp);   // 1.15: identificare – lungimea se află pe măsură ce vine
                 else
                 {
                     OnTraffic(false, resp, 2, "funcție necunoscută");
                     throw new IOException("Răspuns cu funcție necunoscută " + fc.ToString("X2"));
                 }
-                int have = (fc >= 1 && fc <= 4 && (fc & 0x80) == 0) ? 3 : 2;
+                int have = (fc >= 1 && fc <= 4 && (fc & 0x80) == 0) ? 3 : fc == 0x2B ? total - 2 : 2;
                 ReadExact(resp, have, total - have, have);
 
                 ushort rc = Crc16.Compute(resp, 0, total - 2);
@@ -551,6 +569,35 @@ namespace ModbusScanner
             if (r.Length < 2 || r[1] != count * 2 || r.Length < 2 + count * 2) throw new IOException("Răspuns cu număr greșit de octeți");
             var res = new ushort[count];
             for (int i = 0; i < count; i++) res[i] = (ushort)((r[2 + 2 * i] << 8) | r[3 + 2 * i]);
+            return res;
+        }
+
+        // 1.15: FC43 / 14 „Read Device Identification”: 0 = producător, 1 = cod, 2 = versiune, 3 = site, 4 = produs, 5 = model, 6 = aplicație
+        public SortedDictionary<int, string> ReadDeviceId(byte unit)
+        {
+            try { return ReadDeviceId(unit, 2); }
+            catch (ModbusException ex) { if (ex.Code != 3 && ex.Code != 2) throw; return ReadDeviceId(unit, 1); }   // doar datele de bază
+        }
+
+        SortedDictionary<int, string> ReadDeviceId(byte unit, byte level)
+        {
+            var res = new SortedDictionary<int, string>();
+            byte next = 0;
+            for (int turn = 0; turn < 10; turn++)
+            {
+                var r = Do(unit, new byte[] { 0x2B, 0x0E, level, next });
+                if (r.Length < 7 || r[1] != 0x0E) throw new IOException("Răspuns de identificare greșit");
+                int pos = 7;
+                for (int i = 0; i < r[6] && pos + 2 <= r.Length; i++)
+                {
+                    int id = r[pos], len = r[pos + 1];
+                    if (pos + 2 + len > r.Length) throw new IOException("Răspuns de identificare tăiat");
+                    res[id] = Encoding.UTF8.GetString(r, pos + 2, len).Trim('\0', ' ');
+                    pos += 2 + len;
+                }
+                if (r[4] != 0xFF || r[5] <= next) break;
+                next = r[5];
+            }
             return res;
         }
 
