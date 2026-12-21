@@ -497,6 +497,12 @@ namespace ModbusScanner
                 }
                 if (data.Length == 0) return;
             }
+            if (ReadOnlyMode && IsModbusWrite(data))
+            {
+                TermEnqueue(new TermEvt { Kind = 3, Text = "Nu am trimis: e un cadru Modbus de scriere, iar „Doar citire” e bifat în Citire / scriere.", Time = DateTime.Now });
+                WriteRefused();
+                return;
+            }
             string target = null;
             if (termLink is TcpServerLink && chkTToSel.Checked)
             {

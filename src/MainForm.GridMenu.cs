@@ -18,6 +18,8 @@ namespace ModbusScanner
             gridMenu.Items.Add(new ToolStripSeparator());
             var miDecode = new ToolStripMenuItem("Interpretează valoarea citită");
             gridMenu.Items.Add(miDecode);
+            var miFind = new ToolStripMenuItem("Găsește tipul după valoare…", null, (s, e) => ShowTypeFinder());
+            gridMenu.Items.Add(miFind);
             gridMenu.Items.Add(new ToolStripSeparator());
             gridMenu.Items.Add("Copiază brut (HEX)", null, (s, e) => CopyTags(t => t.RawText));
             gridMenu.Items.Add("Copiază valoarea", null, (s, e) => CopyTags(t => t.HasValue ? t.ValueText : ""));
@@ -68,6 +70,7 @@ namespace ModbusScanner
                 miToggle.Enabled = client != null;
                 miReadNow.Enabled = client != null && n > 0;
                 miPause.Visible = anyActive; miResume.Visible = anyPaused;
+                miFind.Enabled = n == 1 && !AreaInfo.IsBit(sel[0].Area);
                 FillDecodeMenu(miDecode, n == 1 ? sel[0] : null);
             };
             grid.ContextMenuStrip = gridMenu;

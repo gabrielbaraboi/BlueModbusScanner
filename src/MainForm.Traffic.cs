@@ -39,7 +39,10 @@ namespace ModbusScanner
             bCopy.Click += (s, e) => { if (tbTraffic.TextLength > 0) try { Clipboard.SetText(tbTraffic.Text); } catch { } };
             var bReset = new Button { Text = "Reset statistici", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             bReset.Click += (s, e) => { if (client != null) client.Stats.Reset(); RefreshStats(); };
-            bar.Controls.Add(chkTraffic); bar.Controls.Add(chkTrafficPause); bar.Controls.Add(chkTrafficDecode); bar.Controls.Add(bClear); bar.Controls.Add(bParse); bar.Controls.Add(bCopy); bar.Controls.Add(bReset);
+            var bTest = new Button { Text = "Test de linie…", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+            bTest.Click += (s, e) => ShowLineTest();
+            new ToolTip().SetToolTip(bTest, "Citește de sute de ori același registru și spune cât de bună e linia: erori, timpi, cauza probabilă.");
+            bar.Controls.Add(chkTraffic); bar.Controls.Add(chkTrafficPause); bar.Controls.Add(chkTrafficDecode); bar.Controls.Add(bClear); bar.Controls.Add(bParse); bar.Controls.Add(bCopy); bar.Controls.Add(bReset); bar.Controls.Add(bTest);
             t.Controls.Add(bar, 0, 0);
 
             tbTraffic = new TextBox

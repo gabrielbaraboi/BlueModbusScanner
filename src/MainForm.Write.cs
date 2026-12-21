@@ -31,6 +31,7 @@ namespace ModbusScanner
 
         void WriteInline(List<Tag> targets, string text)
         {
+            if (WriteRefused()) return;
             if (client == null) { Notify("Conectează-te ca să scrii o valoare.", Lv.Warn, false); return; }
             text = (text ?? "").Trim();
             if (text.Length == 0) return;
@@ -64,6 +65,7 @@ namespace ModbusScanner
 
         void ToggleCoils()
         {
+            if (WriteRefused()) return;
             if (client == null) return;
             var ops = new List<WriteOp>();
             foreach (var t in SelectedTags())
@@ -78,6 +80,7 @@ namespace ModbusScanner
 
         void RunWrites(List<WriteOp> ops)
         {
+            if (WriteRefused()) return;
             if (confirmWrites)
             {
                 bool dontAsk;

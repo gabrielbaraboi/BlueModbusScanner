@@ -69,7 +69,7 @@ namespace ModbusScanner
             root.Controls.Add(top, 0, 0);
             root.SetColumnSpan(top, 2);   // „Despre” e acum „?” în capătul navigării
             KeyPreview = true;
-            KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowAbout(); } };
+            KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowManual(tabs.SelectedIndex); } };
 
             tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
             tabs.TabPages.Add(BuildReadTab());
@@ -429,6 +429,7 @@ namespace ModbusScanner
             bar.Controls.Add(bOpen); bar.Controls.Add(bSave); bar.Controls.Add(bImpExp);
             var lSearch = Lbl("🔍"); lSearch.Margin = new Padding(0, 7, 0, 0);
             bar2.Controls.Add(lSearch); bar2.Controls.Add(tbFilter); bar2.Controls.Add(bClear); bar2.Controls.Add(chkOnlyErr);
+            BuildReadOnlyToggle(bar2);   // 1.12
             // B9: opțiunile de citire, schimbate rar, stau într-un meniu; în bară rămâne doar rezumatul lor
             btnReadOpts = new Button { Text = "⚙ Citire ▾", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             btnReadOpts.Click += (s, e) => ShowReadOptions();
@@ -990,6 +991,7 @@ namespace ModbusScanner
 
         void OpenWrite(Tag t)
         {
+            if (WriteRefused()) return;
             using (var d = new WriteDialog(() => client, t, lastSlave))
             {
                 d.ConnText = connDescription;
@@ -1117,6 +1119,7 @@ namespace ModbusScanner
                 SaveBigSettings(d);
                 SaveNavSettings(d);
                 SaveLookSettings(d);
+                SaveAssistSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1166,6 +1169,7 @@ namespace ModbusScanner
             LoadLinkSettings(d);
             LoadBigSettings(d);
             LoadNavSettings(d);
+            LoadAssistSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

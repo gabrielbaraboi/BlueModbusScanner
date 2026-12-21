@@ -124,7 +124,9 @@ namespace ModbusScanner
                 var bClose = new Button { Text = "Închide", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
                 bClose.Click += (s, e) => Close();
                 CancelButton = bClose;
-                bar.Controls.Add(bReset); bar.Controls.Add(bCopy); bar.Controls.Add(bClose);
+                var bTest = new Button { Text = "Test de linie…", AutoSize = true };
+                bTest.Click += (s, e) => main.ShowLineTest();
+                bar.Controls.Add(bTest); bar.Controls.Add(bReset); bar.Controls.Add(bCopy); bar.Controls.Add(bClose);
                 t.Controls.Add(bar, 0, 2);
                 Controls.Add(t);
                 timer = new Timer { Interval = 1000 };

@@ -132,6 +132,7 @@ namespace ModbusScanner
             if (Program.Window > 1) t += "  (fereastra " + Program.Window + ")";
             if (currentTemplate.Length > 0) t += "  —  " + currentTemplate + (ListDirty ? " *" : "");
             if (Connected && connDescription.Length > 0) t += "  —  " + connDescription;
+            if (ReadOnlyMode) t += "  —  DOAR CITIRE";
             if (Text != t) Text = t;
         }
 

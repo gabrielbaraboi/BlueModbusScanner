@@ -1,5 +1,13 @@
 # Istoricul versiunilor
 
+## 1.12.0 – 21 decembrie 2026
+
+- „Doar citire”, bifa de lângă filtru: nicio scriere nu pleacă din program, nici din tabel, nici din fereastra Scriere, nici cadre Modbus de scriere din Terminal. Un lacăt se vede pe orice tab.
+- „Găsește tipul după valoare…”: scrii ce arată afișajul aparatului, programul arată tipul, ordinea, scala și adresa care se potrivesc.
+- „Test de linie…”: sute de citiri una după alta, erori, timpi și cauza probabilă. Se deschide din Trafic și din Statistici pe slave ID.
+- F1 deschide manualul la secțiunea tab-ului deschis; Despre rămâne pe „?”.
+- Iconița programului e în culorile BlueNote.
+
 ## 1.11.0 – 20 decembrie 2026
 
 - Culorile programului urmează cromatica BlueNote: cyan #00b6ed, verde #95c11e, roșu #e30413 și negru.

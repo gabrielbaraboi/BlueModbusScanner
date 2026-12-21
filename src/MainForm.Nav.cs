@@ -11,7 +11,7 @@ namespace ModbusScanner
     //  - grupuri în casete cu chenar: LUCRU · CĂUTARE · DIAGNOZĂ · SIMULARE, iar UNELTE (Parser, HEX) în dreapta;
     //  - grupul tab-ului deschis are chenar albastru, mai gros;
     //  - fiecare tab are pictogramă și un semn de activitate (Terminal conectat, Slave pornit, logare, căutare, erori);
-    //  - în dreapta: starea conexiunii principale (click = Citire / scriere) și „?” (Despre, F1);
+    //  - în dreapta: starea conexiunii principale (click = Citire / scriere) și „?” (Despre);
     //  - orice tab în afară de Citire / scriere se poate muta într-o fereastră separată (click dreapta pe tab).
     public partial class MainForm
     {
@@ -88,7 +88,7 @@ namespace ModbusScanner
                 Font = new Font(Font, FontStyle.Bold), Cursor = Cursors.Hand, UseVisualStyleBackColor = false
             };
             btnNavHelp.Click += (s, e) => ShowAbout();
-            navTip.SetToolTip(btnNavHelp, "Despre: versiunea, autorul, manualul (F1)");
+            navTip.SetToolTip(btnNavHelp, "Despre: versiunea, autorul, manualul. F1 = manualul, la secțiunea tab-ului deschis");
             navRight.Controls.Add(btnNavHelp);
             Theme.Skip(nav); Theme.NoScale(nav);   // navigarea își ia singură culorile și mărimile
             ApplyNavTheme();
@@ -251,6 +251,12 @@ namespace ModbusScanner
         // scurt, ca să încapă lângă tab-uri: „● 192.168.5.143:502 · 12 / 12 OK · 38 ms”, „○ COM5 19200 8E1 · citirea oprită”
         string NavStatusText(out Color col)
         {
+            if (ReadOnlyMode) return "🔒 " + NavStatusCore(out col);
+            return NavStatusCore(out col);
+        }
+
+        string NavStatusCore(out Color col)
+        {
             if (!Connected) { col = Ui.Muted; return "○ Neconectat"; }
             col = lblConn.ForeColor;
             string where = connDescription.StartsWith("TCP ") ? connDescription.Substring(4) : connDescription;
@@ -391,6 +397,8 @@ namespace ModbusScanner
             detachedForms[idx] = f; detachPlaceholders[idx] = ph;
             f.ResizeEnd += (s, e) => { if (f.WindowState == FormWindowState.Normal) detachBounds[idx] = f.Bounds; };
             f.Move += (s, e) => { if (f.WindowState == FormWindowState.Normal && f.Visible) detachBounds[idx] = f.Bounds; };
+            f.KeyPreview = true;
+            f.KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowManual(idx); } };
             f.FormClosing += (s, e) => { if (!e.Cancel) ReattachTab(idx, moved, row); };
             var nb = NavButtonFor(idx); if (nb != null) nb.Detached = true;
             UpdateConnBarMode();

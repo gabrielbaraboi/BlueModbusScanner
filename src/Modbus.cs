@@ -554,11 +554,16 @@ namespace ModbusScanner
             return res;
         }
 
-        public void WriteCoil(byte unit, int addr, bool on) { Do(unit, Req(5, addr, on ? 0xFF00 : 0)); }
-        public void WriteReg(byte unit, int addr, ushort v) { Do(unit, Req(6, addr, v)); }
+        // 1.12: „Doar citire” – bifat, nicio cerere de scriere nu ajunge la transport
+        public static volatile bool WritesBlocked;
+        static void CheckWrite() { if (WritesBlocked) throw new InvalidOperationException("„Doar citire” e bifat – nu s-a trimis nimic"); }
+
+        public void WriteCoil(byte unit, int addr, bool on) { CheckWrite(); Do(unit, Req(5, addr, on ? 0xFF00 : 0)); }
+        public void WriteReg(byte unit, int addr, ushort v) { CheckWrite(); Do(unit, Req(6, addr, v)); }
 
         public void WriteRegs(byte unit, int addr, ushort[] vals)
         {
+            CheckWrite();
             var pdu = new byte[6 + vals.Length * 2];
             pdu[0] = 16; pdu[1] = (byte)(addr >> 8); pdu[2] = (byte)addr;
             pdu[3] = (byte)(vals.Length >> 8); pdu[4] = (byte)vals.Length; pdu[5] = (byte)(vals.Length * 2);
@@ -568,6 +573,7 @@ namespace ModbusScanner
 
         public void WriteCoils(byte unit, int addr, bool[] vals)
         {
+            CheckWrite();
             int bytes = (vals.Length + 7) / 8;
             var pdu = new byte[6 + bytes];
             pdu[0] = 15; pdu[1] = (byte)(addr >> 8); pdu[2] = (byte)addr;
