@@ -603,8 +603,8 @@ namespace ModbusScanner
             r.Cells[ColSlave].Value = t.Slave.ToString(CultureInfo.InvariantCulture);
             r.Cells[ColArea].Value = AreaInfo.Short(t.Area);
             r.Cells[ColAddr].Value = t.Address.ToString(CultureInfo.InvariantCulture);
-            r.Cells[ColType].Value = Codec.Name(t.Type);
             bool bit = AreaInfo.IsBit(t.Area);
+            SetTypeCell(r.Cells[ColType] as DataGridViewComboBoxCell, bit, t.Type);
             SetOrderCell(r.Cells[ColOrder] as DataGridViewComboBoxCell, bit ? DataType.Bool : t.Type, t.Order);
             r.Cells[ColScale].Value = bit ? "—" : Scaling.Show(t);
             r.Cells[ColScale].ToolTipText = bit ? "" : Scaling.Help;
@@ -626,6 +626,19 @@ namespace ModbusScanner
             r.Cells[ColValue].ReadOnly = !AreaInfo.Writable(t.Area);
             var fore = t.Paused ? Theme.PausedText : Color.Empty;
             if (r.DefaultCellStyle.ForeColor != fore) r.DefaultCellStyle.ForeColor = fore;
+        }
+
+        // 1.17.1: la coil / discrete input lista are doar BOOL, la registre toate tipurile fără BOOL
+        static void SetTypeCell(DataGridViewComboBoxCell c, bool bit, DataType type)
+        {
+            if (c == null) return;
+            int want = bit ? 1 : Codec.RegisterTypes.Length;
+            if (c.Items.Count != want)
+            {
+                c.Items.Clear();
+                if (bit) c.Items.Add("BOOL"); else foreach (var x in Codec.RegisterTypes) c.Items.Add(Codec.Name(x));
+            }
+            c.Value = bit ? "BOOL" : Codec.Name(type);
         }
 
         // lista de ordini a unei celule depinde de tipul rândului: 16 biți → AB / BA, 64 biți → 8 litere

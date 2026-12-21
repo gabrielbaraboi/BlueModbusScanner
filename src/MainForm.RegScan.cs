@@ -49,12 +49,13 @@ namespace ModbusScanner
         {
             var page = new TabPage("Căutare registre") { Padding = new Padding(6), UseVisualStyleBackColor = true };
             var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 300));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 356));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(t);
 
             // ---- stanga: parametri ----
             var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 8, 0) };
+            left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // 1.17.1: conținutul nu mai iese din panou
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -68,7 +69,7 @@ namespace ModbusScanner
             tbRsFrom = new TextBox { Width = 80, Text = "0" };
             tbRsTo = new TextBox { Width = 80, Text = "9999" };
             nRsBlock = new NumericUpDown { Minimum = 1, Maximum = 2000, Value = 100, Width = 60 };
-            cbRsMode = Ui.Combo(160);
+            cbRsMode = Ui.Combo(190);
             cbRsMode.Items.Add("Complet (fiecare adresă)"); cbRsMode.Items.Add("Rapid (eșantionare)");
             cbRsMode.SelectedIndex = 0;
             nRsStep = new NumericUpDown { Minimum = 2, Maximum = 1000, Value = 16, Width = 60, Enabled = false };
@@ -98,9 +99,9 @@ namespace ModbusScanner
             btnRsRefresh.Click += (s, e) => StartRegScan(true);
             bf.Controls.Add(btnRsStart); bf.Controls.Add(btnRsRefresh);
             f.Controls.Add(bf); f.SetColumnSpan(bf, 2);
-            pbRs = new ProgressBar { Width = 270, Height = 16, Margin = new Padding(0, 6, 0, 0) };
+            pbRs = new ProgressBar { Width = 330, Height = 16, Margin = new Padding(0, 6, 0, 0) };
             f.Controls.Add(pbRs); f.SetColumnSpan(pbRs, 2);
-            lblRs = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(280, 0), Text = "Folosește conexiunea de sus (trebuie să fii conectat)." };
+            lblRs = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(335, 0), Text = "Folosește conexiunea de sus (trebuie să fii conectat)." };
             f.Controls.Add(lblRs); f.SetColumnSpan(lblRs, 2);
             left.Controls.Add(f, 0, 0);
             left.Controls.Add(new Label { Text = "Zone găsite:", AutoSize = true, Margin = new Padding(3, 8, 3, 2) }, 0, 1);

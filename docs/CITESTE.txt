@@ -1,13 +1,22 @@
-﻿BlueModbus Scanner  v1.17.0   -   autor: Gabriel Baraboi
+﻿BlueModbus Scanner  v1.17.1   -   autor: Gabriel Baraboi
 
 ATENTIE: unealta de test si diagnoza pentru uz intern, nu produs profesional.
 Nu e certificata si nu are garantii. Nu o folosi pentru comanda sau monitorizarea
 permanenta a unei instalatii. Verifica adresa si valoarea inainte de orice scriere.
 
-Instalare: ruleaza BlueModbusScanner_Setup_1.17.0.exe (nu cere administrator).
+Instalare: ruleaza BlueModbusScanner_Setup_1.17.1.exe (nu cere administrator).
 Apare in meniul Start si in Setari -> Aplicatii, de unde se poate dezinstala.
 Varianta portabila: pornesti direct BlueModbusScanner.exe din zip.
 Manualul complet: Manual_BlueModbus_Scanner.pdf (sau tasta F1 din program).
+
+Nou in 1.17.1:
+ - Linia graficului e rotunjita. Trece prin fiecare valoare citita si nu depaseste valorile masurate.
+ - Slave: la biti, simularea e doar Fix sau Aleator, cu Min 0 si Max 1.
+ - La coil si discrete input lista de tipuri are doar BOOL; la registre (3x, 4x) nu mai apare BOOL.
+ - Corectat: Cautare dispozitive nu gasea aparatele care raspund mai incet decat timeout-ul. Acum observa raspunsul intarziat, mareste singura timeout-ul si reia.
+ - Corectat: butoane si liste taiate la marginea panoului in Grafic, Registre si Parser.
+ - Corectat: numarul de pe tab-ul Citire / scriere (valori in afara pragurilor) nu se vedea, iar numele tab-ului se muta cand aparea.
+ - Corectat: semnul x dublat pe butonul care goleste filtrul.
 
 Nou in 1.17.0:
  - Valorile care se schimba pulseaza cyan (in loc de galben fix).

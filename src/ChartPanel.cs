@@ -13,6 +13,7 @@ namespace ModbusScanner
         public string Unit = "";
         public bool Right;      // 1.14: pe axa din dreapta
         public object Owner;    // rândul din tabel
+        public bool Bit;        // 1.17.1: 0 / 1, desenat cu linii drepte
         public Color Color;
         public readonly List<long> T = new List<long>();     // DateTime.Ticks
         public readonly List<double> V = new List<double>();
@@ -327,15 +328,11 @@ namespace ModbusScanner
                     // decimare: maxim ~2 puncte pe pixel
                     if ((int)px == lastPx && pts.Count > 1 && i + 1 < s.T.Count) continue;
                     lastPx = (int)px;
-                    if (growNow < 1 && i == s.T.Count - 1 && i > 0 && pts.Count > 0 && !double.IsNaN(s.V[i - 1]))
-                    {
-                        double gv = s.V[i - 1] + (v - s.V[i - 1]) * growNow; long gt = s.T[i - 1] + (long)((s.T[i] - s.T[i - 1]) * growNow);
-                        pts.Add(new PointF(plot.Left + (float)((gt - t0) / (double)(t1 - t0) * plot.Width), plot.Bottom - (float)((gv - min) / (max - min) * plot.Height)));
-                        break;
-                    }
                     AddPoint(pts, s, i, t0, t1, min, max, plot);
                 }
-                Flush(g, s, pts);
+                // ultimul punct abia a venit: segmentul lui crește
+                bool fresh = growNow < 1 && pts.Count > 1 && s.T.Count > 1 && s.T[s.T.Count - 1] <= t1 && !double.IsNaN(s.V[s.T.Count - 1]) && !double.IsNaN(s.V[s.T.Count - 2]);
+                Flush(g, s, pts, fresh ? growNow : 1);
             }
             g.ResetClip();
 
@@ -443,9 +440,9 @@ namespace ModbusScanner
             pts.Add(new PointF(px, py));
         }
 
-        static void Flush(Graphics g, Series s, List<PointF> pts)
+        static void Flush(Graphics g, Series s, List<PointF> pts, double grow = 1)
         {
-            if (pts.Count >= 2) using (var p = new Pen(SeriesColor(s), 1.8f * Theme.Dpi)) g.DrawLines(p, pts.ToArray());
+            if (pts.Count >= 2) using (var p = new Pen(SeriesColor(s), 1.8f * Theme.Dpi)) Curve.Draw(g, p, pts, grow, !s.Bit);
             else if (pts.Count == 1) using (var b = new SolidBrush(SeriesColor(s))) g.FillEllipse(b, pts[0].X - 2, pts[0].Y - 2, 4, 4);
             pts.Clear();
         }

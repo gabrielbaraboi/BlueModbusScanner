@@ -270,7 +270,7 @@ namespace ModbusScanner
                     var pts = SparkPoints(t.Spark, new RectangleF(r.Left + 3, r.Top + Theme.S(6), r.Width - Theme.S(9), r.Height - Theme.S(12)));
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     var col = lim != 0 ? LimitColor : Theme.CyanText;
-                    using (var p = new Pen(col, 1.6f * Theme.Dpi)) g.DrawLines(p, pts);
+                    using (var p = new Pen(col, 1.6f * Theme.Dpi)) Curve.Draw(g, p, pts, 1, !AreaInfo.IsBit(t.Area));
                     float dd = Theme.S(6); using (var br = new SolidBrush(col)) g.FillEllipse(br, pts[pts.Length - 1].X - dd / 2, pts[pts.Length - 1].Y - dd / 2, dd, dd);
                     g.SmoothingMode = SmoothingMode.Default;
                     y = r.Bottom + Theme.S(3);

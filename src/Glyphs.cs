@@ -115,11 +115,13 @@ namespace ModbusScanner
 
         static void Set(Button b)
         {
+            if (b.Text.Length == 0 && b.Image != null) return;   // buton doar cu pictogramă, deja pus
             char g = Find(b.Text);
             if (g == '\0') { if (b.Image != null && b.ImageAlign == ContentAlignment.MiddleLeft) b.Image = null; return; }
             int px = Math.Max(14, (int)Math.Round(b.Font.Height * 1.05));
             b.Image = Make(g, px, Theme.IconColorFor(b));
             var stripped = Strip(b.Text).Trim();
+            if (stripped == "✕") stripped = "";   // doar pictograma, altfel apăreau două ✕ suprapuse
             if (stripped != b.Text) b.Text = stripped;
             if (b.Text.Length == 0) { b.ImageAlign = ContentAlignment.MiddleCenter; return; }
             b.ImageAlign = ContentAlignment.MiddleLeft;

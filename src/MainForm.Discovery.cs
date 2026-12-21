@@ -286,15 +286,28 @@ namespace ModbusScanner
             var th = new Thread(() =>
             {
                 int total = combos.Count * (to - from + 1), done = 0, found = 0, responders = 0;
-                string end = null;
+                string end = null, slowNote = "";
                 try
                 {
                     foreach (var cs in combos)
                     {
                         if (scanStop) break;
                         idMap.NextPass();
+                        // 1.17.1: aparat mai lent decât timeout-ul – răspunsul lui vine cât se întreabă alt ID. Îl recunoaștem după ID,
+                        // mărim timeout-ul și reluăm de la el; altfel aparatul apărea ca inexistent, deși răspundea.
+                        var sent = new Dictionary<int, long>(); var foundIds = new List<int>(); var clock = Stopwatch.StartNew();
+                        int lateId = -1, raises = 0; long lateMs = 0; int asked = -1;
+                        TrafficHandler watch = (tx, data, note) =>
+                        {
+                            if (tx || data == null) return;
+                            bool stale = note == "răspuns vechi ignorat";
+                            int u = cs.Type == Conn.Tcp ? (stale && data.Length > 6 ? data[6] : -1) : note == null && data.Length > 2 && data[0] != asked ? data[0] : -1;
+                            long at;
+                            if (u < 0 || !sent.TryGetValue(u, out at) || foundIds.Contains(u)) return;
+                            if (lateId < 0 || u < lateId) { lateId = u; lateMs = clock.ElapsedMilliseconds - at; }
+                        };
                         var tr = Transport.Create(cs);
-                        tr.Traffic += OnTraffic;
+                        tr.Traffic += OnTraffic; tr.Traffic += watch;
                         var cl = new ModbusClient(tr);
                         try { tr.Open(); }
                         catch (Exception ex)
@@ -307,14 +320,18 @@ namespace ModbusScanner
                         int corrupt = 0, foundHere = 0, gatewayNo = 0;
                         try
                         {
-                            for (int id = from; id <= to && !scanStop; id++)
+                            for (int id = from; (id <= to || (lateId >= 0 && raises < 5)) && !scanStop; id++)
                             {
                                 if (id == 0 && cs.Type == Conn.Rtu) { done++; continue; } // 0 = broadcast pe RTU
+                                if (foundIds.Contains(id)) { done++; continue; }   // la reluare: deja în listă
                                 ScanProgress(done, total, cs.Describe() + "  –  ID " + id + "   (găsite: " + found + ")");
-                                idMap.Begin(id); int bad0 = corrupt;
+                                idMap.Begin(id); int bad0 = corrupt, gw0 = gatewayNo;
                                 var sw = Stopwatch.StartNew();
                                 string res = null;
                                 Color col = Ui.Ok;
+                                asked = id; if (!sent.ContainsKey(id)) sent[id] = clock.ElapsedMilliseconds;
+                                // după ultimul ID nu mai urmează cereri în care să apară un răspuns întârziat: îl mai întreb de câteva ori
+                                for (int tries = id != to ? 1 : foundIds.Count > 0 ? 4 : Math.Max(4, 1200 / Math.Max(20, cs.Timeout)); tries > 0 && res == null && lateId < 0 && end == null && corrupt == bad0 && gatewayNo == gw0 && !scanStop; tries--)
                                 try
                                 {
                                     if (AreaInfo.IsBit(area)) cl.ReadBits((byte)id, area, addr, 1); else cl.ReadRegs((byte)id, area, addr, 1);
@@ -333,15 +350,31 @@ namespace ModbusScanner
                                     if (cs.Type != Conn.Rtu && !tr.IsOpen)
                                     {
                                         AddHit(null, cs.Describe(), id.ToString(), "Conexiunea s-a închis: " + ex.Message, "", Ui.Err);
-                                        try { tr.Open(); } catch { end = "Oprit – conexiunea TCP s-a pierdut."; break; }
+                                        try { tr.Open(); } catch { end = "Oprit – conexiunea TCP s-a pierdut."; }
                                     }
                                     else corrupt++;
                                 }
+                                if (end != null) break;
+                                if (lateId >= 0 && raises < 5 && res == null)
+                                {
+                                    raises++;
+                                    int want = (int)Math.Min(10000, Math.Max(cs.Timeout * 2L, lateMs * 3 / 2 + 50));
+                                    slowNote = " Un răspuns a venit abia după " + lateMs + " ms, așa că am mărit singur timeout-ul la " + want + " ms.";
+                                    // la cadre RTU, răspunsurile venite între două cereri se golesc din buffer: poate a mai fost unul înaintea celui văzut
+                                    if (cs.Type != Conn.Tcp) lateId = Math.Max(from, lateId - (int)(lateMs / Math.Max(20, cs.Timeout)) - 1);
+                                    done -= id - lateId; id = lateId - 1; corrupt = bad0;
+                                    tr.Close(); cs.Timeout = want;
+                                    tr = Transport.Create(cs); tr.Traffic += OnTraffic; tr.Traffic += watch; cl = new ModbusClient(tr);
+                                    try { tr.Open(); } catch (Exception ex) { end = "Oprit – conexiunea nu s-a mai deschis: " + ex.Message; break; }
+                                    sent.Clear(); lateId = -1; asked = -1;
+                                    continue;
+                                }
+                                if (raises >= 5) lateId = -1;   // altfel rămâne pentru pasul următor: reia de la aparatul lent
                                 done++;
                                 idMap.Set(id, res != null ? (col == Ui.Ok ? IdMap.St.Found : IdMap.St.FoundEx) : corrupt > bad0 ? IdMap.St.Bad : IdMap.St.Silent, res != null ? res + "  ·  " + cs.Describe() : corrupt > bad0 ? "răspuns stricat" : "nu răspunde");
                                 if (res != null)
                                 {
-                                    found++; foundHere++;
+                                    found++; foundHere++; foundIds.Add(id);
                                     AddHit(new ScanHit { Settings = cs, Id = id }, cs.Describe(), id.ToString(), res, sw.ElapsedMilliseconds.ToString(), col);
                                     if (stopFirst) { scanStop = true; break; }
                                 }
@@ -361,7 +394,8 @@ namespace ModbusScanner
                 catch (Exception ex) { end = "Eroare: " + ex.Message; }
                 idMap.End();
                 ScanProgress(done, total, "");
-                ScanFinished(end ?? ((scanStop ? "Oprit. " : "Gata. ") + found + (found == 1 ? " dispozitiv găsit." : " dispozitive găsite.")));
+                if (found == 0 && slowNote.Length == 0 && !scanStop) slowNote = " Dacă aparatul răspunde mai încet de " + timeout + " ms, mărește Timeout / încercare.";
+                ScanFinished(end ?? ((scanStop ? "Oprit. " : "Gata. ") + found + (found == 1 ? " dispozitiv găsit." : " dispozitive găsite.") + slowNote));
             }) { IsBackground = true, Name = "Scan" };
             th.Start();
         }
@@ -422,6 +456,7 @@ namespace ModbusScanner
                                 if (ex.Code == 10 || ex.Code == 11) { res = "Gateway Modbus (ID 1 nu răspunde în spatele lui – caută ID-urile cu „Caută ID-uri”)"; col = Ui.Accent; }
                                 else { res = "Port deschis, răspunde Modbus (" + ex.Message.ToLowerInvariant() + ")"; col = Ui.Accent; }
                             }
+                            catch (TimeoutException) { res = "Port deschis, dar ID 1 nu răspunde. Alte ID-uri: conectează-te la el și apasă „Caută ID-uri”."; col = Ui.Muted; }
                             catch (Exception ex) { res = "Port deschis, dar nu răspunde la citirea de test (" + ex.Message + ")"; col = Ui.Muted; }
                             finally { tr.Close(); }
                             Interlocked.Increment(ref found);

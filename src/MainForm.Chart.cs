@@ -29,7 +29,7 @@ namespace ModbusScanner
             var page = new TabPage("Grafic și logare") { Padding = new Padding(6), UseVisualStyleBackColor = true };
             var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 294));
             page.Controls.Add(t);
 
             chart = new ChartPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 6, 0) };
@@ -40,7 +40,7 @@ namespace ModbusScanner
             var side = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             t.Controls.Add(side, 1, 0);
 
-            var gChart = new GroupBox { Text = "Grafic", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(245, 0), Padding = new Padding(6) };
+            var gChart = new GroupBox { Text = "Grafic", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(262, 0), Padding = new Padding(6) };
             var fc = new FlowLayoutPanel { Location = new Point(8, 20), FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
             gChart.Controls.Add(fc);
             fc.Controls.Add(new Label { Text = "Fereastră de timp:", AutoSize = true });
@@ -56,14 +56,14 @@ namespace ModbusScanner
             BuildChartTools(fc);   // 1.14
             var bClear = new Button { Text = "Golește graficul", AutoSize = true };
             bClear.Click += (s, e) => { foreach (var se in chart.Series) { se.T.Clear(); se.V.Clear(); } chart.ResetView(); };
-            fc.Controls.Add(bClear);
-            var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(225, 0), Margin = new Padding(3, 8, 3, 0),
+            chartButtons.Controls.Add(bClear);
+            var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(240, 0), Margin = new Padding(3, 8, 3, 0),
                 Text = "Rotița = zoom, tras cu mouse-ul = derulare, dublu-click = live. Click pe o serie din legendă = pe cealaltă axă." };
             new ToolTip { AutoPopDelay = 15000 }.SetToolTip(hint, "Seriile sunt registrele bifate la „Grafic” în tab-ul Citire / scriere.\nMouse-ul peste grafic arată valorile la momentul respectiv.");
             fc.Controls.Add(hint);
             side.Controls.Add(gChart);
 
-            var gLog = new GroupBox { Text = "Logare CSV", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(245, 0), Padding = new Padding(6), Margin = new Padding(3, 10, 3, 3) };
+            var gLog = new GroupBox { Text = "Logare CSV", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(262, 0), Padding = new Padding(6), Margin = new Padding(3, 10, 3, 3) };
             var fl = new FlowLayoutPanel { Location = new Point(8, 20), FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
             gLog.Controls.Add(fl);
             fl.Controls.Add(new Label { Text = "Fișier:", AutoSize = true });
@@ -86,7 +86,7 @@ namespace ModbusScanner
             btnLog = new Button { Text = "●  Pornește logarea", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             btnLog.Click += (s, e) => { if (logWriter != null) StopLogging(); else StartLogging(); };
             fl.Controls.Add(btnLog);
-            lblLog = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(225, 0) };
+            lblLog = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(240, 0) };
             fl.Controls.Add(lblLog);
             side.Controls.Add(gLog);
 
@@ -114,7 +114,7 @@ namespace ModbusScanner
                 if (!seriesByTag.TryGetValue(t, out s)) { s = new Series(); seriesByTag[t] = s; }
                 s.Name = t.DisplayName + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " [" + t.Unit + "]" : "");
                 s.Color = ChartPanel.ColorFor(i++);
-                s.Unit = IsEnumUnit(t.Unit) ? "" : t.Unit; s.Right = t.ChartRight; s.Owner = t;
+                s.Unit = IsEnumUnit(t.Unit) ? "" : t.Unit; s.Right = t.ChartRight; s.Owner = t; s.Bit = AreaInfo.IsBit(t.Area);
                 chart.Series.Add(s);
             }
             chart.Invalidate();

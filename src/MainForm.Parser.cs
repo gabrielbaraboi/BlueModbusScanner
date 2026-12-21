@@ -23,12 +23,13 @@ namespace ModbusScanner
             var page = new TabPage("Parser Modbus") { Padding = new Padding(6), UseVisualStyleBackColor = true };
             parserPage = page;
             var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 440));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 496));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(t);
 
             // ---- stanga: intrare + generator ----
             var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Margin = new Padding(0, 0, 8, 0) };
+            left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // 1.17.1: conținutul nu mai iese din panou
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -43,8 +44,8 @@ namespace ModbusScanner
             cbPProto.Items.Add(new Item<FrameProto>(FrameProto.Tcp, "Modbus TCP"));
             cbPProto.SelectedIndex = 0;
             cbPDir = Ui.Combo(200);
-            cbPDir.Items.Add("TX = cerere (sunt master/client)");
-            cbPDir.Items.Add("RX = cerere (sunt slave/server)");
+            cbPDir.Items.Add("TX = cerere (sunt master)");
+            cbPDir.Items.Add("RX = cerere (sunt slave)");
             cbPDir.DropDownWidth = 240; cbPDir.SelectedIndex = 0;
             chkPLines = new CheckBox { Text = "Fiecare linie = un pachet separat", AutoSize = true, Checked = true, Margin = new Padding(3, 6, 3, 0) };
             o1.Controls.Add(Lbl("Protocol:")); o1.Controls.Add(cbPProto);
@@ -107,7 +108,7 @@ namespace ModbusScanner
             Ui.Row(gt, "TCP:", tbGTcp);
             lblGErr = new Label { AutoSize = true, ForeColor = Ui.Err, MaximumSize = new Size(380, 0) };
             gt.Controls.Add(lblGErr); gt.SetColumnSpan(lblGErr, 2);
-            var gb = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
+            var gb = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             var bTerm = new Button { Text = "→ Terminal", AutoSize = true };
             bTerm.Click += (s, e) => GenToTerminal();
             var bPars = new Button { Text = "→ Parser", AutoSize = true };
@@ -116,8 +117,10 @@ namespace ModbusScanner
             bCopyR.Click += (s, e) => { if (tbGRtu.Text.Length > 0) try { Clipboard.SetText(tbGRtu.Text); } catch { } };
             var bCopyT = new Button { Text = "Copiază TCP", AutoSize = true };
             bCopyT.Click += (s, e) => { if (tbGTcp.Text.Length > 0) try { Clipboard.SetText(tbGTcp.Text); } catch { } };
-            gb.Controls.Add(bTerm); gb.Controls.Add(bPars); gb.Controls.Add(bCopyR); gb.Controls.Add(bCopyT);
-            gt.Controls.Add(gb); gt.SetColumnSpan(gb, 2);
+            gb.Controls.Add(bTerm); gb.Controls.Add(bPars); gt.Controls.Add(gb); gt.SetColumnSpan(gb, 2);
+            var gb2 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            gb2.Controls.Add(bCopyR); gb2.Controls.Add(bCopyT);
+            gt.Controls.Add(gb2); gt.SetColumnSpan(gb2, 2);
             g.Controls.Add(gt);
             left.Controls.Add(g, 0, 4);
             nGId.ValueChanged += (s, e) => Generate();

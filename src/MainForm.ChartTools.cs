@@ -15,6 +15,7 @@ namespace ModbusScanner
     public partial class MainForm
     {
         Button btnLive;
+        FlowLayoutPanel chartButtons;   // 1.17.1: Copiază + Golește graficul; lângă „Salvează imaginea…”, la fontul din Windows, „Copiază” era tăiat
 
         void BuildChartTools(FlowLayoutPanel fc)
         {
@@ -28,14 +29,15 @@ namespace ModbusScanner
             new ToolTip().SetToolTip(bAxes, "Prima unitate (ex. V) pe axa din stânga, celelalte (ex. A) pe cea din dreapta. Încă un click: o singură axă.");
             bAxes.Click += (s, e) => AxesByUnit();
             row0.Controls.Add(bAxes); fc.Controls.Add(row0);
-            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             var bSave = new Button { Text = "Salvează imaginea…", AutoSize = true };
             bSave.Click += (s, e) => SaveChartImage();
             var bCopy = new Button { Text = "Copiază", AutoSize = true };
             new ToolTip().SetToolTip(bCopy, "Pune graficul ca imagine în clipboard: îl lipești direct în Word sau în email.");
             bCopy.Click += (s, e) => CopyChartImage();
-            row.Controls.Add(bSave); row.Controls.Add(bCopy);
-            fc.Controls.Add(row);
+            fc.Controls.Add(bSave);
+            chartButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            chartButtons.Controls.Add(bCopy);
+            fc.Controls.Add(chartButtons);
         }
 
         // unitatea primei serii rămâne în stânga; dacă axele sunt deja așa (sau e o singură unitate), revine la o axă
@@ -111,7 +113,7 @@ namespace ModbusScanner
             if (p.Length < 2) return;
             var g = e.Graphics; var old = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
             var col = Limits.State(t) != 0 ? LimitColor : t.Error || t.Paused ? Theme.StatusOff : Theme.CyanText;
-            using (var pen = new Pen(col, 1.3f * Theme.Dpi)) g.DrawLines(pen, p);
+            using (var pen = new Pen(col, 1.3f * Theme.Dpi)) Curve.Draw(g, pen, p, 1, !AreaInfo.IsBit(t.Area));
             float d = Theme.S(4); var last = p[p.Length - 1];
             using (var b = new SolidBrush(col)) g.FillEllipse(b, last.X - d / 2, last.Y - d / 2, d, d);
             g.SmoothingMode = old;

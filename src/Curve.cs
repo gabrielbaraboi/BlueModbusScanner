@@ -1,0 +1,64 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+
+namespace ModbusScanner
+{
+    // 1.17.1: linia graficului, rotunjită. Interpolare cubică monotonă (Fritsch–Carlson): trece prin fiecare valoare citită
+    // și nu iese niciodată peste maxim sau sub minim, deci nu inventează vârfuri care nu au fost măsurate.
+    static class Curve
+    {
+        const float MinSpacing = 3f;   // sub atâția pixeli între puncte rotunjirea nu se mai vede: linii drepte, mai repede
+
+        // panta în fiecare punct, din primele n puncte
+        static float[] Slopes(IList<PointF> p, int n)
+        {
+            var m = new float[n]; if (n < 2) return m;
+            var d = new float[n - 1];
+            for (int i = 0; i < n - 1; i++) { float h = p[i + 1].X - p[i].X; d[i] = h > 0.01f ? (p[i + 1].Y - p[i].Y) / h : 0; }
+            m[0] = d[0]; m[n - 1] = d[n - 2];
+            for (int i = 1; i < n - 1; i++)
+            {
+                if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; }   // vârf sau palier: tangentă orizontală
+                float h0 = p[i].X - p[i - 1].X, h1 = p[i + 1].X - p[i].X, w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+                m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+            }
+            return m;
+        }
+
+        // punctele Bézier (3·(n−1) + 1); grow < 1: ultimul segment se vede doar în parte, iar cel dinainte trece lin la forma lui nouă
+        internal static PointF[] Bezier(IList<PointF> p, double grow)
+        {
+            int n = p.Count; var m = Slopes(p, n); float g = (float)Math.Max(0, Math.Min(1, grow));
+            if (g < 1 && n >= 3) { var old = Slopes(p, n - 1); m[n - 2] = old[n - 2] + (m[n - 2] - old[n - 2]) * g; }
+            var b = new PointF[3 * (n - 1) + 1]; b[0] = p[0];
+            for (int i = 0; i < n - 1; i++)
+            {
+                float h = (p[i + 1].X - p[i].X) / 3;
+                b[3 * i + 1] = new PointF(p[i].X + h, p[i].Y + m[i] * h);
+                b[3 * i + 2] = new PointF(p[i + 1].X - h, p[i + 1].Y - m[i + 1] * h);
+                b[3 * i + 3] = p[i + 1];
+            }
+            if (g < 1)
+            {
+                int k = b.Length - 4;   // de Casteljau: păstrez doar partea 0…g din ultimul segment
+                var a01 = Mid(b[k], b[k + 1], g); var a12 = Mid(b[k + 1], b[k + 2], g); var a23 = Mid(b[k + 2], b[k + 3], g);
+                var c0 = Mid(a01, a12, g); var c1 = Mid(a12, a23, g);
+                b[k + 1] = a01; b[k + 2] = c0; b[k + 3] = Mid(c0, c1, g);
+            }
+            return b;
+        }
+
+        static PointF Mid(PointF a, PointF b, float t) { return new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t); }
+
+        // smooth = false: linii drepte (biți)
+        public static void Draw(Graphics g, Pen pen, IList<PointF> p, double grow, bool smooth)
+        {
+            int n = p.Count; if (n < 2) return;
+            if (smooth && n > 2 && (p[n - 1].X - p[0].X) / (n - 1) >= MinSpacing) { g.DrawBeziers(pen, Bezier(p, grow)); return; }
+            var a = new PointF[n]; p.CopyTo(a, 0);
+            if (grow < 1) a[n - 1] = Mid(a[n - 2], a[n - 1], (float)grow);
+            g.DrawLines(pen, a);
+        }
+    }
+}

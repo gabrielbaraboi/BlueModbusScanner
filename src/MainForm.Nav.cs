@@ -50,7 +50,7 @@ namespace ModbusScanner
         static readonly Color NavGroupActiveBack = Theme.BrandBlack;        // grupul activ: negru, text alb
         static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(190, 190, 190); } }   // chenarul grupului
         static readonly Color BadgeRed = Theme.BrandRed;
-        static readonly Color BadgeLimit = LimitColor;   // 1.13: valori în afara pragurilor
+        static Color BadgeLimit { get { return LimitColor; } }   // 1.13: valori în afara pragurilor. Proprietate, nu câmp: LimitColor e în alt fișier și se inițializa după, deci semnul ieșea transparent
         static readonly Color BadgeGreen = Theme.BrandGreen;
         static readonly Color BadgeAmber = Theme.BrandCyan;   // căutare în curs
 
@@ -579,8 +579,8 @@ namespace ModbusScanner
             int left = PadX, right = Width - PadX - room;
             int tw = TextRenderer.MeasureText(Text, Font).Width;
             int cw = tw + (HasIcon ? IconPx + IconGap : 0);
-            // fără semn: pictograma și textul la mijlocul tab-ului; cu semn: la mijlocul locului rămas
-            int x = Badge == null && !detached ? Math.Max(left, (Width - cw) / 2) : left + Math.Max(0, (right - left - cw) / 2);
+            // 1.17.1: același loc cu și fără semn, ca numele să nu sară când apare sau dispare un număr
+            int x = Math.Max(left, Math.Min((Width - cw) / 2, Width - PadX / 2 - room - Theme.S(2) - cw));
             if (HasIcon)
             {
                 var img = Checked ? (icoSel ?? (icoSel = Glyphs.Make(Glyph, IconPx, Color.Black))) : (icoNormal ?? (icoNormal = Glyphs.Make(Glyph, IconPx, IconColor)));

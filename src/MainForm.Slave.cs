@@ -32,6 +32,16 @@ namespace ModbusScanner
         public int Words { get { return IsBit ? 1 : Codec.Words(Type); } }
         public SimPoint Clone() { return (SimPoint)MemberwiseClone(); }   // pentru Anulează / Refă în Slave
 
+        // 1.17.1: un bit e doar Fix sau Aleator, între 0 și 1. Comută / Rampă etc. din liste mai vechi trec pe Aleator.
+        public void FixBit()
+        {
+            if (!IsBit) { if (wasBit) { Max = 100; wasBit = false; } return; }
+            wasBit = true;
+            if (Sim != SimKind.Fix) Sim = SimKind.Aleator;
+            Min = 0; Max = 1; Value = Value != 0 ? 1 : 0;
+        }
+        bool wasBit;
+
         public static string SimText(SimKind k)
         {
             switch (k)
@@ -132,7 +142,7 @@ namespace ModbusScanner
             r1.Controls.Add(pSSerial);
             FillPorts(cbSPort);
 
-            tbSUnits = new TextBox { Width = 90, Text = "1" };
+            tbSUnits = new TextBox { Width = 150, Text = "1" };
             r1.Controls.Add(Lbl("ID-uri slave:")); r1.Controls.Add(tbSUnits);
             btnSStart = new Button { Text = "▶ Pornește slave", AutoSize = true, Margin = new Padding(12, 1, 3, 0) };
             btnSStart.Click += (s, e) => { if (slave != null) StopSlave(); else StartSlave(); };
@@ -204,7 +214,7 @@ namespace ModbusScanner
             r3.Controls.Add(new Label
             {
                 AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(12, 7, 0, 0),
-                Text = "Simulare: Fix = valoarea scrisă de tine sau de master · Rampă / Sinus între Min și Max, într-o Perioadă · Aleator · Contor: de la Min, +Max la fiecare Perioadă · Comută (biți)"
+                Text = "Simulare: Fix = valoarea scrisă de tine sau de master · Rampă / Sinus între Min și Max, într-o Perioadă · Aleator · Contor: de la Min, +Max la fiecare Perioadă · Comută: Min ↔ Max. Biții: doar Fix sau Aleator (0 / 1)"
             });
             t.Controls.Add(r3, 0, 2);
 
@@ -235,7 +245,7 @@ namespace ModbusScanner
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valoare", Width = 110 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Min", Width = 64 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Max", Width = 64 });
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Perioadă s", Width = 70 });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Perioadă s", Width = 88 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scris de master", Width = 170, ReadOnly = true });
             gridSlave.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.Font = new Font("Consolas", 10.5f, FontStyle.Bold);
@@ -625,14 +635,17 @@ namespace ModbusScanner
             var rows = new List<DataGridViewRow>();
             foreach (var p in pts)
             {
+                p.FixBit();
                 var row = new DataGridViewRow();
                 row.CreateCells(gridSlave, p.Name, AreaInfo.Short(p.Area), p.Address.ToString(CultureInfo.InvariantCulture), Ui.Modicon(p.Area, p.Address),
                     p.IsBit ? "BOOL" : Codec.Name(p.Type), Codec.OrderLabel(p.IsBit ? DataType.Bool : p.Type, p.Order), p.IsBit ? "—" : Codec.Fmt(p.Scale), SimPoint.SimText(p.Sim),
                     ReadPointText(p), Codec.Fmt(p.Min), Codec.Fmt(p.Max), Codec.Fmt(p.Period), p.LastWriteText);
                 row.Tag = p;
+                SetTypeCell(row.Cells[SP_TYPE] as DataGridViewComboBoxCell, p.IsBit, p.Type);
                 SetOrderCell(row.Cells[SP_ORDER] as DataGridViewComboBoxCell, p.IsBit ? DataType.Bool : p.Type, p.Order);
-                if (p.IsBit) { row.Cells[SP_ORDER].ReadOnly = true; row.Cells[SP_SCALE].ReadOnly = true; }
-                if (p.Sim == SimKind.Fix) { row.Cells[SP_MIN].Style.ForeColor = Ui.Muted; row.Cells[SP_MAX].Style.ForeColor = Ui.Muted; row.Cells[SP_PER].Style.ForeColor = Ui.Muted; }
+                if (p.IsBit) { row.Cells[SP_ORDER].ReadOnly = true; row.Cells[SP_SCALE].ReadOnly = true; row.Cells[SP_TYPE].ReadOnly = true; row.Cells[SP_MIN].ReadOnly = row.Cells[SP_MAX].ReadOnly = true; SetBitSims(row.Cells[SP_SIM] as DataGridViewComboBoxCell, p.Sim); }
+                if (p.Sim == SimKind.Fix || p.IsBit) { row.Cells[SP_MIN].Style.ForeColor = Ui.Muted; row.Cells[SP_MAX].Style.ForeColor = Ui.Muted; }
+                if (p.Sim == SimKind.Fix) row.Cells[SP_PER].Style.ForeColor = Ui.Muted;
                 rows.Add(row);
             }
             gridSlave.Rows.AddRange(rows.ToArray());
@@ -640,6 +653,13 @@ namespace ModbusScanner
             ApplySlaveFilter();
             if (keepScroll && first >= 0 && first < gridSlave.Rows.Count) try { gridSlave.FirstDisplayedScrollingRowIndex = first; } catch { }
             slaveFilling = false;
+        }
+
+        static void SetBitSims(DataGridViewComboBoxCell c, SimKind now)
+        {
+            if (c == null) return;
+            c.Items.Clear(); c.Items.Add(SimPoint.SimText(SimKind.Fix)); c.Items.Add(SimPoint.SimText(SimKind.Aleator));
+            c.Value = SimPoint.SimText(now);
         }
 
         List<SimPoint> slaveMulti, slavePending;
@@ -713,6 +733,7 @@ namespace ModbusScanner
                 case SP_MAX: if (Codec.TryParseNumber(s, out d)) p.Max = d; break;
                 case SP_PER: if (Codec.TryParseNumber(s, out d) && d > 0) p.Period = d; break;
             }
+            p.FixBit();
             if (col == SP_ORDER || col == SP_SCALE || col == SP_TYPE) { if (p.Sim == SimKind.Fix) WritePoint(p, p.Value); }
         }
 
@@ -823,8 +844,14 @@ namespace ModbusScanner
             foreach (SimKind k in Enum.GetValues(typeof(SimKind)))
             {
                 var kk = k;
-                sim.DropDownItems.Add(SimPoint.SimText(k), null, (s, e) => { PushSlaveUndo(); foreach (var p in SelectedSim()) p.Sim = kk; FillSlaveGrid(); });
+                sim.DropDownItems.Add(SimPoint.SimText(k), null, (s, e) => { PushSlaveUndo(); foreach (var p in SelectedSim()) { p.Sim = kk; p.FixBit(); } FillSlaveGrid(); });
             }
+            // doar biți selectați: Fix și Aleator
+            sim.DropDownOpening += (s, e) =>
+            {
+                var l = SelectedSim(); bool bits = l.Count > 0; foreach (var p in l) if (!p.IsBit) bits = false;
+                for (int i = 0; i < sim.DropDownItems.Count; i++) sim.DropDownItems[i].Visible = !bits || i == (int)SimKind.Fix || i == (int)SimKind.Aleator;
+            };
             m.Items.Add(sim);
             m.Items.Add("Valoare…", null, (s, e) =>
             {

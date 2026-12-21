@@ -1,5 +1,15 @@
 # Istoricul versiunilor
 
+## 1.17.1 – 22 decembrie 2026
+
+- Linia graficului e rotunjită. Trece prin fiecare valoare citită și nu depășește valorile măsurate.
+- Slave: la biți, simularea e doar Fix sau Aleator, cu Min 0 și Max 1.
+- Corectat: butoane și liste tăiate la marginea panoului în Grafic, Registre și Parser.
+- Corectat: numărul de pe tab-ul Citire / scriere (valori în afara pragurilor) nu se vedea, iar numele tab-ului se muta când apărea.
+- Corectat: semnul × dublat pe butonul care golește filtrul.
+- Lista de tipuri depinde de zonă: la coil și discrete input doar BOOL, la registre (3x, 4x) fără BOOL.
+- Corectat: Căutare dispozitive nu găsea aparatele care răspund mai încet decât timeout-ul. Acum recunoaște răspunsul întârziat, mărește singură timeout-ul și reia.
+
 ## 1.17.0 – 22 decembrie 2026
 
 - Puls la schimbare: valoarea schimbată se colorează cyan și se stinge în 0,6 secunde.
