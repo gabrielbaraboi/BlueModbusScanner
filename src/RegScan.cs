@@ -20,6 +20,8 @@ namespace ModbusScanner
         public int MaxTimeouts = 20;    // timeout-uri la rand dupa care ne oprim
 
         public volatile bool Stop;
+        public Action<int, int, bool> Mark;   // 1.18: pentru hartă – adresa, câte, există?
+        void Tell(int a, int n, bool ok) { var h = Mark; if (h != null) h(a, n, ok); }
         public long Requests, Done, Total;
         public string Current = "";
         public string Result;           // mesaj final
@@ -92,11 +94,12 @@ namespace ModbusScanner
         {
             if (Stop || count <= 0) return;
             var r = Read(start, count);
-            if (r == R.Ok) { Interlocked.Add(ref Done, count); return; }
+            if (r == R.Ok) { Interlocked.Add(ref Done, count); Tell(start, count, true); return; }
             if (count == 1)
             {
                 if (r == R.NoReply) lock (Sync) NoAnswer[start] = true;
                 Interlocked.Increment(ref Done);
+                Tell(start, 1, false);
                 return;
             }
             if (count <= LinearBelow)
@@ -132,6 +135,7 @@ namespace ModbusScanner
                     for (int i = 0; i < samples.Count && !Stop; i++)
                     {
                         hit[i] = Read(samples[i], 1) == R.Ok;
+                        if (!hit[i]) Tell(samples[i], 1, false);
                         Interlocked.Increment(ref Done);
                     }
                     var todo = new List<KeyValuePair<int, int>>();

@@ -44,8 +44,8 @@ namespace ModbusScanner
         // la fiecare 250 ms, din ceasul ferestrei
         void AnimUi()
         {
-            if (AnimOn && (poller.Busy || scanning || leds.Pending(txN, rxN, rxBad))) AnimKick();
-            if (!AnimOn) { var now = DateTime.Now; leds.Step(txN, rxN, rxBad, now, true); StepCycleBar(now); idMap.Step(now, false); }
+            if (AnimOn && (poller.Busy || scanning || leds.Pending(txN, rxN, rxBad) || scan != null || slaveReadPending)) AnimKick();
+            if (!AnimOn) { var now = DateTime.Now; leds.Step(txN, rxN, rxBad, now, true); StepCycleBar(now); idMap.Step(now, false); rsMap.Step(); }
             else if (!animTimer.Enabled) StepCycleBar(DateTime.Now);
         }
 
@@ -57,9 +57,10 @@ namespace ModbusScanner
             if (leds.Step(txN, rxN, rxBad, now, false)) busy = true;
             StepCycleBar(now);
             if (idMap.Step(now, true)) busy = true;
+            rsMap.Step(); if (StepSlaveRows(now)) busy = true;   // 1.18
             chart.Smooth = poller.Running;
             if (chart.Visible && chart.StepSmooth()) busy = true;
-            if (!busy && !poller.Busy && !scanning) { animTimer.Stop(); chart.Smooth = false; }
+            if (!busy && !poller.Busy && !scanning && scan == null) { animTimer.Stop(); chart.Smooth = false; }
         }
 
         // ---------- A1 + A5: culoarea rândului / a valorii ----------
@@ -67,7 +68,9 @@ namespace ModbusScanner
         bool StepRows(DateTime now)
         {
             if (!grid.Visible || grid.Rows.Count == 0) return false;
-            bool busy = false;
+            bool busy = false, bits = grid.Columns[ColBits].Visible;
+            var dt = detailOn ? detail.Current : null;
+            if (dt != null && dt.BitsLive) { detail.Invalidate(); if ((now - dt.BitsAt).TotalMilliseconds >= BitsMs) EndBits(dt); else busy = true; }
             int first = Math.Max(0, grid.FirstDisplayedScrollingRowIndex), want = grid.DisplayedRowCount(true) + 1;
             for (int i = first, shown = 0; i < grid.Rows.Count && shown < want; i++)
             {
@@ -75,6 +78,7 @@ namespace ModbusScanner
                 shown++;
                 var t = grid.Rows[i].Tag as Tag;
                 if (t == null) continue;
+                if (t.BitsLive) { if (bits) grid.InvalidateCell(ColBits, i); if ((now - t.BitsAt).TotalMilliseconds >= BitsMs) EndBits(t); else busy = true; }
                 if (t.FlashLive) { grid.InvalidateRow(i); if ((now - t.FlashAt).TotalMilliseconds >= FlashMs) t.FlashLive = false; else busy = true; }
                 // ultima redesenare se face după ce pulsul s-a stins, ca să nu rămână o urmă
                 if (t.PulseLive) { grid.InvalidateCell(ColValue, i); if ((now - t.PulseAt).TotalMilliseconds >= PulseMs) t.PulseLive = false; else busy = true; }
@@ -94,7 +98,30 @@ namespace ModbusScanner
                 t.ShownChange = t.Changed;
                 if (highlightChanges && AnimOn && !t.Error && (now - t.Changed).TotalMilliseconds < 1200) { t.PulseAt = now; t.PulseLive = true; AnimKick(); }
             }
+            NoteBits(t, now);
             if (t.FlashLive && !AnimOn && (now - t.FlashAt).TotalMilliseconds >= FlashMs) { t.FlashLive = false; grid.InvalidateRow(row); }
+        }
+
+        // M3: ce biți s-au schimbat de la ultima afișare
+        const int BitsMs = 1200;
+        internal double BitsLevel(Tag t) { if (!t.BitsLive) return 0; double ms = (DateTime.Now - t.BitsAt).TotalMilliseconds; return ms >= BitsMs ? 0 : !AnimOn || ms < 300 ? 1 : 1 - (ms - 300) / (BitsMs - 300); }
+
+        void NoteBits(Tag t, DateTime now)
+        {
+            uint v;
+            if (Bits.Value(t, out v))
+            {
+                if (t.BitsKnown && v != t.BitsSeen && highlightChanges) { t.BitsDiff = v ^ t.BitsSeen; t.BitsAt = now; t.BitsLive = true; AnimKick(); }
+                t.BitsSeen = v; t.BitsKnown = true;
+            }
+            if (t.BitsLive && !AnimOn && (now - t.BitsAt).TotalMilliseconds >= BitsMs) EndBits(t);
+        }
+
+        void EndBits(Tag t)
+        {
+            t.BitsLive = false; t.BitsDiff = 0;
+            int i = grid.Columns[ColBits].Visible ? IndexOfTag(t) : -1; if (i >= 0) grid.InvalidateCell(ColBits, i);
+            if (detailOn && detail.Current == t) detail.Invalidate();
         }
 
         internal static Color Mix(Color a, Color b, double k)
@@ -189,6 +216,41 @@ namespace ModbusScanner
         {
             if (tx) Interlocked.Increment(ref txN);
             else if (data != null && data.Length > 0) { if (note != null) Interlocked.Increment(ref rxBad); else Interlocked.Increment(ref rxN); }
+        }
+
+        // ---------- M5: Slave – rândurile citite acum de master ----------
+
+        volatile bool slaveReadPending;
+        const int ReadMs = 500;
+        static readonly Color ReadColor = Color.FromArgb(150, 222, 245);
+
+        void OnSlaveRead(Area area, int addr, int count)   // din firul slave-ului
+        {
+            lock (simLock) foreach (var p in simPoints) if (p.Area == area && p.Address < addr + count && p.Address + p.Words > addr) p.ReadNew = true;
+            slaveReadPending = true;
+        }
+
+        bool StepSlaveRows(DateTime now)
+        {
+            slaveReadPending = false;
+            if (tabs.SelectedTab != slavePage || !gridSlave.Visible || gridSlave.Rows.Count == 0) return false;
+            bool busy = false; int first = Math.Max(0, gridSlave.FirstDisplayedScrollingRowIndex), want = gridSlave.DisplayedRowCount(true) + 1;
+            for (int i = first, shown = 0; i < gridSlave.Rows.Count && shown < want; i++)
+            {
+                if (!gridSlave.Rows[i].Visible) continue; shown++;
+                var p = gridSlave.Rows[i].Tag as SimPoint; if (p == null) continue;
+                if (p.ReadNew) { p.ReadNew = false; p.ReadAt = now; }
+                bool on = (now - p.ReadAt).TotalMilliseconds < ReadMs;
+                if (on || p.ReadLit) { p.ReadLit = on; gridSlave.InvalidateRow(i); if (on) busy = true; }
+            }
+            return busy;
+        }
+
+        void TintSlaveCell(object sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || !AnimOn) return;
+            var p = gridSlave.Rows[e.RowIndex].Tag as SimPoint; if (p == null || !p.ReadLit) return;
+            double ms = (DateTime.Now - p.ReadAt).TotalMilliseconds; if (ms < ReadMs) Tint(e, ReadColor, 0.75 * (1 - ms / ReadMs));
         }
 
         // ---------- A3: bara ciclului ----------

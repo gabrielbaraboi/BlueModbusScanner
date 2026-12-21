@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 
 namespace ModbusScanner
 {
@@ -51,14 +52,24 @@ namespace ModbusScanner
 
         static PointF Mid(PointF a, PointF b, float t) { return new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t); }
 
-        // smooth = false: linii drepte (biți)
-        public static void Draw(Graphics g, Pen pen, IList<PointF> p, double grow, bool smooth)
+        // smooth = false: linii drepte (biți). Întoarce capătul liniei; fill = umplere sub linie, până la bottom (1.18)
+        public static PointF Draw(Graphics g, Pen pen, IList<PointF> p, double grow, bool smooth, Brush fill = null, float bottom = 0)
         {
-            int n = p.Count; if (n < 2) return;
-            if (smooth && n > 2 && (p[n - 1].X - p[0].X) / (n - 1) >= MinSpacing) { g.DrawBeziers(pen, Bezier(p, grow)); return; }
-            var a = new PointF[n]; p.CopyTo(a, 0);
-            if (grow < 1) a[n - 1] = Mid(a[n - 2], a[n - 1], (float)grow);
-            g.DrawLines(pen, a);
+            int n = p.Count; if (n < 2) return n == 1 ? p[0] : PointF.Empty;
+            bool curve = smooth && n > 2 && (p[n - 1].X - p[0].X) / (n - 1) >= MinSpacing;
+            PointF[] a;
+            if (curve) a = Bezier(p, grow);
+            else { a = new PointF[n]; p.CopyTo(a, 0); if (grow < 1) a[n - 1] = Mid(a[n - 2], a[n - 1], (float)grow); }
+            var end = a[a.Length - 1];
+            if (fill != null)
+                using (var path = new GraphicsPath())
+                {
+                    if (curve) path.AddBeziers(a); else path.AddLines(a);
+                    path.AddLine(end, new PointF(end.X, bottom)); path.AddLine(new PointF(end.X, bottom), new PointF(a[0].X, bottom)); path.CloseFigure();
+                    g.FillPath(fill, path);
+                }
+            if (curve) g.DrawBeziers(pen, a); else g.DrawLines(pen, a);
+            return end;
         }
     }
 }

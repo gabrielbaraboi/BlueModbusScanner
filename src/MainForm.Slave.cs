@@ -27,6 +27,7 @@ namespace ModbusScanner
         public bool Written;
         internal double Acc;            // contor / ultima valoare aleatoare
         internal double NextRandomAt;
+        internal DateTime ReadAt; internal bool ReadLit; internal volatile bool ReadNew;   // 1.18: citit acum de master
 
         public bool IsBit { get { return AreaInfo.IsBit(Area); } }
         public int Words { get { return IsBit ? 1 : Codec.Words(Type); } }
@@ -66,7 +67,7 @@ namespace ModbusScanner
     {
         ComboBox cbSMode, cbSPort, cbSBaud, cbSParity, cbSData, cbSStop, cbSForceEx;
         NumericUpDown nSTcpPort, nSDelay, nSMaxRegs;
-        TextBox tbSUnits, tbSLog;
+        TextBox tbSUnits; LogBox tbSLog;
         FlowLayoutPanel pSTcp, pSSerial;
         CheckBox chkSStrict, chkSSilent, chkSLog, chkSDecode;
         Button btnSStart;
@@ -224,7 +225,7 @@ namespace ModbusScanner
                 RowHeadersWidth = 24, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect, EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2
             };
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Nume", Width = 180 });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Nume", Width = 180, MinimumWidth = 180, FillWeight = 45, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
             var cArea = new DataGridViewComboBoxColumn { HeaderText = "Zonă", Width = 92, FlatStyle = FlatStyle.Flat };
             foreach (var a in AreaInfo.All) cArea.Items.Add(AreaInfo.Short(a));
             gridSlave.Columns.Add(cArea);
@@ -246,13 +247,14 @@ namespace ModbusScanner
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Min", Width = 64 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Max", Width = 64 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Perioadă s", Width = 88 });
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scris de master", Width = 170, ReadOnly = true });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scris de master", Width = 170, MinimumWidth = 170, FillWeight = 55, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true });
             gridSlave.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.Font = new Font("Consolas", 10.5f, FontStyle.Bold);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.ForeColor = Ui.Accent;
             gridSlave.Columns[SP_VAL].DefaultCellStyle.BackColor = Color.FromArgb(249, 249, 249);
             foreach (int c in new[] { SP_SCALE, SP_VAL, SP_MIN, SP_MAX, SP_PER }) gridSlave.Columns[c].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            foreach (DataGridViewColumn c in gridSlave.Columns) { c.SortMode = DataGridViewColumnSortMode.Programmatic; c.MinimumWidth = 30; }
+            foreach (DataGridViewColumn c in gridSlave.Columns) { c.SortMode = DataGridViewColumnSortMode.Programmatic; if (c.AutoSizeMode != DataGridViewAutoSizeColumnMode.Fill) c.MinimumWidth = 30; }
+            gridSlave.CellPainting += TintSlaveCell;   // 1.18
             gridSlave.ColumnHeaderMouseClick += (s, e) => { if (e.Button == MouseButtons.Left) SlaveSortBy(e.ColumnIndex); };
             gridSlave.Columns[SP_WR].DefaultCellStyle.ForeColor = Color.FromArgb(176, 82, 0);
             gridSlave.Columns[SP_WR].DefaultCellStyle.BackColor = Color.FromArgb(249, 249, 249);
@@ -304,11 +306,7 @@ namespace ModbusScanner
             lblSStats = new Label { AutoSize = true, Margin = new Padding(14, 7, 0, 0), Font = new Font("Consolas", 9.5f) };
             lb.Controls.AddRange(new Control[] { chkSLog, chkSDecode, bLogClear, bLogParse, bStatReset, lblSStats });
             logPanel.Controls.Add(lb, 0, 0);
-            tbSLog = new TextBox
-            {
-                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill,
-                Font = new Font("Consolas", 9.5f), BackColor = Color.FromArgb(250, 250, 252), MaxLength = 0
-            };
+            tbSLog = new LogBox { Dock = DockStyle.Fill };
             logPanel.Controls.Add(tbSLog, 0, 1);
             t.Controls.Add(logPanel, 0, 4);
 
@@ -376,7 +374,7 @@ namespace ModbusScanner
             sl.Frame += OnSlaveFrame;
             sl.Info += (m, isErr) => SlaveLogLine("-- " + m, isErr);
             sl.ClientsChanged += () => { try { BeginInvoke((Action)UpdateSlaveStats); } catch { } };
-            sl.Written += OnSlaveWritten;
+            sl.Written += OnSlaveWritten; sl.WasRead += OnSlaveRead;
             var m2 = Ui.Get<SlaveMode>(cbSMode);
             try
             {
@@ -474,8 +472,7 @@ namespace ModbusScanner
             var sb = new StringBuilder();
             foreach (var l in lines) sb.Append(l).Append("\r\n");
             if (slaveDropped > 0) { sb.Append("… " + slaveDropped + " linii sărite (prea mult trafic)\r\n"); slaveDropped = 0; }
-            if (tbSLog.TextLength > 400000) { tbSLog.Text = tbSLog.Text.Substring(tbSLog.TextLength - 200000); }
-            tbSLog.AppendText(sb.ToString());
+            tbSLog.AppendLog(sb.ToString(), 400000, 200000);
         }
 
         void UpdateSlaveStats()

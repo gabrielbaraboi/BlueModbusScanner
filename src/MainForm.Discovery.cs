@@ -13,7 +13,7 @@ namespace ModbusScanner
 {
     public partial class MainForm
     {
-        class ScanHit { public ConnSettings Settings; public int Id = -1; }
+        class ScanHit { public ConnSettings Settings; public int Id = -1; public List<object[]> Group; }   // Group (1.18): rândurile strânse aici – ID, ms, ScanHit
 
         Panel pScanRtu, pScanTcp;
         CheckedListBox clbBaud, clbParity, clbStop;
@@ -128,7 +128,7 @@ namespace ModbusScanner
             top.Controls.Add(pbScan); top.Controls.Add(lblScan);
             right.Controls.Add(top, 0, 0);
             idMap = new IdMap { Dock = DockStyle.Top, Margin = new Padding(3, 0, 3, 4) };   // 1.17
-            idMap.Picked += id => { foreach (DataGridViewRow r in gridScan.Rows) { var h = r.Tag as ScanHit; if (h != null && h.Id == id) { gridScan.CurrentCell = r.Cells[0]; r.Selected = true; gridScan.Focus(); break; } } };
+            idMap.Picked += SelectHit;
             right.Controls.Add(idMap, 0, 1);
             gridScan = new DataGridView
             {
@@ -138,10 +138,10 @@ namespace ModbusScanner
             };
             gridScan.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridScan.Columns.Add("s", "Setări"); gridScan.Columns[0].Width = 200;
-            gridScan.Columns.Add("i", "ID"); gridScan.Columns[1].Width = 50;
+            gridScan.Columns.Add("i", "ID"); gridScan.Columns[1].Width = 70;
             gridScan.Columns.Add("r", "Rezultat"); gridScan.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             gridScan.Columns.Add("t", "ms"); gridScan.Columns[3].Width = 55;
-            gridScan.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) UseHitAndConnect(); };
+            gridScan.CellDoubleClick += (s, e) => { if (e.RowIndex < 0) return; var h = gridScan.Rows[e.RowIndex].Tag as ScanHit; if (h != null && h.Group != null) ExpandHits(e.RowIndex); else UseHitAndConnect(); };
             right.Controls.Add(gridScan, 0, 2);
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
             btnUseHit = new Button { Text = "Folosește și conectează", AutoSize = true };
@@ -212,8 +212,59 @@ namespace ModbusScanner
                 int i = gridScan.Rows.Add(settings, id, result, ms);
                 gridScan.Rows[i].Tag = hit;
                 if (color != Color.Empty) gridScan.Rows[i].DefaultCellStyle.ForeColor = color;
-                gridScan.FirstDisplayedScrollingRowIndex = i;
+                GroupHits();
+                gridScan.FirstDisplayedScrollingRowIndex = gridScan.Rows.Count - 1;
             }));
+        }
+
+        // ---------- V4 (1.18): „ID 59–125, 67 de aparate” în loc de 67 de rânduri la fel ----------
+
+        const int GroupFrom = 5;
+
+        static int HitCount(ScanHit h) { return h.Group != null ? h.Group.Count : 1; }
+
+        // rândurile de la sfârșit cu aceleași setări, același răspuns și ID-uri la rând
+        void GroupHits()
+        {
+            int last = gridScan.Rows.Count - 1, first = last, n = 0;
+            for (int i = last; i >= 0; i--)
+            {
+                var r = gridScan.Rows[i]; var h = r.Tag as ScanHit; if (h == null || h.Id < 0) break;
+                if (i < last) { var q = gridScan.Rows[i + 1]; var qh = (ScanHit)q.Tag; if (!Equals(r.Cells[0].Value, q.Cells[0].Value) || BaseResult(r) != BaseResult(q) || h.Id + HitCount(h) != qh.Id) break; }
+                first = i; n += HitCount(h);
+            }
+            if (n < GroupFrom || first == last) return;
+            var all = new List<object[]>();
+            for (int i = first; i <= last; i++) { var h = (ScanHit)gridScan.Rows[i].Tag; if (h.Group != null) all.AddRange(h.Group); else all.Add(new object[] { h.Id, Convert.ToString(gridScan.Rows[i].Cells[3].Value), h }); }
+            var row = gridScan.Rows[first]; var one = (ScanHit)all[0][2]; string res = BaseResult(row);
+            row.Tag = new ScanHit { Settings = one.Settings, Id = one.Id, Group = all };
+            row.Cells[1].Value = one.Id + "–" + all[all.Count - 1][0];
+            row.Cells[2].Value = res + "   " + Ui.Count(all.Count, "aparat", "aparate") + GroupHint;
+            row.Cells[3].Value = "";
+            for (int i = last; i > first; i--) gridScan.Rows.RemoveAt(i);
+        }
+
+        const string GroupHint = ", dublu-click le arată pe toate";
+        static string BaseResult(DataGridViewRow r) { var s = Convert.ToString(r.Cells[2].Value); int i = ((ScanHit)r.Tag).Group != null ? s.IndexOf("   ", StringComparison.Ordinal) : -1; return i >= 0 ? s.Substring(0, i) : s; }
+
+        void ExpandHits(int rowIndex)
+        {
+            var row = gridScan.Rows[rowIndex]; var h = row.Tag as ScanHit; if (h == null || h.Group == null) return;
+            string set = Convert.ToString(row.Cells[0].Value), res = BaseResult(row); var col = row.DefaultCellStyle.ForeColor;
+            gridScan.Rows.RemoveAt(rowIndex);
+            for (int i = 0; i < h.Group.Count; i++)
+            {
+                var g = h.Group[i]; gridScan.Rows.Insert(rowIndex + i, set, g[0].ToString(), res, (string)g[1]);
+                gridScan.Rows[rowIndex + i].Tag = g[2]; gridScan.Rows[rowIndex + i].DefaultCellStyle.ForeColor = col;
+            }
+            gridScan.CurrentCell = gridScan.Rows[rowIndex].Cells[0];
+        }
+
+        // rândul unui ID; dacă e strâns într-un grup, îl desface
+        void SelectHit(int id)
+        {
+            for (int i = 0; i < gridScan.Rows.Count; i++) { var h = gridScan.Rows[i].Tag as ScanHit; if (h != null && h.Group != null && id >= h.Id && id < h.Id + h.Group.Count) { ExpandHits(i); break; } }
+            foreach (DataGridViewRow r in gridScan.Rows) { var h = r.Tag as ScanHit; if (h != null && h.Id == id) { gridScan.CurrentCell = r.Cells[0]; r.Selected = true; gridScan.Focus(); break; } }
         }
 
         void ScanProgress(int done, int total, string text)

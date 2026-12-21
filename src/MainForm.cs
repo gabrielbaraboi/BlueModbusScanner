@@ -900,7 +900,7 @@ namespace ModbusScanner
                 finally { fillingGrid = false; }
                 if (grid.Columns[ColSpark].Visible) grid.InvalidateColumn(ColSpark);
             }
-            if (detailOn) detail.Tick();
+            if (detailOn) { if (detail.Current != null) NoteBits(detail.Current, DateTime.Now); detail.Tick(); }
             UpdateBottomLine();
         }
 
@@ -939,6 +939,13 @@ namespace ModbusScanner
             if (double.IsNaN(v)) return "";
             if (t.Decimals < 0 || !UsesDecimals(t) || double.IsInfinity(v)) return Codec.FmtValue(v, t.Type, t.Scale);
             return v.ToString("F" + t.Decimals, CultureInfo.InvariantCulture);
+        }
+
+        // 1.18: zecimalele alese pe rând; altfel, câte ajung ca să se citească ușor
+        internal static string NiceValue(Tag t, double v)
+        {
+            if (double.IsNaN(v)) return "—";
+            return t.Decimals >= 0 && UsesDecimals(t) ? FmtDec(t, v) : UsesDecimals(t) ? Codec.Nice(v) : FmtDec(t, v);
         }
 
         static string ValueShown(Tag t) { return t.Decimals >= 0 && UsesDecimals(t) && !double.IsNaN(t.Value) ? FmtDec(t, t.Value) : t.ValueText; }

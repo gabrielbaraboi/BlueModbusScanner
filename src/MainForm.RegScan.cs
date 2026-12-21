@@ -21,6 +21,7 @@ namespace ModbusScanner
         FlowLayoutPanel pRsCols;
         DataGridView gridRs;
         RegScanner scan;
+        RegMap rsMap;   // 1.18
         int[] rsAddrs = new int[0];
         Dictionary<int, ushort> rsRegs = new Dictionary<int, ushort>();
         Dictionary<int, bool> rsBits = new Dictionary<int, bool>();
@@ -109,7 +110,9 @@ namespace ModbusScanner
             left.Controls.Add(tbRsRanges, 0, 2);
 
             // ---- dreapta: rezultate ----
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -128,6 +131,9 @@ namespace ModbusScanner
             chkRsNonZero.CheckedChanged += (s, e) => RebuildRsRows(true);
             pRsCols.Controls.Add(chkRsNonZero);
             right.Controls.Add(pRsCols, 0, 0);
+            rsMap = new RegMap { Dock = DockStyle.Top, Margin = new Padding(3, 2, 3, 4) };
+            rsMap.Picked += (a, b) => { for (int i = 0; i < rsAddrs.Length; i++) if (rsAddrs[i] >= a && rsAddrs[i] <= b) { gridRs.ClearSelection(); gridRs.CurrentCell = gridRs.Rows[i].Cells[0]; gridRs.Rows[i].Selected = true; gridRs.FirstDisplayedScrollingRowIndex = i; break; } };
+            right.Controls.Add(rsMap, 0, 1);
 
             gridRs = new DataGridView
             {
@@ -146,7 +152,8 @@ namespace ModbusScanner
             menu.Items.Add("Copiază tot", null, (s, e) => CopyGrid(gridRs, true));
             menu.Items.Add("Trimite HEX-ul selecției la Convertor", null, (s, e) => RsToHex());
             gridRs.ContextMenuStrip = menu;
-            right.Controls.Add(gridRs, 0, 1);
+            foreach (DataGridViewColumn c in gridRs.Columns) { c.MinimumWidth = c.Width; c.FillWeight = c.Width; c.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; }   // 1.18: umple lățimea
+            right.Controls.Add(gridRs, 0, 2);
 
             var bottom = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 0) };
             cbRsAddType = Ui.Combo(95);
@@ -165,7 +172,7 @@ namespace ModbusScanner
             lblRsRows = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(12, 7, 0, 0) };
             bottom.Controls.Add(Lbl("ca")); bottom.Controls.Add(cbRsAddType); bottom.Controls.Add(Lbl("ordine")); bottom.Controls.Add(cbRsAddOrder);
             bottom.Controls.Add(bAdd); bottom.Controls.Add(bCsv); bottom.Controls.Add(lblRsRows);
-            right.Controls.Add(bottom, 0, 2);
+            right.Controls.Add(bottom, 0, 3);
 
             var tm = new System.Windows.Forms.Timer { Interval = 400 };
             tm.Tick += (s, e) => RsTick();
@@ -212,6 +219,7 @@ namespace ModbusScanner
                 rsArea = sc.Area;
                 rsAddrs = new int[0]; rsRegs = new Dictionary<int, ushort>(); rsBits = new Dictionary<int, bool>();
                 gridRs.RowCount = 0; tbRsRanges.Clear();
+                rsMap.Reset(from, to); sc.Mark = rsMap.Mark;
                 ApplyRsColumns();
             }
             scan = sc;
@@ -293,7 +301,7 @@ namespace ModbusScanner
         void FinishRegScan(RegScanner sc)
         {
             CopyFromScan(sc);
-            scan = null;
+            scan = null; rsMap.End(); rsMap.Step();
             btnRsStart.Text = "🔍  Caută registre";
             pbRs.Value = pbRs.Maximum;
             RebuildRsRows(true);

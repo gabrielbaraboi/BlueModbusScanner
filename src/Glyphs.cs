@@ -79,6 +79,11 @@ namespace ModbusScanner
             var f = IconFont;
             if (f == null || glyph == '\0') return null;
             var bmp = new Bitmap(px, px);
+            if (glyph == '\uE71A')   // 1.18: Oprește = pătrat plin roșu; cel gol din font părea o bifă nebifată
+            {
+                using (var g = Graphics.FromImage(bmp)) using (var b = new SolidBrush(Theme.BrandRed)) { int d = Math.Max(8, (int)(px * 0.6)); g.FillRectangle(b, (px - d) / 2, (px - d) / 2, d, d); }
+                return bmp;
+            }
             using (var g = Graphics.FromImage(bmp))
             using (var font = new Font(f.FontFamily, px * 0.72f, GraphicsUnit.Pixel))
             using (var br = new SolidBrush(color))

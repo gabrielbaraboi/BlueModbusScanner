@@ -8,7 +8,7 @@ namespace ModbusScanner
 {
     public partial class MainForm
     {
-        TextBox tbTraffic;
+        LogBox tbTraffic;
         CheckBox chkTraffic, chkTrafficPause, chkTrafficDecode;
         readonly DecodeContext trafficCtx = new DecodeContext();
         Label lblStats;
@@ -36,20 +36,19 @@ namespace ModbusScanner
             bParse.Click += (s, e) => SendToParser(tbTraffic.SelectionLength > 0 ? tbTraffic.SelectedText : tbTraffic.Text);
             new ToolTip().SetToolTip(bParse, "Trimite textul selectat (sau tot) în tab-ul Parser, cu detalii câmp cu câmp.");
             var bCopy = new Button { Text = "Copiază tot", AutoSize = true };
-            bCopy.Click += (s, e) => { if (tbTraffic.TextLength > 0) try { Clipboard.SetText(tbTraffic.Text); } catch { } };
+            bCopy.Click += (s, e) => { if (tbTraffic.TextLength > 0) try { Clipboard.SetText(tbTraffic.AllText); } catch { } };
             var bReset = new Button { Text = "Reset statistici", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             bReset.Click += (s, e) => { if (client != null) client.Stats.Reset(); RefreshStats(); };
             var bTest = new Button { Text = "Test de linie…", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             bTest.Click += (s, e) => ShowLineTest();
             new ToolTip().SetToolTip(bTest, "Citește de sute de ori același registru și spune cât de bună e linia: erori, timpi, cauza probabilă.");
-            bar.Controls.Add(chkTraffic); bar.Controls.Add(chkTrafficPause); bar.Controls.Add(chkTrafficDecode); bar.Controls.Add(bClear); bar.Controls.Add(bParse); bar.Controls.Add(bCopy); bar.Controls.Add(bReset); bar.Controls.Add(bTest);
+            var bMap = new Button { Text = "Schema legăturii…", AutoSize = true };
+            bMap.Click += (s, e) => ShowLinkMap();
+            new ToolTip().SetToolTip(bMap, "PC → adaptor / gateway → aparate, cu starea fiecăruia: vezi unde se rupe legătura.");
+            bar.Controls.Add(chkTraffic); bar.Controls.Add(chkTrafficPause); bar.Controls.Add(chkTrafficDecode); bar.Controls.Add(bClear); bar.Controls.Add(bParse); bar.Controls.Add(bCopy); bar.Controls.Add(bReset); bar.Controls.Add(bTest); bar.Controls.Add(bMap);
             t.Controls.Add(bar, 0, 0);
 
-            tbTraffic = new TextBox
-            {
-                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill,
-                Font = new Font("Consolas", 9.5f), BackColor = Color.FromArgb(250, 250, 252), MaxLength = 0
-            };
+            tbTraffic = new LogBox { Dock = DockStyle.Fill };
             t.Controls.Add(tbTraffic, 0, 1);
 
             lblStats = new Label { AutoSize = true, Margin = new Padding(0, 6, 0, 0), Font = new Font("Consolas", 9.5f) };
@@ -98,13 +97,7 @@ namespace ModbusScanner
             var sb = new StringBuilder();
             foreach (var l in lines) sb.Append(l).Append("\r\n");
             if (dropped > 0) sb.Append("… ").Append(dropped).Append(" linii sărite (trafic prea rapid)\r\n");
-            if (tbTraffic.TextLength > 600000)
-            {
-                var keep = tbTraffic.Text.Substring(tbTraffic.TextLength - 300000);
-                int nl = keep.IndexOf('\n');
-                tbTraffic.Text = nl >= 0 ? keep.Substring(nl + 1) : keep;
-            }
-            tbTraffic.AppendText(sb.ToString());
+            tbTraffic.AppendLog(sb.ToString(), 600000, 300000);
         }
 
         void RefreshStats()

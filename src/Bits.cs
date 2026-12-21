@@ -77,10 +77,14 @@ namespace ModbusScanner
             return new RectangleF(r.Left + i * w + i / 4 * gap, r.Top + (r.Height - side) / 2, side, side);
         }
 
-        public static void Draw(Graphics g, uint v, int count, RectangleF r, Color on)
+        public static void Draw(Graphics g, uint v, int count, RectangleF r, Color on, uint diff = 0, double level = 0)
         {
             using (var b1 = new SolidBrush(on)) using (var b0 = new SolidBrush(Color.FromArgb(222, 222, 222)))
                 for (int i = 0; i < count; i++) g.FillRectangle(On(v, i) ? b1 : b0, Cell(i, count, r));
+            // 1.18: biții schimbați acum au un chenar negru care se stinge
+            if (diff != 0 && level > 0)
+                using (var p = new Pen(Color.FromArgb((int)(255 * Math.Min(1, level)), 0, 0, 0), 2))
+                    for (int i = 0; i < count; i++) if (On(diff, i)) { var c = Cell(i, count, r); g.DrawRectangle(p, c.X - 0.5f, c.Y - 0.5f, c.Width + 1, c.Height + 1); }
         }
     }
 

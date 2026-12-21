@@ -12,7 +12,7 @@ namespace ModbusScanner
     {
         ChartPanel chart;
         ComboBox cbWindow;
-        CheckBox chkPause, chkComma, chkLogChartOnly;
+        CheckBox chkZones, chkPause, chkComma, chkLogChartOnly;
         TextBox tbLogFile;
         NumericUpDown nLogEvery;
         Button btnLog;
@@ -50,9 +50,15 @@ namespace ModbusScanner
             cbWindow.SelectedIndex = 1;
             cbWindow.SelectedIndexChanged += (s, e) => { chart.Window = TimeSpan.FromSeconds(Ui.Get<int>(cbWindow)); chart.ResetView(); };
             fc.Controls.Add(cbWindow);
-            chkPause = new CheckBox { Text = "Pauză (îngheață graficul)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            chkPause = new CheckBox { Text = "Pauză", AutoSize = true, Margin = new Padding(3, 3, 12, 3) };
             chkPause.CheckedChanged += (s, e) => chart.SetPaused(chkPause.Checked);
-            fc.Controls.Add(chkPause);
+            new ToolTip().SetToolTip(chkPause, "Îngheață graficul ca să-l poți studia. Citirea continuă.");
+            var checks = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 5, 0, 0) };
+            checks.Controls.Add(chkPause); fc.Controls.Add(checks);
+            chkZones = new CheckBox { Text = "Arată pragurile", AutoSize = true, Checked = true, Margin = new Padding(3, 3, 3, 3) };   // 1.18
+            chkZones.CheckedChanged += (s, e) => { chart.Zones = chkZones.Checked; chart.Invalidate(); };
+            new ToolTip().SetToolTip(chkZones, "Domeniul normal, în verde. La mai multe serii cu praguri diferite: linii întrerupte, în culoarea fiecăreia.");
+            checks.Controls.Add(chkZones);
             BuildChartTools(fc);   // 1.14
             var bClear = new Button { Text = "Golește graficul", AutoSize = true };
             bClear.Click += (s, e) => { foreach (var se in chart.Series) { se.T.Clear(); se.V.Clear(); } chart.ResetView(); };

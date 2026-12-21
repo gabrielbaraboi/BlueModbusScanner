@@ -811,6 +811,15 @@ namespace ModbusScanner
             return Fmt(d);
         }
 
+        // 1.18: pentru citit cu ochiul (legenda graficului, panoul de detalii): 245.036545 → 245.04, 0.0123456 → 0.01235
+        public static string Nice(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) return Fmt(v);
+            double a = Math.Abs(v); if (a == 0) return "0"; if (a >= 1e9 || a < 1e-4) return Fmt(v);
+            int dec = a >= 10 ? 2 : a >= 1 ? 3 : 3 - (int)Math.Floor(Math.Log10(a));
+            return v.ToString("0." + new string('#', dec), CultureInfo.InvariantCulture);
+        }
+
         public static string Fmt(double d)
         {
             if (double.IsNaN(d) || double.IsInfinity(d)) return d.ToString(CultureInfo.InvariantCulture);

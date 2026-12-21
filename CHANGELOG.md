@@ -1,5 +1,18 @@
 # Istoricul versiunilor
 
+## 1.18.0 – 22 decembrie 2026
+
+- Schema legăturii: PC, adaptor sau gateway, aparate, cu starea fiecăruia și o concluzie scrisă.
+- Pragurile pe grafic: domeniul normal în verde.
+- Grafic: scara se reașază lin, capătul liniei pulsează la fiecare valoare, umplere ușoară la o singură serie.
+- Trafic și jurnalul Slave colorate: TX cyan, RX verde, erori roșii.
+- Harta registrelor la Căutare registre.
+- Rezultate grupate la Căutare dispozitive: ID-urile la rând cu același răspuns stau pe un singur rând.
+- Biți: cel care tocmai s-a schimbat are chenar.
+- Slave: rândurile citite de master clipesc scurt.
+- Mai puține zecimale în legenda graficului și în Detalii; tabelul arată valoarea întreagă, ca înainte.
+- Tabelele din Registre și Slave umplu lățimea; pictograma Oprește e un pătrat roșu plin.
+
 ## 1.17.1 – 22 decembrie 2026
 
 - Linia graficului e rotunjită. Trece prin fiecare valoare citită și nu depășește valorile măsurate.

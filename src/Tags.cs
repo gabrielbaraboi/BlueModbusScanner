@@ -43,7 +43,7 @@ namespace ModbusScanner
         public int LimTold; public DateTime LimSince;       // 1.13: depășirea anunțată (−1 / 1) și de când
         public readonly List<double> Spark = new List<double>();   // 1.14: ultimele valori, pentru mini-grafic
         public const int SparkMax = 60;
-        public DateTime ShownChange, PulseAt, FlashAt; public bool PulseLive, FlashLive, FlashOk; public int BarShown, BarNoted;   // 1.17: animațiile rândului (doar firul interfeței)
+        public DateTime ShownChange, PulseAt, FlashAt; public bool PulseLive, FlashLive, FlashOk; public int BarShown, BarNoted; public uint BitsSeen, BitsDiff; public bool BitsKnown, BitsLive; public DateTime BitsAt;   // 1.18: biții schimbați   // 1.17: animațiile rândului (doar firul interfeței)
 
         public int Words { get { return AreaInfo.IsBit(Area) ? 1 : Codec.Words(Type); } }
         public int End { get { return Address + Words - 1; } }
@@ -58,7 +58,7 @@ namespace ModbusScanner
         {
             ValueText = ""; RawText = ""; Status = ""; Value = double.NaN; HasValue = false; Error = false; Solo = false;
             Raw = null; Min = Max = double.NaN; Changed = DateTime.MinValue; RespMs = -1; LastPoll = DateTime.MinValue;
-            LimTold = 0; Spark.Clear();
+            LimTold = 0; Spark.Clear(); BitsKnown = BitsLive = false; BitsDiff = 0;
         }
 
         public void ResetMinMax() { Min = Max = HasValue && !Error ? Value : double.NaN; }

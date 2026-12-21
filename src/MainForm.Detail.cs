@@ -59,7 +59,7 @@ namespace ModbusScanner
         {
             d["ui.density"] = density.ToString(CultureInfo.InvariantCulture);
             d["ui.detail"] = detailOn ? "1" : "0"; d["ui.rangebar"] = rangeBar ? "1" : "0"; d["ui.anim"] = animUser ? "1" : "0";
-            d["big.dials"] = bigDials ? "1" : "0";
+            d["big.dials"] = bigDials ? "1" : "0"; d["chart.zones"] = chkZones.Checked ? "1" : "0";
         }
 
         void LoadDetailSettings(Dictionary<string, string> d)
@@ -70,6 +70,7 @@ namespace ModbusScanner
             if (d.TryGetValue("ui.rangebar", out v)) rangeBar = v != "0";
             if (d.TryGetValue("ui.anim", out v)) animUser = v != "0";
             if (d.TryGetValue("big.dials", out v)) bigDials = v == "1";
+            if (d.TryGetValue("chart.zones", out v)) chkZones.Checked = v != "0";
         }
 
         // ---------- B3: domeniul unui rând ----------
@@ -124,7 +125,7 @@ namespace ModbusScanner
             if (n == 0) return;   // „—”, scris ca text
             e.PaintBackground(e.CellBounds, true); e.Handled = true;
             if (!Bits.Value(t, out v)) return;
-            Bits.Draw(e.Graphics, v, n, new RectangleF(e.CellBounds.Left + Theme.S(5), e.CellBounds.Top + 2, e.CellBounds.Width - Theme.S(10), e.CellBounds.Height - 5), t.Paused ? Theme.StatusOff : Theme.BrandCyan);
+            Bits.Draw(e.Graphics, v, n, new RectangleF(e.CellBounds.Left + Theme.S(5), e.CellBounds.Top + 2, e.CellBounds.Width - Theme.S(10), e.CellBounds.Height - 5), t.Paused ? Theme.StatusOff : Theme.BrandCyan, t.BitsDiff, BitsLevel(t));
         }
 
         void EditBitNames()
@@ -243,7 +244,7 @@ namespace ModbusScanner
                 y = Line(g, Codec.Name(t.Type) + (AreaInfo.IsBit(t.Area) ? "" : " " + Codec.OrderLabel(t.Type, t.Order) + "  ·  scală " + Scaling.Show(t)), small, Theme.Muted, x, y, w) + Theme.S(6);
 
                 int lim = Limits.State(t); bool err = t.Error && !t.Paused;
-                string val = t.HasValue ? DisplayValue(t) : "—", unit = IsEnumUnit(t.Unit) ? "" : t.Unit;
+                string val = !t.HasValue ? "—" : UsesDecimals(t) && !IsEnumUnit(t.Unit) ? NiceValue(t, t.Value) : DisplayValue(t), unit = IsEnumUnit(t.Unit) ? "" : t.Unit;
                 int uw = unit.Length > 0 ? TextRenderer.MeasureText(unit, bold).Width : 0;
                 var vf = big; int vw = TextRenderer.MeasureText(g, val, vf, Size.Empty, TextFormatFlags.NoPadding).Width;
                 if (vw + uw > w) { vf = bold; vw = TextRenderer.MeasureText(g, val, vf, Size.Empty, TextFormatFlags.NoPadding).Width; }
@@ -275,13 +276,13 @@ namespace ModbusScanner
                     g.SmoothingMode = SmoothingMode.Default;
                     y = r.Bottom + Theme.S(3);
                     Line(g, Ui.Count(t.Spark.Count, "valoare", "valori"), small, Theme.Muted, x, y, w);
-                    y = Line(g, FmtDec(t, mn) + " … " + FmtDec(t, mx), small, Theme.Muted, x, y, w, TextFormatFlags.Right) + Theme.S(6);
+                    y = Line(g, NiceValue(t, mn) + " … " + NiceValue(t, mx), small, Theme.Muted, x, y, w, TextFormatFlags.Right) + Theme.S(6);
                 }
 
                 // tabelul mic
                 Action<string, string, Font> row = null;
                 row = (k, v, f) => { if (v.Length == 0) return; TextRenderer.DrawText(g, k, Font, new Point(x, y), Theme.Muted, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding); y = Line(g, v, f, Theme.Text, x + Theme.S(88), y, w - Theme.S(88)); };
-                row("Min / max", double.IsNaN(t.Min) ? "" : FmtDec(t, t.Min) + " / " + FmtDec(t, t.Max), mono);
+                row("Min / max", double.IsNaN(t.Min) ? "" : NiceValue(t, t.Min) + " / " + NiceValue(t, t.Max), mono);
                 row("Brut", t.RawText, mono);
                 row("Citit la", t.HasValue ? t.Time.ToString("HH:mm:ss") + (t.RespMs >= 0 ? "  în " + t.RespMs + " ms" : "") : "", Font);
                 if (t.IntervalMs > 0) row("Interval", IntervalText(t.IntervalMs), Font);
@@ -296,7 +297,7 @@ namespace ModbusScanner
                     for (int part = n / 16 - 1; part >= 0; part--)
                     {
                         var r = new RectangleF(x, y, w, Theme.S(16)); uint pv = (bv >> (part * 16)) & 0xFFFF;
-                        Bits.Draw(g, has ? pv : 0, 16, r, Theme.BrandCyan);
+                        Bits.Draw(g, has ? pv : 0, 16, r, Theme.BrandCyan, (t.BitsDiff >> (part * 16)) & 0xFFFF, main.BitsLevel(t));
                         for (int i = 0; i < 16; i += 1)
                         {
                             var c = Bits.Cell(i, 16, r);

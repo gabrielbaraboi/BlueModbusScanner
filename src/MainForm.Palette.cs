@@ -59,6 +59,7 @@ namespace ModbusScanner
             l.Add(new Cmd("Găsește tipul după valoare…", "", "float ordine octeti", ShowTypeFinder, sel));
             l.Add(new Cmd("Identifică aparatul (FC43)…", "", "producator model versiune", IdentifySelected, both));
             l.Add(new Cmd("Test de linie…", "", "calitate rs485 erori crc", ShowLineTest));
+            l.Add(new Cmd("Schema legăturii…", "", "gateway retea topologie unde se rupe diagnoza", ShowLinkMap));
             l.Add(new Cmd("Statistici pe slave ID…", "", "timeout procent raspuns", ShowSlaveStats));
             l.Add(new Cmd("Istoricul evenimentelor", "", "mesaje erori", ShowHistory));
 
@@ -74,6 +75,7 @@ namespace ModbusScanner
             l.Add(new Cmd("Pune rândurile selectate pe grafic", "", "trend", () => SetChartSelected(true), sel));
             l.Add(new Cmd("Salvează graficul ca imagine…", "", "png poza", () => on(1, SaveChartImage)));
             l.Add(new Cmd("Copiază graficul ca imagine", "", "png poza clipboard", () => on(1, CopyChartImage)));
+            l.Add(new Cmd(chkZones.Checked ? "Ascunde pragurile pe grafic" : "Arată pragurile pe grafic", "", "zona normala limite", () => on(1, () => chkZones.Checked = !chkZones.Checked)));
             l.Add(new Cmd("Axe după unitate pe grafic", "", "a doua axa", () => on(1, AxesByUnit)));
             l.Add(new Cmd(logWriter == null ? "Pornește logarea CSV" : "Oprește logarea CSV", "", "inregistrare fisier", () => { tabs.SelectedIndex = 1; if (logWriter == null) StartLogging(); else StopLogging(); }));
             l.Add(new Cmd("Afișaj mare (rândurile selectate)", "F11", "ecran cifre cadrane", ShowBigDisplay, sel));

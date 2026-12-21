@@ -73,6 +73,7 @@ namespace ModbusScanner
 
         public event Action<bool, string, byte[], string> Frame;   // tx?, client, octeți, notă
         public event Action<Area, int, int> Written;                // zonă, adresă, câte
+        public event Action<Area, int, int> WasRead;                // 1.18: la fel, la citire (doar pentru afișare)
         public event Action<string, bool> Info;                     // mesaj, eroare?
         public event Action ClientsChanged;
 
@@ -359,6 +360,7 @@ namespace ModbusScanner
             return true;
         }
 
+        void Told(Area a, int addr, int n) { var h = WasRead; if (h != null) h(a, addr, n); }
         void Notify(Area a, int addr, int n) { var h = Written; if (h != null) h(a, addr, n); }
 
         byte[] Execute(byte[] p)
@@ -374,6 +376,7 @@ namespace ModbusScanner
                     if (a + n > 65536) return Ex(fc, 2);
                     var area = fc == 1 ? Area.Coil : Area.DiscreteInput;
                     if (!Defined(area, a, n)) return Ex(fc, 2);
+                    Told(area, a, n);
                     var bytes = new byte[(n + 7) / 8];
                     var src = fc == 1 ? Mem.CO : Mem.DI;
                     lock (Mem.Sync) for (int i = 0; i < n; i++) if (src[a + i]) bytes[i / 8] |= (byte)(1 << (i % 8));
@@ -390,6 +393,7 @@ namespace ModbusScanner
                     if (a + n > 65536) return Ex(fc, 2);
                     var area = fc == 3 ? Area.HoldingRegister : Area.InputRegister;
                     if (!Defined(area, a, n)) return Ex(fc, 2);
+                    Told(area, a, n);
                     return RegsReply(fc, Mem.GetRegs(area, a, n));
                 }
                 case 5:
@@ -455,6 +459,7 @@ namespace ModbusScanner
                     for (int i = 0; i < wn; i++) w[i] = (ushort)U16(p, 10 + 2 * i);
                     Mem.SetRegs(Area.HoldingRegister, wa, w);
                     Notify(Area.HoldingRegister, wa, wn);
+                    Told(Area.HoldingRegister, ra, rn);
                     return RegsReply(fc, Mem.GetRegs(Area.HoldingRegister, ra, rn));
                 }
                 case 8:
