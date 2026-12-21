@@ -1,5 +1,9 @@
 # Istoricul versiunilor
 
+## 1.12.1 – 21 decembrie 2026
+
+- Corectat: cu opțiunile „⚙ Citire” deschise, un click pe fereastra principală trimitea tot programul în spatele altor ferestre. Acum se închide doar fereastra mică.
+
 ## 1.12.0 – 21 decembrie 2026
 
 - „Doar citire”, bifa de lângă filtru: nicio scriere nu pleacă din program, nici din tabel, nici din fereastra Scriere, nici cadre Modbus de scriere din Terminal. Un lacăt se vede pe orice tab.

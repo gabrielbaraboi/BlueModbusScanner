@@ -93,6 +93,16 @@ namespace ModbusScanner { public partial class MainForm {
     var c0 = client; Disconnect(); sl.Stop(); Pump(200); r = RunLineTest(c0, false, 1, Area.HoldingRegister, 10, 1, 100, () => false, null);
     K(r.Sent < 100 && r.Dropped && r.Verdict(out lv).StartsWith("Legătura a căzut"), "F6: legătura căzută → se oprește singur (" + r.Sent + ")");
 
+    // ---- 1.12.1: ⚙ Citire nu mai trimite programul în spate
+    tabs.SelectedIndex = 0; ShowReadOptions(); Pump(200); K(readOptsForm.Visible, "1.12.1: ⚙ Citire se deschide");
+    var od = typeof(Form).GetMethod("OnDeactivate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    Activate(); od.Invoke(readOptsForm, new object[] { EventArgs.Empty });
+    K(readOptsForm.Visible, "1.12.1: nu se ascunde în timpul mutării focusului"); Pump(200);
+    K(!readOptsForm.Visible && Visible && WindowState == FormWindowState.Normal, "1.12.1: se ascunde după, fereastra principală rămâne");
+    ShowReadOptions(); K(!readOptsForm.Visible, "1.12.1: click-ul care a închis-o nu o redeschide"); Pump(350);
+    ShowReadOptions(); Pump(100); K(readOptsForm.Visible, "1.12.1: apoi se deschide normal"); readOptsForm.Close(); Pump(200);
+    K(!readOptsForm.Visible && !readOptsForm.IsDisposed && Visible, "1.12.1: X închide doar fereastra mică");
+
     // ---- U3
     K(ManualPages.SectionFor(0) == 3 && ManualPages.SectionFor(5) == 8 && ManualPages.SectionFor(8) == 11, "U3: tab → secțiune");
     bool asc = true; for (int i = 1; i <= 8; i++) if (ManualPages.PageFor(i) < ManualPages.PageFor(i - 1)) asc = false; K(asc && ManualPages.PageFor(0) > 1, "U3: paginile sunt completate (" + ManualPages.PageFor(0) + "…" + ManualPages.PageFor(8) + ")");

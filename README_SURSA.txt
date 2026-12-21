@@ -1,4 +1,4 @@
-BlueModbus Scanner v1.12.0 - cod sursa
+BlueModbus Scanner v1.12.1 - cod sursa
 Autor: Gabriel Baraboi
 
 STRUCTURA
@@ -35,7 +35,7 @@ COMPILARE PE WINDOWS (fara Visual Studio)
   1. Dublu-click pe src\build.bat -> creeaza src\BlueModbusScanner.exe
      (foloseste csc.exe din .NET Framework 4, care exista in orice Windows 10/11)
   2. Optional, installer: instaleaza NSIS 3, apoi dublu-click pe installer\build_installer.bat
-     -> creeaza installer\BlueModbusScanner_Setup_1.12.0.exe
+     -> creeaza installer\BlueModbusScanner_Setup_1.12.1.exe
   La o versiune noua schimba numarul in Program.cs (AssemblyVersion) si in installer\BlueModbusScanner.nsi.
 
 FISIERELE DIN src\

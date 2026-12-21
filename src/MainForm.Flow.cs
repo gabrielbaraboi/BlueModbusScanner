@@ -286,19 +286,43 @@ namespace ModbusScanner
                 MinimizeBox = false, MaximizeBox = false, KeyPreview = true, Font = Font, AutoScaleMode = AutoScaleMode.Dpi
             };
             readOptsForm.Controls.Add(readOptsPanel);
-            readOptsForm.Deactivate += (s, e) => readOptsForm.Hide();
-            readOptsForm.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter) { readOptsForm.Hide(); e.Handled = true; } };
-            readOptsForm.FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; readOptsForm.Hide(); } };
+            // 1.12.1: nu se ascunde chiar în Deactivate: Windows e în mijlocul mutării focusului și l-ar da altui program
+            // (fereastra principală dispărea în spate). Întâi se termină mutarea, apoi se ascunde.
+            readOptsForm.Deactivate += (s, e) => HideReadOptionsLater();
+            readOptsForm.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter) { e.Handled = true; CloseReadOptions(); } };
+            readOptsForm.FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; CloseReadOptions(); } };
             EventHandler upd = (s, e) => UpdateReadOptsSummary();
             chkGroup.CheckedChanged += upd; nMaxRegs.ValueChanged += upd; nGapRegs.ValueChanged += upd; chkSkipDead.CheckedChanged += upd;
             UpdateReadOptsSummary();
+        }
+
+        int readOptsHidden;   // când s-a închis ultima dată (TickCount)
+
+        void HideReadOptionsLater()
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            BeginInvoke((Action)(() =>
+            {
+                if (readOptsForm.IsDisposed || !readOptsForm.Visible || Form.ActiveForm == readOptsForm) return;
+                readOptsForm.Hide();
+                readOptsHidden = Environment.TickCount;
+            }));
+        }
+
+        // Esc, Enter, X: focusul trece întâi pe fereastra principală, apoi se ascunde
+        void CloseReadOptions()
+        {
+            Activate();
+            HideReadOptionsLater();
         }
 
         partial void ReadOptionsExtra(FlowLayoutPanel p);   // etapa 5: reîncercări, FC16
 
         void ShowReadOptions()
         {
-            if (readOptsForm.Visible) { readOptsForm.Hide(); return; }
+            if (readOptsForm.Visible) { CloseReadOptions(); return; }
+            // același click pe „⚙ Citire” care a închis-o nu o redeschide
+            if (readOptsHidden != 0 && unchecked(Environment.TickCount - readOptsHidden) < 300) { readOptsHidden = 0; return; }
             readOptsPanel.PerformLayout();
             readOptsForm.ClientSize = readOptsPanel.GetPreferredSize(Size.Empty);
             readOptsForm.Location = btnReadOpts.PointToScreen(new Point(0, btnReadOpts.Height));
