@@ -110,6 +110,7 @@ namespace ModbusScanner
             UpdateConnUi();
             SetupPortWatch();
             SetupDragDrop();
+            SetupUpdate();                    // 1.19
             UpdateTitle();
             Shown += (s, e) => { if (!string.IsNullOrEmpty(StartupFile)) OpenAnyFile(StartupFile); else if (firstRun && AutoWizard) BeginInvoke((Action)ShowWizard); };
             FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); if (client != null) client.Close(); ShutdownTerminal(); StopSlave(); };
@@ -1183,6 +1184,7 @@ namespace ModbusScanner
                 SaveAssistSettings(d);
                 SaveGroupSettings(d);
                 SaveDetailSettings(d);
+                SaveUpdateSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1236,6 +1238,7 @@ namespace ModbusScanner
             LoadAssistSettings(d);
             LoadGroupSettings(d);
             LoadDetailSettings(d);
+            LoadUpdateSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

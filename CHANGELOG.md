@@ -1,5 +1,13 @@
 # Istoricul versiunilor
 
+## 1.19.0 – 22 decembrie 2026
+
+- Programul caută o dată pe zi dacă există o versiune nouă pe GitHub și o anunță în dreapta jos.
+- „Instalează și repornește”: descarcă, verifică fișierele, se închide, se actualizează și pornește din nou. Lista și setările rămân.
+- Merge și la varianta portabilă.
+- Căutare la cerere din „?” (Despre) sau cu Ctrl+K; căutarea zilnică se poate opri din Despre.
+- Zip-ul portabil nu mai conține codul sursă.
+
 ## 1.18.0 – 22 decembrie 2026
 
 - Schema legăturii: PC, adaptor sau gateway, aparate, cu starea fiecăruia și o concluzie scrisă.

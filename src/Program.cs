@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Unealtă de test Modbus RTU / TCP – citire, scriere, căutare, decodare, import / export, simulator slave")]
 [assembly: System.Reflection.AssemblyCompany("Gabriel Baraboi")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Gabriel Baraboi")]
-[assembly: System.Reflection.AssemblyVersion("1.18.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.18.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.19.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.19.0.0")]
 
 namespace ModbusScanner
 {
@@ -54,7 +54,9 @@ namespace ModbusScanner
                 Application.ThreadException += (s, e) => Report(e.Exception, false);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                string file = args != null && args.Length > 0 ? args[0] : null;
+                bool updated = args != null && args.Length > 0 && args[0] == Updater.AfterArg;
+                if (updated) Updater.AfterRestart(args);
+                string file = !updated && args != null && args.Length > 0 ? args[0] : null;
                 try
                 {
                     if (!SingleInstance.TryClaim(1))
@@ -71,6 +73,7 @@ namespace ModbusScanner
                 Theme.EarlyInit(sf);
                 var form = new MainForm();
                 if (file != null) form.StartupFile = file;
+                form.AfterUpdate = updated;
                 Application.Run(form);
             }
             catch (Exception ex) { Report(ex, true); }

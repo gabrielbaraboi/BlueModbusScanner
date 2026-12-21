@@ -192,7 +192,7 @@ namespace ModbusScanner
         static bool IsGoText(string t)
         {
             t = (t ?? "").Replace("🔍", "").TrimStart('▶', '■', '●', '⟳', ' ');
-            return t.StartsWith("Pornește") || t.StartsWith("Conectează") || t.StartsWith("Caută");
+            return t.StartsWith("Pornește") || t.StartsWith("Conectează") || t.StartsWith("Caută") || t.StartsWith("Instalează");
         }
 
         public static void StyleButton(Button b)

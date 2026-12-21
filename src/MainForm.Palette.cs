@@ -92,6 +92,7 @@ namespace ModbusScanner
             }
             for (int i = 0; i < NavNames.Length; i++) { int x = i; l.Add(new Cmd("Mergi la " + NavNames[i], "", "tab " + NavGroupNames[NavGroupOf(i)], () => tabs.SelectedIndex = x)); }
             l.Add(new Cmd("Manualul, la secțiunea deschisă", "F1", "ajutor help pdf", () => ShowManual(tabs.SelectedIndex)));
+            l.Add(new Cmd("Caută actualizări…", "", "versiune noua update instaleaza", CheckUpdateFromMenu));
             l.Add(new Cmd("Despre program", "", "versiune", ShowAbout));
 
             // și registrele din listă

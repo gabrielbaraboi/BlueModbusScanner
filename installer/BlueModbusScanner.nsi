@@ -1,13 +1,14 @@
 ; Installer BlueModbus Scanner (NSIS 3, Unicode)
 ; Instalare per-utilizator: nu cere drepturi de administrator.
-; Compilare:  makensis -DVERSION=1.18.0 BlueModbusScanner.nsi
+; Compilare:  makensis -DVERSION=1.19.0 BlueModbusScanner.nsi
 
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "LogicLib.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.18.0"
+  !define VERSION "1.19.0"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\src"
@@ -61,8 +62,29 @@ VIAddVersionKey "FileDescription" "Instalare ${APPNAME}"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Romanian"
 
+; /UPDATE = pornit din program (1.19): așteaptă să se închidă, instalează în liniște și îl pornește din nou
+Var Update
+
 Section "${APPNAME} (obligatoriu)" SecMain
   SectionIn RO
+  ${If} $Update == 1
+  ${AndIf} ${FileExists} "$INSTDIR\${EXE}"
+    StrCpy $R1 0
+    ${Do}
+      ClearErrors
+      FileOpen $R0 "$INSTDIR\${EXE}" a
+      ${IfNot} ${Errors}
+        FileClose $R0
+        ${ExitDo}
+      ${EndIf}
+      IntOp $R1 $R1 + 1
+      ${If} $R1 > 120
+        MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} e încă deschis, deci actualizarea la ${VERSION} nu s-a făcut. Închide toate ferestrele lui și încearcă din nou."
+        Abort
+      ${EndIf}
+      Sleep 250
+    ${Loop}
+  ${EndIf}
   ; vechiul "Modbus Scanner" (1.3) se dezinstalează în liniște; setările lui sunt preluate de program
   ReadRegStr $0 HKCU "${OLDKEY}" "InstallLocation"
   StrCmp $0 "" noold
@@ -114,6 +136,31 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Pune o pictogramă ${APPNAME} pe desktop."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc}   "Dublu-click pe o listă .mbl (de la un coleg, de pe stick) o deschide direct în ${APPNAME}."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; ultima secțiune: repornirea după actualizare
+Section "-Repornire"
+  ${If} $Update == 1
+    Exec '"$INSTDIR\${EXE}" --dupa-actualizare 0'
+  ${EndIf}
+SectionEnd
+
+Function .onInit
+  StrCpy $Update 0
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Update 1
+    ; rămâne cum ai ales la instalare: fără scurtătură sau asociere dacă nu le ai
+    ${IfNot} ${FileExists} "$DESKTOP\${APPNAME}.lnk"
+      !insertmacro UnselectSection ${SecDesktop}
+    ${EndIf}
+    ReadRegStr $0 HKCU "Software\Classes\.mbl" ""
+    ${If} $0 != "BlueModbusScanner.List"
+      !insertmacro UnselectSection ${SecAssoc}
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 Section "Uninstall"
   Delete "$INSTDIR\${EXE}"

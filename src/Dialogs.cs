@@ -896,6 +896,25 @@ namespace ModbusScanner
             };
             chkDpi.CheckedChanged += (s, e) => { Theme.DpiAwareOff = !chkDpi.Checked; var mf = Owner as MainForm; if (mf != null) mf.SaveSettingsNow(); };
             col.Controls.Add(chkDpi);
+            // 1.19: versiuni noi
+            var chkUpd = new CheckBox { Text = "Caută singur versiuni noi pe GitHub, o dată pe zi (nu instalează nimic fără tine)", AutoSize = true, Checked = Updater.Auto, Margin = new Padding(0, 0, 0, 4) };
+            chkUpd.CheckedChanged += (s, e) => { Updater.Auto = chkUpd.Checked; var mf = Owner as MainForm; if (mf != null) mf.SaveSettingsNow(); };
+            col.Controls.Add(chkUpd);
+            var upd = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 10) };
+            var bUpd = new Button { Text = "Actualizări…", AutoSize = true };
+            var lUpd = new Label { AutoSize = false, Size = new Size(400, 38), TextAlign = ContentAlignment.MiddleLeft, ForeColor = Ui.Muted, Margin = new Padding(6, 0, 0, 0) };
+            bUpd.Click += (s, e) =>
+            {
+                var mf = Owner as MainForm; if (mf == null) return;
+                mf.CheckUpdate((text, ok, u) =>
+                {
+                    if (IsDisposed) return;
+                    lUpd.Text = text; lUpd.ForeColor = ok ? Ui.Muted : Ui.Warn;
+                    if (u != null) mf.ShowUpdate(this);
+                });
+            };
+            upd.Controls.Add(bUpd); upd.Controls.Add(lUpd);
+            col.Controls.Add(upd);
             col.Controls.Add(btns);
             t.Controls.Add(col, 1, 0);
 
