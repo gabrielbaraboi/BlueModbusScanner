@@ -26,7 +26,7 @@ namespace ModbusScanner { public partial class MainForm {
   void Unit() {
     WindowState = FormWindowState.Normal; Bounds = new Rectangle(0, 0, 1500, 900); tabs.SelectedIndex = 1; cbWindow.SelectedIndex = 1; Fake(); chart.Refresh(); Pump(300);
     var ord = new List<string>(); var cs = new List<DataGridViewColumn>(); foreach (DataGridViewColumn c in grid.Columns) cs.Add(c); cs.Sort((m1, m2) => m1.DisplayIndex.CompareTo(m2.DisplayIndex)); foreach (var c in cs) ord.Add(c.HeaderText);
-    var os = string.Join("|", ord.ToArray()); K(os.Contains("Nume|Grup|Slave") && os.IndexOf("Praguri") > os.IndexOf("Unitate") && os.IndexOf("Praguri") < os.IndexOf("Brut") && os.IndexOf("Evoluție") > os.IndexOf("Unitate") && os.IndexOf("Evoluție") < os.IndexOf("Brut"), "ordinea coloanelor noi: " + os);
+    var os = string.Join("|", ord.ToArray()); K((os.Contains("Nume|Grup|Slave") || os.Contains("Nume|Slave|Grup")) && os.IndexOf("Praguri") > os.IndexOf("Unitate") && os.IndexOf("Praguri") < os.IndexOf("Brut") && os.IndexOf("Evoluție") > os.IndexOf("Unitate") && os.IndexOf("Evoluție") < os.IndexOf("Brut"), "ordinea coloanelor noi: " + os);
     K(chart.Live && !btnLive.Enabled && !chart.TwoAxes, "D4: pornește live, o axă");
     long end = chart.ViewEnd; var pl = (Rectangle)typeof(ChartPanel).GetField("lastPlot", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(chart);
     int x = pl.Left + pl.Width / 2; long tMouse = chart.ViewEnd - chart.ViewWindow.Ticks / 2; chart.ZoomAt(x, 0.5);

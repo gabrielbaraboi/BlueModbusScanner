@@ -72,7 +72,7 @@ namespace ModbusScanner { public partial class MainForm {
     foreach (Control c in bar.Controls) order.Add(c is Panel && (string)c.Tag == "separator" ? "|" : c.Text.Trim());
     string seq = string.Join(" ", order.ToArray());
     int s1 = order.IndexOf("|");
-    K(toolbarSeparators.Count == 4 && order[order.IndexOf("|") - 1].Contains("O dată") && order[order.LastIndexOf("|") + 1].StartsWith("Import"), "6: patru separatoare: citire | rânduri | listă | import / export");
+    K(toolbarSeparators.Count == 3 && order[order.IndexOf("|") - 1].Contains("O dată") && order[order.LastIndexOf("|") + 1].StartsWith("Import"), "6: trei separatoare: citire | rânduri | listă | import / export");
 
     // ---------- 7: fundal alb ----------
     bool white = true; foreach (TabPage p in tabs.TabPages) if (p.BackColor.ToArgb() != Color.White.ToArgb()) white = false;

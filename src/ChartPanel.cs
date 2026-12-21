@@ -91,6 +91,24 @@ namespace ModbusScanner
         internal TimeSpan ViewWindow { get { return zoomWindow > TimeSpan.Zero ? zoomWindow : Window; } }
         internal long ViewEnd { get { return viewEnd > 0 ? viewEnd : NowTicks; } }
 
+        // 1.17: curgere lină – cât merge citirea, graficul live se redesenează când s-a mutat cu cel puțin jumătate de pixel,
+        // iar segmentul nou crește până la ultima valoare. La ferestre lungi asta înseamnă rar; la desen lent, și mai rar.
+        public bool Smooth;
+        const int GrowMs = 280;
+        DateTime grownAt = DateTime.MinValue; long drawnEnd; double drawMs; DateTime drawnAt;
+        internal bool AtNow { get { return viewEnd == 0; } }
+        internal bool Growing { get { return Smooth && viewEnd == 0 && !Paused && (DateTime.Now - grownAt).TotalMilliseconds < GrowMs; } }
+        public void NewPoints() { grownAt = DateTime.Now; }
+
+        internal bool StepSmooth()
+        {
+            if (!Smooth || Paused || viewEnd != 0 || lastPlot.Width <= 0 || Series.Count == 0) return false;
+            if ((DateTime.Now - drawnAt).TotalMilliseconds < drawMs * 4) return true;
+            double px = (NowTicks - drawnEnd) / (double)ViewWindow.Ticks * lastPlot.Width;
+            if (Growing || px >= 0.5) Invalidate();
+            return true;
+        }
+
         public void ResetView() { viewEnd = 0; zoomWindow = TimeSpan.Zero; Changed(); }
         void Changed() { Invalidate(); var h = ViewChanged; if (h != null) h(); }
 
@@ -179,7 +197,15 @@ namespace ModbusScanner
 
         public bool TwoAxes { get { bool l = false, r = false; foreach (var s in Series) if (s.Right) r = true; else l = true; return l && r; } }
 
-        protected override void OnPaint(PaintEventArgs e) { Draw(e.Graphics, Width, Height, mouseX); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            growNow = Growing ? Math.Max(0, Math.Min(1, (DateTime.Now - grownAt).TotalMilliseconds / GrowMs)) : 1;
+            growNow = 1 - (1 - growNow) * (1 - growNow);
+            Draw(e.Graphics, Width, Height, mouseX);
+            growNow = 1; drawnEnd = ViewEnd; drawnAt = DateTime.Now; drawMs = sw.Elapsed.TotalMilliseconds;
+        }
+        double growNow = 1;   // cât din ultimul segment se vede (imaginea salvată îl are mereu întreg)
 
         // F7: graficul ca imagine, cu un titlu sus
         public Bitmap ToImage(string title)
@@ -301,6 +327,12 @@ namespace ModbusScanner
                     // decimare: maxim ~2 puncte pe pixel
                     if ((int)px == lastPx && pts.Count > 1 && i + 1 < s.T.Count) continue;
                     lastPx = (int)px;
+                    if (growNow < 1 && i == s.T.Count - 1 && i > 0 && pts.Count > 0 && !double.IsNaN(s.V[i - 1]))
+                    {
+                        double gv = s.V[i - 1] + (v - s.V[i - 1]) * growNow; long gt = s.T[i - 1] + (long)((s.T[i] - s.T[i - 1]) * growNow);
+                        pts.Add(new PointF(plot.Left + (float)((gt - t0) / (double)(t1 - t0) * plot.Width), plot.Bottom - (float)((gv - min) / (max - min) * plot.Height)));
+                        break;
+                    }
                     AddPoint(pts, s, i, t0, t1, min, max, plot);
                 }
                 Flush(g, s, pts);

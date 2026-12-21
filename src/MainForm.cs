@@ -40,9 +40,9 @@ namespace ModbusScanner
         // indicii coloanelor = ordinea de pe ecran (Ora înaintea Stării: starea poate fi un text lung, stă ultima)
         const int ColChart = 0, ColName = 1, ColSlave = 2, ColArea = 3, ColAddr = 4, ColModicon = 5, ColPlc = 6, ColType = 7, ColOrder = 8, ColScale = 9,
                   ColDecimals = 10, ColInterval = 11, ColValue = 12, ColUnit = 13, ColMin = 14, ColMax = 15, ColRaw = 16, ColTime = 17, ColStatus = 18,
-                  ColLimits = 19, ColDiff = 20, ColSpark = 21, ColGroup = 22;   // 1.13 – 1.16: la sfârșit ca indice, dar cu alt loc pe ecran (PlaceNewColumns)
+                  ColLimits = 19, ColDiff = 20, ColSpark = 21, ColGroup = 22, ColBits = 23;   // 1.13 – 1.16: la sfârșit ca indice, dar cu alt loc pe ecran (PlaceNewColumns)
         const int ColCount5 = 19;   // câte coloane aveau setările din 1.9 – 1.12
-        static readonly int[] ColHiddenByDefault = { ColPlc, ColDecimals, ColInterval, ColMin, ColMax, ColLimits, ColDiff, ColSpark, ColGroup };
+        static readonly int[] ColHiddenByDefault = { ColPlc, ColDecimals, ColInterval, ColMin, ColMax, ColLimits, ColDiff, ColSpark, ColGroup, ColBits };
         // setările din 1.8.0 – 1.8.3 aveau 17 coloane (fără Zecimale și Interval): indice vechi → indice nou
         static int ColFromV18(int old) { return old < ColDecimals ? old : old + 2; }
         // setările din 1.8.4 – 1.8.5 aveau 18 coloane (fără Interval)
@@ -96,7 +96,8 @@ namespace ModbusScanner
             poller.CycleDone += OnCycleDone;
 
             uiTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateLinkStats(); UpdateNavStatus(); UpdateNavBadges(); UpdateWhyButton(); };
+            uiTimer.Tick += (s, e) => { RefreshGrid(); FlushTraffic(); RefreshStats(); UpdateDeadEvents(); UpdateLinkStats(); UpdateNavStatus(); UpdateNavBadges(); UpdateWhyButton(); AnimUi(); };
+            SetupAnim();   // 1.17
             uiTimer.Start();
 
             InitAutoSave();
@@ -376,16 +377,19 @@ namespace ModbusScanner
         TabPage BuildReadTab()
         {
             var page = new TabPage("Citire / scriere") { Padding = new Padding(6), UseVisualStyleBackColor = true };
-            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));   // 1.17: panoul de detalii
             t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             page.Controls.Add(t);
 
-            var bars = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, RowCount = 2, Margin = new Padding(0, 0, 0, 4) };
+            var bars = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 0, 4) };
             bars.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             bars.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bars.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            bars.RowStyles.Add(new RowStyle(SizeType.Absolute, 3));
             var bar = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0) };
             var bar2 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
             btnPoll = new Button { Text = "▶  Pornește citirea", AutoSize = true, Enabled = false };
@@ -441,9 +445,13 @@ namespace ModbusScanner
             lblReadOpts = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(3, 7, 3, 0), Cursor = Cursors.Hand };
             lblReadOpts.Click += (s, e) => ShowReadOptions();
             bar2.Controls.Add(btnReadOpts); bar2.Controls.Add(lblReadOpts);
+            btnDetail = new Button { Text = "Detalii ▸", AutoSize = true, Margin = new Padding(10, 3, 3, 3) };   // 1.17
+            btnDetail.Click += (s, e) => SetDetail(!detailOn);
+            bar2.Controls.Add(btnDetail);
             BuildWhyButton(bar2);   // 1.13
             BuildReadOptions();
             bars.Controls.Add(bar, 0, 0); bars.Controls.Add(bar2, 0, 1);
+            cycleBar = new CycleBar { Dock = DockStyle.Fill, Margin = new Padding(3, 0, 3, 0) }; bars.Controls.Add(cycleBar, 0, 2);   // 1.17
             var tip = new ToolTip();
             tip.SetToolTip(bOpen, "Șabloanele salvate (în %APPDATA%\\BlueModbusScanner\\Liste) sau o listă din alt fișier.  (Ctrl+O)");
             tip.SetToolTip(bSave, "Ctrl+S = salvează direct în șablonul / fișierul deschis (titlul arată „*” când ai schimbări nesalvate).\nCtrl+Shift+S = salvează ca șablon nou: ceri doar un nume, fișierul merge în AppData.");
@@ -459,7 +467,8 @@ namespace ModbusScanner
             tip.SetToolTip(chkGroup, "Registrele apropiate de pe același slave se citesc într-o singură cerere.\nDacă un bloc dă eroare de adresă, registrele lui se citesc separat automat.");
             tip.SetToolTip(nGapRegs, "Câte adrese nefolosite pot fi „sărite” într-un bloc.");
             tip.SetToolTip(chkSkipDead, "Un ID care dă timeout de 2 ori la rând e sărit 10 s, ca restul să se citească repede.\nRândurile lui arată „Nu răspunde – reîncerc la …”.");
-            t.Controls.Add(bars, 0, 0);
+            tip.SetToolTip(btnDetail, "Panoul din dreapta: rândul ales cu valoarea mare, evoluția, pragurile și biții (Ctrl+I)");
+            t.Controls.Add(bars, 0, 0); t.SetColumnSpan(bars, 2);
 
             grid = new DataGridView
             {
@@ -501,6 +510,7 @@ namespace ModbusScanner
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Față de instantaneu", ReadOnly = true });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Evoluție", ReadOnly = true, ToolTipText = "Ultimele " + ModbusScanner.Tag.SparkMax + " de valori citite." });
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Grup", ToolTipText = "Numele grupului (ex. TG1, Chiller 2). Grupurile se arată din Rânduri ▾ → Grupează tabelul." });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Biți", ReadOnly = true, ToolTipText = "Biții registrului, cel mai mare în stânga. Dublu-click pe rând = numele biților." });
             PlaceNewColumns();
             foreach (int c in ColHiddenByDefault) grid.Columns[c].Visible = false;
             foreach (DataGridViewColumn c in grid.Columns) { c.Resizable = DataGridViewTriState.True; c.MinimumWidth = 30; }
@@ -523,7 +533,9 @@ namespace ModbusScanner
                     grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             grid.CellValueChanged += OnCellChanged;
+            grid.CellPainting += TintCell;         // 1.17: primul, doar culoarea de fundal
             grid.CellPainting += PaintSparkCell;   // 1.14
+            grid.CellPainting += PaintRangeBar; grid.CellPainting += PaintBitsCell;   // 1.17
             SetupGroups();   // 1.16
             SetupGridEditing();
             grid.DataError += (s, e) => { e.ThrowException = false; };
@@ -533,6 +545,7 @@ namespace ModbusScanner
                 var dt = TagAt(e.RowIndex);
                 if (dt == null) return;   // cap de grup
                 if (dt != null && e.ColumnIndex == ColStatus && dt.Error && !dt.Paused) { ShowWhy(dt); return; }   // 1.13
+                if (e.ColumnIndex == ColBits) { EditBitNames(); return; }   // 1.17
                 if (e.ColumnIndex == ColValue || e.ColumnIndex == ColRaw || e.ColumnIndex == ColStatus || e.ColumnIndex == ColTime)
                     OpenWrite(TagAt(e.RowIndex));
             };
@@ -551,6 +564,7 @@ namespace ModbusScanner
                 if (he != null) he.Handled = true;
             };
             t.Controls.Add(grid, 0, 1);
+            BuildDetail(t);   // 1.17
             SetupGridMenus();
 
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
@@ -562,12 +576,12 @@ namespace ModbusScanner
                 Text = HintText
             };
             bottom.Controls.Add(lblHint);
-            t.Controls.Add(bottom, 0, 2);
+            t.Controls.Add(bottom, 0, 2); t.SetColumnSpan(bottom, 2);
             return page;
         }
 
         Label lblHint;   // ajutorul fix de sub tabel; mesajele merg în bara de stare comună (Notify)
-        const string HintText = "Adrese 0-based (Modicon în coloana alăturată). Mai multe rânduri + F2 = schimbi deodată. Scrii în Valoare = scriere. Ctrl+Z anulează, Ctrl+V lipește din Excel.";
+        const string HintText = "Ctrl+K caută orice comandă. Adrese 0-based (Modicon în coloana alăturată). Mai multe rânduri + F2 = schimbi deodată. Scrii în Valoare = scriere. Ctrl+Z anulează, Ctrl+V lipește din Excel.";
 
         Tag TagAt(int row)
         {
@@ -604,6 +618,7 @@ namespace ModbusScanner
             r.Cells[ColUnit].Value = t.Unit;
             r.Cells[ColLimits].Value = Limits.Show(t);
             r.Cells[ColGroup].Value = t.Group;
+            r.Cells[ColBits].Value = Bits.Count(t) == 0 ? "—" : "";
             r.Cells[ColUnit].ToolTipText = IsEnumUnit(t.Unit) ? "Stări: " + t.Unit : "";
             r.Cells[ColModicon].Value = Ui.Modicon(t.Area, t.Address);
             r.Cells[ColModicon].ToolTipText = AddrTip(t.Area, t.Address);
@@ -829,6 +844,7 @@ namespace ModbusScanner
         void RefreshGrid()
         {
             UpdateLinkStatus();
+            CheckWrites();   // 1.17
             if (grid.Rows.Count > 0)
             {
                 fillingGrid = true;   // ce se schimbă aici nu sunt editări ale utilizatorului
@@ -836,7 +852,7 @@ namespace ModbusScanner
                 {
                     int first = Math.Max(0, grid.FirstDisplayedScrollingRowIndex);
                     int want = grid.DisplayedRowCount(true) + 2;
-                    var now = DateTime.Now;
+                    var now = DateTime.Now; bool bitsOn = grid.Columns[ColBits].Visible;
                     var editCell = grid.IsCurrentCellInEditMode ? grid.CurrentCell : null;
                     for (int i = first, shown = 0; i < grid.Rows.Count && shown < want; i++)
                     {
@@ -845,6 +861,7 @@ namespace ModbusScanner
                         shown++;
                         var t = r.Tag as Tag;
                         if (t == null) { var gh = r.Tag as GroupHead; if (gh != null) SetCell(r.Cells[ColName], GroupSummary(gh)); continue; }
+                        NoteChange(t, now, i);   // 1.17
                         var vc = r.Cells[ColValue];
                         if (vc != editCell) SetCell(vc, t.HasValue ? DisplayValue(t) : "");
                         SetCell(r.Cells[ColRaw], t.RawText);
@@ -858,18 +875,19 @@ namespace ModbusScanner
                         // 1.10: rândul cu eroare nu mai e roz – are bară roșie în stânga și punct roșu în Stare
                         if (r.DefaultCellStyle.BackColor != Color.Empty) r.DefaultCellStyle.BackColor = Color.Empty;
                         // valoare schimbată de curând: fundal galben 1,5 s – vezi imediat ce se mișcă
-                        var vb = highlightChanges && !err && (now - t.Changed).TotalMilliseconds < 1500 ? Theme.Changed1 : lim != 0 ? LimitBack : Color.Empty;
+                        var vb = highlightChanges && !AnimOn && !err && (now - t.Changed).TotalMilliseconds < 1500 ? Theme.Changed1 : lim != 0 ? LimitBack : Color.Empty;
                         if (vc.Style.BackColor != vb) vc.Style.BackColor = vb;
                         var col = err ? Ui.Err : lim != 0 ? LimitColor : (t.HasValue && !t.Paused ? Color.Empty : Ui.Muted);
                         if (r.Cells[ColStatus].Style.ForeColor != col) r.Cells[ColStatus].Style.ForeColor = col;
                         var vcol = err || t.Paused ? Theme.PausedText : lim != 0 ? LimitColor : Ui.Accent;
                         if (vc.Style.ForeColor != vcol) vc.Style.ForeColor = vcol;
-                        if (!string.Equals(vc.Tag as string, t.RawText)) { vc.Tag = t.RawText; vc.ToolTipText = ValueTip(t); }
+                        if (!string.Equals(vc.Tag as string, t.RawText)) { vc.Tag = t.RawText; vc.ToolTipText = ValueTip(t); if (bitsOn) { var bc = r.Cells[ColBits]; bc.ToolTipText = Bits.Describe(t); grid.InvalidateCell(bc); } }
                     }
                 }
                 finally { fillingGrid = false; }
                 if (grid.Columns[ColSpark].Visible) grid.InvalidateColumn(ColSpark);
             }
+            if (detailOn) detail.Tick();
             UpdateBottomLine();
         }
 
@@ -1016,6 +1034,7 @@ namespace ModbusScanner
             using (var d = new WriteDialog(() => client, t, lastSlave))
             {
                 d.ConnText = connDescription;
+                d.Verified = FlashWritten;   // 1.17
                 if (WriteMulti) d.Multi = true;   // P7
                 d.Done = (msg, ok) => Notify(msg, !ok ? Lv.Error : msg.Contains("✓") || msg.Contains("broadcast") ? Lv.Ok : Lv.Warn);
                 d.ShowDialog(this);
@@ -1036,6 +1055,7 @@ namespace ModbusScanner
             lock (tagsLock) foreach (var t in tags) t.Solo = false;
             poller.SkipDead = chkSkipDead.Checked;
             poller.Cycles = 0;
+            cycleStart = DateTime.Now;   // 1.17
             poller.Start();
             Notify("Citirea a pornit: " + Ui.Count(n, "registru", "registre") + ", la fiecare " + nInterval.Value + " ms.", Lv.Info);
             btnPoll.Text = "■  Oprește citirea";
@@ -1054,7 +1074,7 @@ namespace ModbusScanner
         void OnCycleDone(Tag[] snapshot, DateTime time, long ms)
         {
             lastCycleMs = ms;
-            try { BeginInvoke(new Action(() => { AddChartPoints(snapshot, time); TrackLimits(snapshot, time); LogCycle(snapshot, time); })); } catch { }
+            try { BeginInvoke(new Action(() => { cycleStart = time.AddMilliseconds(-ms); AddChartPoints(snapshot, time); TrackLimits(snapshot, time); LogCycle(snapshot, time); })); } catch { }
         }
 
         // ================= liste =================
@@ -1142,6 +1162,7 @@ namespace ModbusScanner
                 SaveLookSettings(d);
                 SaveAssistSettings(d);
                 SaveGroupSettings(d);
+                SaveDetailSettings(d);
                 SaveChartSettings(d);
                 SaveTerminalSettings(d);
                 SaveRegScanSettings(d);
@@ -1194,6 +1215,7 @@ namespace ModbusScanner
             LoadNavSettings(d);
             LoadAssistSettings(d);
             LoadGroupSettings(d);
+            LoadDetailSettings(d);
             LoadChartSettings(d);
             LoadTerminalSettings(d);
             LoadRegScanSettings(d);

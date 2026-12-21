@@ -28,7 +28,7 @@ namespace ModbusScanner
             grid.Columns[ColChart].SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[ColMin].SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[ColMax].SortMode = DataGridViewColumnSortMode.NotSortable;
-            foreach (int c in new[] { ColLimits, ColDiff, ColSpark }) grid.Columns[c].SortMode = DataGridViewColumnSortMode.NotSortable;
+            foreach (int c in new[] { ColLimits, ColDiff, ColSpark, ColBits }) grid.Columns[c].SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[ColChart].ToolTipText = "Click pe antet: bifează / debifează toate rândurile pentru grafic";
             foreach (int c in new[] { ColName, ColSlave, ColArea, ColAddr, ColType, ColStatus })
                 grid.Columns[c].ToolTipText = "Click: sortează după " + grid.Columns[c].HeaderText.ToLowerInvariant() + " · click dreapta: alegi coloanele";
@@ -259,21 +259,9 @@ namespace ModbusScanner
                 SetColumnVisible(ColInterval, true);
                 ApplyToSelection(ColInterval, v);
             });
-            root.DropDownItems.Add("Praguri…", null, (s, e) =>
-            {
-                var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Ui.Prompt(this, "Praguri", "Domeniul normal pentru " + Ui.Count(sel.Count, "rând", "rânduri") + ": ex. 210…240, „min 210” sau „max 50”. Gol = fără praguri.\nO valoare în afara lui se colorează și intră în Istoric, cu ora.", Limits.Show(sel[0]),
-                    x => { double a, b; return Limits.TryParse(x, out a, out b) ? null : Limits.Help; });
-                if (v == null) return;
-                if (v.Trim().Length > 0) SetColumnVisible(ColLimits, true);
-                ApplyToSelection(ColLimits, v.Trim());
-            });
-            root.DropDownItems.Add("Grup…", null, (s, e) =>
-            {
-                var sel = SelectedTags(); if (sel.Count == 0) return;
-                var v = Ui.Prompt(this, "Grup", "Grupul pentru " + Ui.Count(sel.Count, "rând", "rânduri") + " (ex. TG1, Chiller 2). Gol = fără grup:", sel[0].Group);
-                if (v != null) SetGroupOnSelection(v.Trim());
-            });
+            root.DropDownItems.Add("Praguri…", null, (s, e) => AskLimits());
+            root.DropDownItems.Add("Grup…", null, (s, e) => AskGroup());
+            root.DropDownItems.Add("Numele biților…", null, (s, e) => EditBitNames());   // 1.17
             root.DropDownItems.Add(new ToolStripSeparator());
             root.DropDownItems.Add("Pune pe grafic", null, (s, e) => SetChartSelected(true));
             root.DropDownItems.Add("Scoate de pe grafic", null, (s, e) => SetChartSelected(false));
@@ -402,6 +390,23 @@ namespace ModbusScanner
             return i > 0 && n.EndsWith(")") ? n.Substring(0, i) : n;
         }
 
+        void AskLimits()
+        {
+            var sel = SelectedTags(); if (sel.Count == 0) return;
+            var v = Ui.Prompt(this, "Praguri", "Domeniul normal pentru " + Ui.Count(sel.Count, "rând", "rânduri") + ": ex. 210…240, „min 210” sau „max 50”. Gol = fără praguri.\nO valoare în afara lui se colorează și intră în Istoric, cu ora.", Limits.Show(sel[0]),
+                x => { double a, b; return Limits.TryParse(x, out a, out b) ? null : Limits.Help; });
+            if (v == null) return;
+            if (v.Trim().Length > 0) SetColumnVisible(ColLimits, true);
+            ApplyToSelection(ColLimits, v.Trim());
+        }
+
+        void AskGroup()
+        {
+            var sel = SelectedTags(); if (sel.Count == 0) return;
+            var v = Ui.Prompt(this, "Grup", "Grupul pentru " + Ui.Count(sel.Count, "rând", "rânduri") + " (ex. TG1, Chiller 2). Gol = fără grup:", sel[0].Group);
+            if (v != null) SetGroupOnSelection(v.Trim());
+        }
+
         // ---------- scurtături ----------
 
         bool HandleShortcut(Keys k)
@@ -413,6 +418,8 @@ namespace ModbusScanner
                 case Keys.F6: if (readTab || !poller.Running) { ReadOnce(); return true; } return false;
                 case Keys.Control | Keys.S: SaveCurrent(); return true;
                 case Keys.F11: ShowBigDisplay(); return true;
+                case Keys.Control | Keys.K: ShowPalette(); return true;   // 1.17
+                case Keys.Control | Keys.I: if (!readTab) return false; SetDetail(!detailOn); return true;
                 case Keys.Control | Keys.Tab: NavStep(+1); return true;
                 case Keys.Control | Keys.Shift | Keys.Tab: NavStep(-1); return true;
                 case Keys.Control | Keys.Shift | Keys.S: SaveTemplate(); return true;
@@ -484,9 +491,7 @@ namespace ModbusScanner
             grid.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f * z);
             grid.Columns[ColValue].DefaultCellStyle.Font = new Font("Consolas", 11f * z, FontStyle.Bold);
             foreach (int c in new[] { ColRaw, ColMin, ColMax }) grid.Columns[c].DefaultCellStyle.Font = new Font("Consolas", 9.75f * z);
-            int h = (int)Math.Round(TextRenderer.MeasureText("Ag", grid.Columns[ColValue].DefaultCellStyle.Font).Height + 10 * DpiScale());
-            grid.RowTemplate.Height = h;
-            foreach (DataGridViewRow r in grid.Rows) r.Height = h;
+            ApplyRowHeight();
         }
 
         // ---------- fereastra ținută minte ----------

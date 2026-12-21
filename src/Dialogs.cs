@@ -584,6 +584,7 @@ namespace ModbusScanner
         readonly Func<ModbusClient> getClient;
         public string ConnText = "";            // conexiunea, pentru jurnalul scrierilor
         public Action<string, bool> Done;       // rezultatul fiecărei scrieri, pentru istoricul din bara de stare
+        public Action<byte, Area, int, bool> Verified;   // 1.17: rândul din tabel arată dacă aparatul a păstrat valoarea
         NumericUpDown nSlave;
         TextBox tAddr, tVal, tScale, tModicon, tPlc;
         ComboBox cArea, cType, cOrder, cModel;
@@ -759,6 +760,7 @@ namespace ModbusScanner
                 }
                 catch (Exception ex) { ok = false; errText = ex.Message; }
                 string fc = WriteLog.Function(area, multi, words, on).Split(' ')[0];
+                bool kept = false, judged = !ok;
                 if (!ok)
                 {
                     msg = "Eroare: " + errText; col = Ui.Err; logResult = "EROARE: " + errText;
@@ -784,12 +786,14 @@ namespace ModbusScanner
                         }
                     }
                     catch (Exception ex) { backErr = ex.Message; }
+                    kept = same; judged = backErr == null;
                     if (backErr != null) { msg = "Scris „" + shownValue + "” (" + fc + "), dar citirea înapoi a eșuat: " + backErr; col = Ui.Warn; logResult = "OK, citirea înapoi a eșuat: " + backErr; }
                     else if (same) { msg = "Scris „" + shownValue + "” → citit „" + back + "”  ✓  (" + fc + ")"; col = Ui.Ok; logResult = "OK, citit înapoi " + back; }
                     else { msg = "Scris „" + shownValue + "” → citit „" + back + "” – aparatul a păstrat altă valoare (limită, rotunjire sau registru doar de citire?)"; col = Ui.Warn; logResult = "OK, dar citit înapoi " + back + " (diferit)"; }
                 }
                 WriteLog.Add(conn, slave, area, addr, "", shownValue, multi, words, on, logResult);
                 try { BeginInvoke(new Action(() => { Show(msg, col); bWrite.Enabled = true; })); } catch { }
+                var ver = Verified; if (ver != null && judged) ver(slave, area, addr, kept);
                 var done = Done;
                 if (done != null)
                     done(msg.Replace("Eroare: ", "Nu s-a scris „" + shownValue + "”: ") + "  –  " + AreaInfo.Short(area) + " " + addr + " @" + slave + " (fereastra Scriere)", ok);

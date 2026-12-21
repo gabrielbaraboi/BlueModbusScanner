@@ -59,6 +59,7 @@ namespace ModbusScanner
             gridMenu.Items.Add(BuildGroupMenu());   // 1.16
             // C3: valorile alese, cu cifre mari, într-o fereastră separată
             gridMenu.Items.Add(new ToolStripMenuItem("Afișaj mare (rândurile selectate)…", null, (s, e) => ShowBigDisplay()) { ShortcutKeyDisplayString = "F11" });
+            gridMenu.Items.Add(BuildLookMenu());   // 1.17
             // A12: alegerea coloanelor, găsită și fără click dreapta pe antet
             gridMenu.Items.Add("Coloane…", null, (s, e) => BeginInvoke((Action)(() => headerMenu.Show(Cursor.Position))));
             gridMenu.Opening += (s, e) =>
@@ -115,12 +116,9 @@ namespace ModbusScanner
             headerMenu.Items.Add(new ToolStripSeparator());
             var miModel = new ToolStripMenuItem("Model PLC pentru „Adresă PLC”");
             headerMenu.Items.Add(miModel);
-            var miHl = new ToolStripMenuItem("Evidențiază valorile care se schimbă") { CheckOnClick = true };
-            miHl.CheckedChanged += (s, e) => highlightChanges = miHl.Checked;
-            headerMenu.Items.Add(miHl);
+            headerMenu.Items.Add(BuildLookMenu());   // 1.17: și „Evidențiază valorile care se schimbă”
             headerMenu.Opening += (s, e) =>
             {
-                miHl.Checked = highlightChanges;
                 miModel.DropDownItems.Clear();
                 for (int i = -1; i < Plc.Models.Count; i++)
                 {
@@ -205,7 +203,7 @@ namespace ModbusScanner
         void DefaultGridWidths()
         {
             float k = DpiScale();
-            int[] w = { 66, 180, 48, 92, 62, 70, 90, 86, 0, 52, 70, 64, 160, 64, 90, 90, 110, 0, 150, 90, 170, 110, 90 };
+            int[] w = { 66, 180, 48, 92, 62, 70, 90, 86, 0, 52, 70, 64, 160, 64, 90, 90, 110, 0, 150, 90, 170, 110, 90, 168 };
             for (int c = 0; c < w.Length && c < grid.Columns.Count; c++) if (w[c] > 0) grid.Columns[c].Width = Math.Max(grid.Columns[c].MinimumWidth, (int)(w[c] * k));
             var f = grid.DefaultCellStyle.Font ?? grid.Font;
             grid.Columns[ColTime].Width = Math.Max((int)(72 * k), TextW("00:00:00", f));
@@ -236,7 +234,7 @@ namespace ModbusScanner
         void ApplyGridWidths(string csv, bool fromV17 = false, bool fromV18 = false, bool fromV184 = false)
         {
             var p = csv.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-            if (p.Length != (fromV17 ? ColFromV17.Length : fromV18 ? ColCount5 - 2 : fromV184 ? ColCount5 - 1 : p.Length == ColCount5 ? ColCount5 : grid.Columns.Count)) return;
+            if (p.Length != (fromV17 ? ColFromV17.Length : fromV18 ? ColCount5 - 2 : fromV184 ? ColCount5 - 1 : p.Length >= ColCount5 && p.Length < grid.Columns.Count ? p.Length : grid.Columns.Count)) return;   // coloanele noi sunt la sfârșit
             for (int i = 0; i < p.Length; i++)
             {
                 int w, c = fromV17 ? ColFromV17[i] : fromV18 ? ColFromV18(i) : fromV184 ? ColFromV184(i) : i;

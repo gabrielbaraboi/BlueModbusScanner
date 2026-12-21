@@ -20,7 +20,7 @@ namespace ModbusScanner
             {
                 order.Add(c);
                 if (c == ColName) order.Add(ColGroup);
-                if (c == ColUnit) { order.Add(ColDiff); order.Add(ColSpark); order.Add(ColLimits); }
+                if (c == ColUnit) { order.Add(ColDiff); order.Add(ColSpark); order.Add(ColBits); order.Add(ColLimits); }
             }
             // o trecere ajunge pe Windows; repetăm până când ordinea e cea cerută
             for (int pass = 0; pass < 30; pass++)

@@ -60,6 +60,7 @@ namespace ModbusScanner
         // apelat din orice fir
         void OnTraffic(bool tx, byte[] data, string note)
         {
+            CountTraffic(tx, data, note);   // 1.17: TX / RX, și cu înregistrarea oprită
             if (chkTraffic == null || !chkTraffic.Checked) return;
             string line = DateTime.Now.ToString("HH:mm:ss.fff") + (tx ? "  TX  " : "  RX  ") + Codec.Hex(data) + (note != null ? "    ← " + note : "");
             string dec = null;

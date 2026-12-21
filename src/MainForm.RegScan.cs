@@ -434,7 +434,7 @@ namespace ModbusScanner
             }
         }
 
-        static void AddNewHidden(List<string> l) { foreach (int c in new[] { ColLimits, ColSpark, ColGroup }) l.Add(c.ToString(CultureInfo.InvariantCulture)); }
+        static void AddNewHidden(List<string> l) { foreach (int c in new[] { ColLimits, ColSpark, ColGroup, ColBits }) l.Add(c.ToString(CultureInfo.InvariantCulture)); }
 
         void SaveRegScanSettings(Dictionary<string, string> d)
         {
@@ -448,8 +448,8 @@ namespace ModbusScanner
             d["rs.addtype"] = cbRsAddType.SelectedIndex.ToString(ci); d["rs.addorder"] = cbRsAddOrder.SelectedIndex.ToString(ci);
             d["hex.step"] = cbHexStep.SelectedIndex.ToString(ci);
             d["hex.groups"] = (chkHFloat.Checked ? "f" : "") + (chkHU32.Checked ? "u" : "") + (chkHI32.Checked ? "i" : "") + (chkH16.Checked ? "w" : "") + (chkH64.Checked ? "l" : "") + (chkHText.Checked ? "t" : "") + (chkHFull.Checked ? "p" : "");
-            d["grid.hidden6"] = HiddenGridColumns();
-            d["grid.widths6"] = GridWidths();
+            d["grid.hidden7"] = HiddenGridColumns();
+            d["grid.widths7"] = GridWidths();
         }
 
         void LoadRegScanSettings(Dictionary<string, string> d)
@@ -473,8 +473,9 @@ namespace ModbusScanner
                 chkHFloat.Checked = v.IndexOf('f') >= 0; chkHU32.Checked = v.IndexOf('u') >= 0; chkHI32.Checked = v.IndexOf('i') >= 0;
                 chkH16.Checked = v.IndexOf('w') >= 0; chkH64.Checked = v.IndexOf('l') >= 0; chkHText.Checked = v.IndexOf('t') >= 0; chkHFull.Checked = v.IndexOf('p') >= 0;
             }
-            if (d.TryGetValue("grid.hidden6", out v)) ApplyHiddenGridColumns(v);
-            else if (d.TryGetValue("grid.hidden5", out v)) ApplyHiddenGridColumns(v + "," + ColLimits + "," + ColSpark + "," + ColGroup);   // coloanele noi din 1.13 – 1.16 pornesc ascunse
+            if (d.TryGetValue("grid.hidden7", out v)) ApplyHiddenGridColumns(v);
+            else if (d.TryGetValue("grid.hidden6", out v)) ApplyHiddenGridColumns(v + "," + ColBits);   // 1.16: fără coloana Biți
+            else if (d.TryGetValue("grid.hidden5", out v)) ApplyHiddenGridColumns(v + "," + ColLimits + "," + ColSpark + "," + ColGroup + "," + ColBits);   // coloanele noi din 1.13 – 1.16 pornesc ascunse
             else if (d.TryGetValue("grid.hidden4", out v))
             {
                 // 1.8.4 – 1.8.5: fără coloana Interval, care pornește ascunsă
@@ -503,7 +504,7 @@ namespace ModbusScanner
                 foreach (int c in ColHiddenByDefault) l.Add(c.ToString(CultureInfo.InvariantCulture));
                 ApplyHiddenGridColumns(string.Join(",", l.ToArray()));
             }
-            if (d.TryGetValue("grid.widths6", out v) || d.TryGetValue("grid.widths5", out v)) ApplyGridWidths(v);
+            if (d.TryGetValue("grid.widths7", out v) || d.TryGetValue("grid.widths6", out v) || d.TryGetValue("grid.widths5", out v)) ApplyGridWidths(v);
             else if (d.TryGetValue("grid.widths4", out v)) ApplyGridWidths(v, false, false, true);
             else if (d.TryGetValue("grid.widths3", out v)) ApplyGridWidths(v, false, true);
             else if (d.TryGetValue("grid.widths", out v)) ApplyGridWidths(v, true);

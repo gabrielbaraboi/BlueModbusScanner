@@ -80,7 +80,7 @@ namespace ModbusScanner
                 status = "citit la " + t.Time.ToString("HH:mm:ss");
         }
 
-        class BigDisplayForm : AppForm
+        partial class BigDisplayForm : AppForm
         {
             readonly MainForm main;
             readonly List<Tag> list = new List<Tag>();
@@ -114,6 +114,7 @@ namespace ModbusScanner
                 MouseMove += (s, e) => hoverTile = TileAt(e.Location);
                 MouseDoubleClick += (s, e) => ToggleFull();
                 ContextMenuStrip = BuildMenu();
+                SetupDials();   // 1.17
                 timer = new Timer { Interval = 250 };
                 timer.Tick += (s, e) => Tick();
                 Shown += (s, e) => timer.Start();
@@ -149,7 +150,9 @@ namespace ModbusScanner
                 });
                 var rem = new ToolStripMenuItem("Scoate valoarea aceasta", null, (s, e) => { if (hoverTile >= 0 && hoverTile < list.Count) { list.RemoveAt(hoverTile); lastSig = ""; Invalidate(); } });
                 m.Opening += (s, e) => { rem.Enabled = hoverTile >= 0 && hoverTile < list.Count; rem.Text = rem.Enabled ? "Scoate „" + list[hoverTile].DisplayName + "”" : "Scoate valoarea aceasta"; };
-                m.Items.Add(dark); m.Items.Add(top); m.Items.Add(fs);
+                var dials = new ToolStripMenuItem("Cadrane (la rândurile cu praguri sau scală pe domeniu)") { CheckOnClick = true, Checked = main.bigDials };
+                dials.CheckedChanged += (s, e) => SetDials(dials.Checked);
+                m.Items.Add(dials); m.Items.Add(dark); m.Items.Add(top); m.Items.Add(fs);
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add(add); m.Items.Add(rem);
                 m.Items.Add(new ToolStripSeparator());
@@ -186,6 +189,7 @@ namespace ModbusScanner
                 foreach (var t in list) { string v, u, st; bool er; main.BigTileText(t, out v, out u, out st, out er); sig.Append(t.DisplayName).Append(v).Append(u).Append(st).Append('|'); }
                 var s = sig.ToString();
                 if (s != lastSig) { lastSig = s; Invalidate(); }
+                if (main.bigDials) StepNeedles();
             }
 
             void GridShape(int n, out int cols, out int rows)
@@ -259,6 +263,9 @@ namespace ModbusScanner
                         var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
                         g.DrawString(t.DisplayName, f, b, new RectangleF(r.X + pad, r.Y + pad, r.Width - 2 * pad, nameSize * 1.5f), sf);
                     }
+                    if (main.bigDials && !err && HasDial(t)) DrawDial(g, r, t, v, u, err, ink, muted);
+                    else
+                    {
                     // valoarea: cât mai mare, cât încape pe lățime și pe ~55 % din înălțime
                     var valArea = ValueArea(r);
                     float unitSize = Math.Max(9f, Math.Min(40f, valArea.Height * 0.28f));
@@ -273,6 +280,7 @@ namespace ModbusScanner
                         using (var b = new SolidBrush(err ? errInk : ink)) g.DrawString(v, vf, b, x, y);
                         if (uw > 0) using (var b = new SolidBrush(muted)) g.DrawString(" " + u, uf, b, x + vm.Width - uf.Size * 0.15f, y + vm.Height - uf.GetHeight(g) * 1.35f);
                         vf.Dispose();
+                    }
                     }
                     if (st.Length > 0)
                         using (var f = new Font("Segoe UI", Math.Max(9f, nameSize * 0.85f), GraphicsUnit.Pixel))

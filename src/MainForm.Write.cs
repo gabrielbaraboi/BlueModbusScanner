@@ -95,6 +95,7 @@ namespace ModbusScanner
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var fails = new List<string>();
+                var written = new List<PendingWrite>(); var failed = new List<Tag>();   // 1.17: rândul confirmă
                 int ok = 0;
                 foreach (var op in ops)
                 {
@@ -106,12 +107,14 @@ namespace ModbusScanner
                         else if (op.Words.Length == 1 && !multi) c.WriteReg(t.Slave, t.Address, op.Words[0]);
                         else c.WriteRegs(t.Slave, t.Address, op.Words);
                         ok++;
+                        written.Add(new PendingWrite { Tag = t, Words = op.Words, Coil = op.Coil, On = op.On, Shown = op.Shown, At = DateTime.Now });
                         result = "OK";
                     }
                     catch (Exception ex)
                     {
                         fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message + WriteHint(ex, multi));
                         result = "EROARE: " + ex.Message;
+                        failed.Add(t);
                     }
                     WriteLog.Add(conn, t.Slave, t.Area, t.Address, t.DisplayName, op.Shown + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " " + t.Unit : ""), multi, op.Coil ? null : op.Words, op.On, result);
                 }
@@ -126,6 +129,8 @@ namespace ModbusScanner
                 {
                     BeginInvoke((Action)(() =>
                     {
+                        foreach (var t in failed) Flash(t, false);
+                        ExpectWritten(written);
                         if (fails.Count == 0)
                             Notify("Scris „" + ops[0].Shown + "” în " + (ops.Count == 1 ? ops[0].Tag.DisplayName + " (" + AreaInfo.Short(ops[0].Tag.Area) + " " + ops[0].Tag.Address + " @" + ops[0].Tag.Slave + ")" : ops.Count + " registre"));
                         else

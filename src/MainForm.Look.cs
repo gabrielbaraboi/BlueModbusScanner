@@ -49,7 +49,6 @@ namespace ModbusScanner
 
             // 6: grupuri de butoane în bara Citire / scriere: citire | rânduri | listă | import / export
             AddToolbarSeparator(btnReadOnce, true);
-            AddToolbarSeparator(btnRows, true);
             AddToolbarSeparator(btnOpenList, false);
             foreach (Control c in btnOpenList.Parent.Controls)
                 if (c is Button && c.Text.StartsWith("Import")) { AddToolbarSeparator(c, false); break; }
@@ -113,9 +112,12 @@ namespace ModbusScanner
         {
             if (e.RowIndex < 0 || e.RowIndex >= grid.Rows.Count) return;
             var t = grid.Rows[e.RowIndex].Tag as Tag;
-            if (t == null || !(t.Paused || t.Error || Limits.State(t) != 0)) return;
-            var col = RowStateColor(t);
+            if (t == null) return;
             int x = e.RowBounds.Left;
+            bool on = t.Paused || t.Error || Limits.State(t) != 0;
+            var col = on ? RowStateColor(t) : Color.Empty;
+            if (e.Graphics.ClipBounds.Left <= x + 1) t.BarShown = on ? col.ToArgb() : 0;   // desenată acum, nu doar o celulă din rând
+            if (!on) return;
             using (var b = new SolidBrush(col)) e.Graphics.FillRectangle(b, x, e.RowBounds.Top, Theme.S(4), e.RowBounds.Height - 1);
         }
 

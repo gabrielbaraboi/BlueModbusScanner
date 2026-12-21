@@ -91,7 +91,7 @@ namespace ModbusScanner
             side.Controls.Add(gLog);
 
             var redraw = new System.Windows.Forms.Timer { Interval = 500 };
-            redraw.Tick += (s, e) => { if (tabs.SelectedTab == page && !chart.Paused) chart.Invalidate(); };
+            redraw.Tick += (s, e) => { if (tabs.SelectedTab == page && !chart.Paused && !(chart.Smooth && chart.AtNow)) chart.Invalidate(); };
             redraw.Start();
             return page;
         }
@@ -130,6 +130,7 @@ namespace ModbusScanner
                 s.Add(time, t.HasValue && !t.Error ? t.Value : double.NaN);
                 if (s.T.Count % 500 == 0) s.TrimBefore(keepFrom);
             }
+            chart.NewPoints();   // 1.17
         }
 
         // ---------------- logare ----------------

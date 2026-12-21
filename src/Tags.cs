@@ -26,6 +26,7 @@ namespace ModbusScanner
         public double LimLo = double.NaN, LimHi = double.NaN;   // 1.13: praguri (domeniul normal)
         public bool ChartRight;      // 1.14: pe grafic, pe axa din dreapta
         public string Group = "";    // 1.16: grupul pliabil din tabel
+        public string Bits = "";     // 1.17: numele biților, „0=Pornit;3=Avarie”
         public DateTime LastPoll = DateTime.MinValue;   // C1: ultima dată când a intrat într-un ciclu (nu se salvează)
 
 
@@ -42,6 +43,7 @@ namespace ModbusScanner
         public int LimTold; public DateTime LimSince;       // 1.13: depășirea anunțată (−1 / 1) și de când
         public readonly List<double> Spark = new List<double>();   // 1.14: ultimele valori, pentru mini-grafic
         public const int SparkMax = 60;
+        public DateTime ShownChange, PulseAt, FlashAt; public bool PulseLive, FlashLive, FlashOk; public int BarShown, BarNoted;   // 1.17: animațiile rândului (doar firul interfeței)
 
         public int Words { get { return AreaInfo.IsBit(Area) ? 1 : Codec.Words(Type); } }
         public int End { get { return Address + Words - 1; } }
@@ -66,7 +68,7 @@ namespace ModbusScanner
         {
             Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
             Scale = o.Scale; Chart = o.Chart; Unit = o.Unit; Paused = o.Paused; Decimals = o.Decimals; Offset = o.Offset; Range = o.Range; IntervalMs = o.IntervalMs;
-            LimLo = o.LimLo; LimHi = o.LimHi; ChartRight = o.ChartRight; Group = o.Group;
+            LimLo = o.LimLo; LimHi = o.LimHi; ChartRight = o.ChartRight; Group = o.Group; Bits = o.Bits;
         }
 
         public Tag CloneDef() { var t = new Tag(); t.CopyDefFrom(this); return t; }
@@ -115,7 +117,7 @@ namespace ModbusScanner
         {
             var sb = new StringBuilder();
             sb.AppendLine(Header);
-            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu\tInterval\tPraguri\tAxa\tGrup");
+            sb.AppendLine("#Nume\tSlave\tZona\tAdresa\tTip\tOrdine\tScala\tGrafic\tUnitate\tPauza\tZecimale\tDomeniu\tInterval\tPraguri\tAxa\tGrup\tBiti");
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
@@ -124,7 +126,7 @@ namespace ModbusScanner
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
                   .Append(Clean(t.Unit)).Append('\t').Append(t.Paused ? "1" : "0").Append('\t').Append(t.Decimals < 0 ? "" : t.Decimals.ToString(ci)).Append('\t').Append(Clean(t.Range)).Append('\t').Append(t.IntervalMs > 0 ? t.IntervalMs.ToString(ci) : "")
-                  .Append('\t').Append(LimText(t.LimLo)).Append(Limits.Has(t) ? ";" : "").Append(LimText(t.LimHi)).Append('\t').Append(t.ChartRight ? "D" : "").Append('\t').Append(Clean(t.Group)).AppendLine();
+                  .Append('\t').Append(LimText(t.LimLo)).Append(Limits.Has(t) ? ";" : "").Append(LimText(t.LimHi)).Append('\t').Append(t.ChartRight ? "D" : "").Append('\t').Append(Clean(t.Group)).Append('\t').Append(Clean(t.Bits)).AppendLine();
             }
             return sb.ToString();
         }
@@ -171,6 +173,7 @@ namespace ModbusScanner
             }
             if (f.Length > 14) t.ChartRight = f[14].Trim() == "D";
             if (f.Length > 15) t.Group = f[15].Trim();
+            if (f.Length > 16) t.Bits = f[16].Trim();
             if (AreaInfo.IsBit(t.Area)) t.Type = DataType.Bool;
             else if (t.Type == DataType.Bool) t.Type = DataType.Int16;
             return t;

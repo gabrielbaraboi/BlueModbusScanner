@@ -1,5 +1,22 @@
 # Istoricul versiunilor
 
+## 1.17.0 – 22 decembrie 2026
+
+- Puls la schimbare: valoarea schimbată se colorează cyan și se stinge în 0,6 secunde.
+- TX / RX lângă starea conexiunii și o bară a ciclului până la următoarea citire.
+- Confirmarea scrierii pe rând: verde dacă aparatul a păstrat valoarea, roșu dacă nu.
+- Grafic care curge lin cât merge citirea.
+- Harta ID-urilor la căutarea de dispozitive.
+- Panou de detalii în dreapta tabelului (Ctrl+I).
+- Biți: coloană cu pătrățele și nume pentru fiecare bit, salvate în listă.
+- Bara de domeniu sub valoare, la rândurile cu praguri.
+- Cadrane pe Afișajul mare.
+- Rânduri compacte, normale sau aerisite.
+- Ctrl+K: caută orice comandă sau registru.
+- Animațiile se opresc din meniul Aspect și singure prin Remote Desktop.
+- Corectat: bara colorată din stânga rândului putea rămâne după ce valoarea revenea la normal.
+- Corectat: la scalare 150 %, lista din Căutare dispozitive ieșea din fereastră.
+
 ## 1.16.0 – 22 decembrie 2026
 
 Cuprinde etapele 1.13 – 1.16, livrate împreună.

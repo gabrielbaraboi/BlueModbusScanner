@@ -26,6 +26,7 @@ namespace ModbusScanner
         Label lblScan, lblEstimate;
         DataGridView gridScan;
         volatile bool scanStop;
+        IdMap idMap;   // 1.17: harta ID-urilor
         bool scanning;
 
         static readonly int[] Bauds = { 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200 };
@@ -114,7 +115,9 @@ namespace ModbusScanner
             foreach (var n in new[] { nIdFrom, nIdTo, nScanTimeout }) n.ValueChanged += (s, e) => UpdateEstimate();
 
             // --- rezultate ---
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // altfel, la 150 %, rândul de jos lățea lista peste marginea ferestrei
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -124,6 +127,9 @@ namespace ModbusScanner
             lblScan = new Label { AutoSize = true, Margin = new Padding(0, 6, 0, 0), ForeColor = Ui.Muted };
             top.Controls.Add(pbScan); top.Controls.Add(lblScan);
             right.Controls.Add(top, 0, 0);
+            idMap = new IdMap { Dock = DockStyle.Top, Margin = new Padding(3, 0, 3, 4) };   // 1.17
+            idMap.Picked += id => { foreach (DataGridViewRow r in gridScan.Rows) { var h = r.Tag as ScanHit; if (h != null && h.Id == id) { gridScan.CurrentCell = r.Cells[0]; r.Selected = true; gridScan.Focus(); break; } } };
+            right.Controls.Add(idMap, 0, 1);
             gridScan = new DataGridView
             {
                 Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false,
@@ -136,7 +142,7 @@ namespace ModbusScanner
             gridScan.Columns.Add("r", "Rezultat"); gridScan.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             gridScan.Columns.Add("t", "ms"); gridScan.Columns[3].Width = 55;
             gridScan.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) UseHitAndConnect(); };
-            right.Controls.Add(gridScan, 0, 1);
+            right.Controls.Add(gridScan, 0, 2);
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
             btnUseHit = new Button { Text = "Folosește și conectează", AutoSize = true };
             btnUseHit.Click += (s, e) => UseHitAndConnect();
@@ -151,7 +157,7 @@ namespace ModbusScanner
             new ToolTip().SetToolTip(bIdent, "Citește producătorul, modelul și versiunea (FC43). Merge doar la aparatele care suportă funcția.");
             bottom.Controls.Add(btnUseHit); bottom.Controls.Add(bCopyOnly); bottom.Controls.Add(bIdent); bottom.Controls.Add(bClr);
             bottom.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(10, 7, 0, 0), Text = "Dublu-click pe un rezultat = folosește și conectează." });
-            right.Controls.Add(bottom, 0, 2);
+            right.Controls.Add(bottom, 0, 3);
 
             UpdateEstimate();
             return page;
@@ -275,6 +281,7 @@ namespace ModbusScanner
                 var c = baseS.Clone(); c.Timeout = timeout; combos.Add(c);
             }
             if (!BeginScan()) return;
+            idMap.Clear();
 
             var th = new Thread(() =>
             {
@@ -285,6 +292,7 @@ namespace ModbusScanner
                     foreach (var cs in combos)
                     {
                         if (scanStop) break;
+                        idMap.NextPass();
                         var tr = Transport.Create(cs);
                         tr.Traffic += OnTraffic;
                         var cl = new ModbusClient(tr);
@@ -303,6 +311,7 @@ namespace ModbusScanner
                             {
                                 if (id == 0 && cs.Type == Conn.Rtu) { done++; continue; } // 0 = broadcast pe RTU
                                 ScanProgress(done, total, cs.Describe() + "  –  ID " + id + "   (găsite: " + found + ")");
+                                idMap.Begin(id); int bad0 = corrupt;
                                 var sw = Stopwatch.StartNew();
                                 string res = null;
                                 Color col = Ui.Ok;
@@ -329,6 +338,7 @@ namespace ModbusScanner
                                     else corrupt++;
                                 }
                                 done++;
+                                idMap.Set(id, res != null ? (col == Ui.Ok ? IdMap.St.Found : IdMap.St.FoundEx) : corrupt > bad0 ? IdMap.St.Bad : IdMap.St.Silent, res != null ? res + "  ·  " + cs.Describe() : corrupt > bad0 ? "răspuns stricat" : "nu răspunde");
                                 if (res != null)
                                 {
                                     found++; foundHere++;
@@ -349,6 +359,7 @@ namespace ModbusScanner
                     }
                 }
                 catch (Exception ex) { end = "Eroare: " + ex.Message; }
+                idMap.End();
                 ScanProgress(done, total, "");
                 ScanFinished(end ?? ((scanStop ? "Oprit. " : "Gata. ") + found + (found == 1 ? " dispozitiv găsit." : " dispozitive găsite.")));
             }) { IsBackground = true, Name = "Scan" };

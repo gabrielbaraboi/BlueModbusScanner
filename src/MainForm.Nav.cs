@@ -77,10 +77,13 @@ namespace ModbusScanner
                 (g == NavToolsGroup ? (Control)navRight : navLeft).Controls.Add(BuildNavGroup(g, h));
 
             // starea conexiunii principale: se vede pe orice tab, și pe Terminal / Slave, unde sus e bara lor
-            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 8, 2), ForeColor = Ui.Muted, Text = "○ Neconectat" };
+            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 4, 2), ForeColor = Ui.Muted, Text = "○ Neconectat" };
             lblNavStatus.Click += (s, e) => tabs.SelectedIndex = 0;
             navTip.SetToolTip(lblNavStatus, "Conexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
             navRight.Controls.Add(lblNavStatus);
+            leds = new TxRxLeds { Size = new Size(Theme.S(22), h + 4), Margin = new Padding(0, 2, 4, 2) };   // 1.17
+            navTip.SetToolTip(leds, "TX = cerere trimisă, RX = răspuns primit, pe conexiunea principală.\nRX roșu = răspuns stricat (CRC greșit sau incomplet). TX fără RX = nu răspunde nimeni.");
+            navRight.Controls.Add(leds);
 
             // „?” = Despre (înainte era un buton mare în bara de sus)
             btnNavHelp = new Button
@@ -89,7 +92,7 @@ namespace ModbusScanner
                 Font = new Font(Font, FontStyle.Bold), Cursor = Cursors.Hand, UseVisualStyleBackColor = false
             };
             btnNavHelp.Click += (s, e) => ShowAbout();
-            navTip.SetToolTip(btnNavHelp, "Despre: versiunea, autorul, manualul. F1 = manualul, la secțiunea tab-ului deschis");
+            navTip.SetToolTip(btnNavHelp, "Despre: versiunea, autorul, manualul. F1 = manualul, la secțiunea tab-ului deschis. Ctrl+K = caută orice comandă");
             navRight.Controls.Add(btnNavHelp);
             Theme.Skip(nav); Theme.NoScale(nav);   // navigarea își ia singură culorile și mărimile
             ApplyNavTheme();
