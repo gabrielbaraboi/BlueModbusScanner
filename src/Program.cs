@@ -5,11 +5,11 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("BlueModbus Scanner")]
 [assembly: System.Reflection.AssemblyProduct("BlueModbus Scanner")]
-[assembly: System.Reflection.AssemblyDescription("Unealtă de test Modbus RTU / TCP – citire, scriere, căutare, decodare, import / export, simulator slave")]
+[assembly: System.Reflection.AssemblyDescription("Modbus RTU / TCP test tool – read, write, scan, decode, import / export, slave simulator")]
 [assembly: System.Reflection.AssemblyCompany("Gabriel Baraboi")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Gabriel Baraboi")]
-[assembly: System.Reflection.AssemblyVersion("1.19.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.19.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.20.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.20.0.0")]
 
 namespace ModbusScanner
 {
@@ -17,7 +17,7 @@ namespace ModbusScanner
     {
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
-        // 1 = fereastra principală; 2, 3… = ferestre în plus, cu setările și lista lor (vezi SingleInstance)
+        // 1 = main window; 2, 3… = extra windows, with their own settings and list (see SingleInstance)
         public static int Window = 1;
         public static string WindowSuffix { get { return Window <= 1 ? "" : "_" + Window; } }
 
@@ -32,7 +32,7 @@ namespace ModbusScanner
                     try
                     {
                         Directory.CreateDirectory(d);
-                        // programul se numea "Modbus Scanner": preluăm setările și listele vechi
+                        // the application used to be called "Modbus Scanner": take over the old settings and lists
                         var old = Path.Combine(root, "ModbusScanner");
                         if (Directory.Exists(old))
                             foreach (var f in Directory.GetFiles(old))
@@ -56,21 +56,24 @@ namespace ModbusScanner
                 Application.SetCompatibleTextRenderingDefault(false);
                 bool updated = args != null && args.Length > 0 && args[0] == Updater.AfterArg;
                 if (updated) Updater.AfterRestart(args);
-                string file = !updated && args != null && args.Length > 0 ? args[0] : null;
+                bool restarted = args != null && args.Length > 0 && args[0] == Updater.RestartArg;
+                if (restarted) Updater.WaitForOld(args);
+                string file = !updated && !restarted && args != null && args.Length > 0 ? args[0] : null;
                 try
                 {
                     if (!SingleInstance.TryClaim(1))
                     {
-                        // programul rulează deja: fișierul se deschide în fereastra existentă
+                        // already running: the file opens in the existing window
                         if (file != null && SingleInstance.HandOff(file)) return;
                         Window = SingleInstance.ClaimSecondary();
                     }
                 }
                 catch { Window = 1; }
-                // tema și scalarea, din setări, înainte de prima fereastră
+                // theme and scaling come from the settings, before the first window
                 var sf = Path.Combine(DataDir, "setari" + WindowSuffix + ".txt");
                 if (!File.Exists(sf)) sf = Path.Combine(DataDir, "setari.txt");
                 Theme.EarlyInit(sf);
+                Lang.Init(sf);
                 var form = new MainForm();
                 if (file != null) form.StartupFile = file;
                 form.AfterUpdate = updated;
@@ -86,9 +89,9 @@ namespace ModbusScanner
             if (ex == null) return;
             if (fatal && reported) return;
             reported |= fatal;
-            string text = AboutForm.AppName + " – autor: " + AboutForm.Author + "\r\nVersiune: " + typeof(Program).Assembly.GetName().Version
+            string text = AboutForm.AppName + Lang.T(" – author: ") + AboutForm.Author + Lang.T("\r\nVersion: ") + typeof(Program).Assembly.GetName().Version
                 + "\r\nWindows: " + Environment.OSVersion + "  |  .NET: " + Environment.Version
-                + "\r\nData: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
+                + Lang.T("\r\nDate: ") + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
                 + "\r\n\r\n" + ex;
             string file = null;
             foreach (var dir in new[] { AppDomain.CurrentDomain.BaseDirectory, Path.GetTempPath() })
@@ -104,10 +107,10 @@ namespace ModbusScanner
             try
             {
                 MessageBox.Show(
-                    (fatal ? "Aplicația s-a oprit din cauza unei erori." : "A apărut o eroare (aplicația merge mai departe).")
+                    (fatal ? Lang.T("The application stopped because of an error.") : Lang.T("An error occurred (the application keeps running)."))
                     + "\r\n\r\n" + ex.GetType().Name + ": " + ex.Message
-                    + (file != null ? "\r\n\r\nDetaliile complete sunt salvate în:\r\n" + file : ""),
-                    AboutForm.AppName + " – eroare", MessageBoxButtons.OK, fatal ? MessageBoxIcon.Error : MessageBoxIcon.Warning);
+                    + (file != null ? Lang.T("\r\n\r\nFull details are saved in:\r\n") + file : ""),
+                    AboutForm.AppName + Lang.T(" – error"), MessageBoxButtons.OK, fatal ? MessageBoxIcon.Error : MessageBoxIcon.Warning);
             }
             catch { }
         }

@@ -10,8 +10,8 @@ namespace ModbusScanner
 {
     public enum SlaveMode { Tcp, RtuOverTcp, Rtu }
 
-    // Memoria unui slave simulat: 4 zone de câte 65536 de elemente.
-    // „Defined” marchează adresele din tabel – folosit când slave-ul trebuie să dea excepție 02 în rest.
+    // Memory of a simulated slave: 4 areas of 65536 items each.
+    // “Defined” marks the addresses in the table – used when the slave must return exception 02 elsewhere.
     public class SlaveMemory
     {
         public readonly object Sync = new object();
@@ -56,25 +56,25 @@ namespace ModbusScanner
         public void Reset() { Requests = Replies = Exceptions = Ignored = CrcErrors = 0; }
     }
 
-    // Slave Modbus: răspunde la cereri pe TCP, RTU over TCP sau RTU pe port serial.
+    // Modbus slave: answers requests over TCP, RTU over TCP or RTU on a serial port.
     public class ModbusSlave
     {
         public readonly SlaveMemory Mem;
         public readonly SlaveStats Stats = new SlaveStats();
 
-        // setări, se pot schimba din UI cât timp rulează
+        // settings that can be changed from the UI while running
         public readonly bool[] Units = new bool[256];
         public volatile bool AnyUnit;
-        public volatile bool Strict;          // excepție 02 la adrese care nu sunt în tabel
+        public volatile bool Strict;          // exception 02 for addresses not in the table
         public volatile int MaxRegs = 125, MaxBits = 2000;
         public volatile int DelayMs;
-        public volatile bool Silent;          // nu răspunde (simulează timeout)
+        public volatile bool Silent;          // does not respond (simulates a timeout)
         public volatile byte ForceException;  // 0 = normal
 
-        public event Action<bool, string, byte[], string> Frame;   // tx?, client, octeți, notă
-        public event Action<Area, int, int> Written;                // zonă, adresă, câte
-        public event Action<Area, int, int> WasRead;                // 1.18: la fel, la citire (doar pentru afișare)
-        public event Action<string, bool> Info;                     // mesaj, eroare?
+        public event Action<bool, string, byte[], string> Frame;   // tx?, client, bytes, note
+        public event Action<Area, int, int> Written;                // area, address, count
+        public event Action<Area, int, int> WasRead;                // 1.18: the same, for reads (only for display)
+        public event Action<string, bool> Info;                     // message, error?
         public event Action ClientsChanged;
 
         SlaveMode mode;
@@ -106,8 +106,8 @@ namespace ModbusScanner
             serial = new SerialPort(port, baud, parity, dataBits, stop) { Handshake = Handshake.None, ReadTimeout = 20, WriteTimeout = 2000 };
             serial.Open();
             running = true;
-            int charUs = (int)Math.Ceiling(11 * 1000000.0 / baud);             // un caracter, în µs
-            int gapMs = Math.Max(5, (int)Math.Ceiling(charUs * 3.5 / 1000.0) + 3); // 3,5 caractere + marjă pentru USB
+            int charUs = (int)Math.Ceiling(11 * 1000000.0 / baud);             // one character, in µs
+            int gapMs = Math.Max(5, (int)Math.Ceiling(charUs * 3.5 / 1000.0) + 3); // 3.5 characters + margin for USB
             Spawn(() => SerialLoop(gapMs), "SlaveSerial");
         }
 
@@ -139,7 +139,7 @@ namespace ModbusScanner
                 string name;
                 try { name = c.Client.RemoteEndPoint.ToString(); } catch { name = "client"; }
                 lock (sync) clients[name] = c;
-                Say("Master conectat: " + name, false);
+                Say(Lang.T("Master connected: ") + name, false);
                 Changed();
                 var cc = c; var nn = name;
                 Spawn(() => { if (mode == SlaveMode.Tcp) TcpClientLoop(nn, cc); else RtuStreamLoop(nn, cc); }, "Slave " + name);
@@ -150,7 +150,7 @@ namespace ModbusScanner
         {
             lock (sync) clients.Remove(name);
             try { c.Close(); } catch { }
-            if (running) { Say("Master deconectat: " + name, false); Changed(); }
+            if (running) { Say(Lang.T("Master disconnected: ") + name, false); Changed(); }
         }
 
         static bool ReadExact(Stream s, byte[] b, int off, int n)
@@ -174,7 +174,7 @@ namespace ModbusScanner
                 {
                     if (!ReadExact(s, head, 0, 7)) break;
                     int len = (head[4] << 8) | head[5];
-                    if (len < 2 || len > 260) { Log(false, name, head, "lungime MBAP invalidă – închid conexiunea"); break; }
+                    if (len < 2 || len > 260) { Log(false, name, head, Lang.T("invalid MBAP length – closing the connection")); break; }
                     var frame = new byte[6 + len];
                     Buffer.BlockCopy(head, 0, frame, 0, 7);
                     if (!ReadExact(s, frame, 7, len - 1)) break;
@@ -213,8 +213,8 @@ namespace ModbusScanner
                     {
                         if (TcpUtil.IsTimeout(ex))
                         {
-                            // cadru incomplet rămas prea mult: îl aruncăm
-                            if (acc.Count > 0 && Environment.TickCount - lastRx > 300) { Log(false, name, acc.ToArray(), "cadru incomplet – ignorat"); acc.Clear(); }
+                            // incomplete frame left for too long: dropped
+                            if (acc.Count > 0 && Environment.TickCount - lastRx > 300) { Log(false, name, acc.ToArray(), Lang.T("incomplete frame – ignored")); acc.Clear(); }
                             continue;
                         }
                         throw;
@@ -237,7 +237,7 @@ namespace ModbusScanner
             var buf = new byte[512];
             string name = serial.PortName;
             long lastRx = 0;
-            Say(name + " deschis, aștept cereri", false);
+            Say(name + Lang.T(" open, waiting for requests"), false);
             while (running)
             {
                 int n = 0;
@@ -251,22 +251,22 @@ namespace ModbusScanner
                 long now = Environment.TickCount;
                 if (n > 0)
                 {
-                    // pauză lungă înainte de octeții noi = început de cadru nou
-                    if (acc.Count > 0 && now - lastRx > gapMs * 4) { Log(false, name, acc.ToArray(), "cadru incomplet – ignorat"); acc.Clear(); }
+                    // long pause before the new bytes = start of a new frame
+                    if (acc.Count > 0 && now - lastRx > gapMs * 4) { Log(false, name, acc.ToArray(), Lang.T("incomplete frame – ignored")); acc.Clear(); }
                     for (int i = 0; i < n; i++) acc.Add(buf[i]);
                     lastRx = now;
                     ProcessRtu(acc, name, false, resp => { Delay(); serial.Write(resp, 0, resp.Length); });
                 }
                 else if (acc.Count > 0 && now - lastRx > gapMs)
                 {
-                    // tăcere: încercăm ce s-a strâns (cadre cu lungime necunoscută)
+                    // silence: try what has been collected (frames of unknown length)
                     ProcessRtu(acc, name, true, resp => { Delay(); serial.Write(resp, 0, resp.Length); });
-                    if (acc.Count > 0) { Log(false, name, acc.ToArray(), "cadru nerecunoscut / CRC greșit – ignorat"); Stats.CrcErrors++; acc.Clear(); }
+                    if (acc.Count > 0) { Log(false, name, acc.ToArray(), Lang.T("unrecognized frame / bad CRC – ignored")); Stats.CrcErrors++; acc.Clear(); }
                 }
             }
         }
 
-        // lungimea unei cereri RTU (cu CRC), după primii octeți; -1 = nu se știe încă / necunoscută
+        // length of an RTU request (with CRC), from its first bytes; -1 = not known yet / unknown
         static int RequestLength(List<byte> b)
         {
             if (b.Count < 2) return -1;
@@ -278,7 +278,7 @@ namespace ModbusScanner
                 case 22: return 10;
                 case 23: return b.Count >= 11 ? 13 + b[10] : -1;
                 case 7: case 11: case 12: case 17: return 4;
-                default: return -2;   // funcție necunoscută: doar la tăcere, cu CRC pe tot
+                default: return -2;   // unknown function: only on silence, with a CRC over everything
             }
         }
 
@@ -293,14 +293,14 @@ namespace ModbusScanner
                     if (!silenceFlush) return;
                     len = acc.Count;
                 }
-                if (len > 256) len = acc.Count;   // octet de lungime absurd
+                if (len > 256) len = acc.Count;   // absurd length byte
                 if (acc.Count < len) return;
                 var f = acc.GetRange(0, len).ToArray();
                 ushort crc = Crc16.Compute(f, 0, len - 2);
                 if (f[len - 2] != (byte)(crc & 0xFF) || f[len - 1] != (byte)(crc >> 8))
                 {
-                    // CRC greșit: poate am început greșit – sărim un octet și reîncercăm
-                    if (silenceFlush || acc.Count == len) { Log(false, who, acc.ToArray(), "CRC greșit – ignorat"); Stats.CrcErrors++; acc.Clear(); return; }
+                    // bad CRC: maybe the start was wrong – skip one byte and retry
+                    if (silenceFlush || acc.Count == len) { Log(false, who, acc.ToArray(), Lang.T("bad CRC – ignored")); Stats.CrcErrors++; acc.Clear(); return; }
                     acc.RemoveAt(0);
                     continue;
                 }
@@ -315,24 +315,24 @@ namespace ModbusScanner
                 Buffer.BlockCopy(resp, 0, outF, 1, resp.Length);
                 ushort c2 = Crc16.Compute(outF, 0, outF.Length - 2);
                 outF[outF.Length - 2] = (byte)(c2 & 0xFF); outF[outF.Length - 1] = (byte)(c2 >> 8);
-                try { send(outF); Log(true, who, outF, null); } catch (Exception ex) { Say("Trimitere eșuată: " + ex.Message, true); }
+                try { send(outF); Log(true, who, outF, null); } catch (Exception ex) { Say(Lang.T("Sending failed: ") + ex.Message, true); }
             }
         }
 
         void Delay() { int d = DelayMs; if (d > 0) Thread.Sleep(Math.Min(d, 30000)); }
 
-        // ---------------- logica Modbus ----------------
+        // ---------------- Modbus logic ----------------
 
-        // pe Modbus TCP, ID 0 și 255 înseamnă „echipamentul ăsta” la multe mastere: le acceptăm mereu
+        // on Modbus TCP, ID 0 and 255 mean “this device” for many masters: always accepted
         bool Accept(byte unit) { return AnyUnit || Units[unit] || (mode == SlaveMode.Tcp && (unit == 0 || unit == 255)); }
 
         static byte[] Ex(int fc, byte code) { return new[] { (byte)(fc | 0x80), code }; }
 
-        // întoarce PDU-ul de răspuns sau null (fără răspuns)
+        // returns the response PDU or null (no response)
         public byte[] Handle(byte unit, byte[] pdu)
         {
             Stats.Requests++;
-            bool broadcast = unit == 0 && mode != SlaveMode.Tcp;   // pe RTU, ID 0 = broadcast: execută scrierile, nu răspunde
+            bool broadcast = unit == 0 && mode != SlaveMode.Tcp;   // on RTU, ID 0 = broadcast: executes writes, does not respond
             if (!broadcast && !Accept(unit)) { Stats.Ignored++; return null; }
             if (Silent) { Stats.Ignored++; return null; }
             if (pdu.Length < 1) { Stats.Ignored++; return null; }
@@ -464,7 +464,7 @@ namespace ModbusScanner
                 }
                 case 8:
                 {
-                    // diagnostic: doar sub-funcția 0 (ecou)
+                    // diagnostics: only subfunction 0 (echo)
                     if (p.Length >= 3 && U16(p, 1) == 0) return (byte[])p.Clone();
                     return Ex(fc, 1);
                 }
@@ -483,7 +483,7 @@ namespace ModbusScanner
             return r;
         }
 
-        // „1, 2, 5-7” → ID-urile; „*” sau „toate” = orice ID
+        // “1, 2, 5-7” → the IDs; “*” or “all” = any ID
         public static bool ParseUnits(string s, bool[] units, out bool any, out string error)
         {
             any = false; error = null;
@@ -498,14 +498,14 @@ namespace ModbusScanner
                 int dash = part.IndexOf('-');
                 if (dash > 0)
                 {
-                    if (!int.TryParse(part.Substring(0, dash), out a) || !int.TryParse(part.Substring(dash + 1), out b)) { error = "ID invalid: " + part; return false; }
+                    if (!int.TryParse(part.Substring(0, dash), out a) || !int.TryParse(part.Substring(dash + 1), out b)) { error = Lang.T("Invalid ID: ") + part; return false; }
                 }
-                else if (!int.TryParse(part, out a)) { error = "ID invalid: " + part; return false; }
+                else if (!int.TryParse(part, out a)) { error = Lang.T("Invalid ID: ") + part; return false; }
                 else b = a;
-                if (a < 1 || b > 247 || a > b) { error = "ID-urile sunt între 1 și 247: " + part; return false; }
+                if (a < 1 || b > 247 || a > b) { error = Lang.T("IDs are between 1 and 247: ") + part; return false; }
                 for (int i = a; i <= b; i++) { units[i] = true; count++; }
             }
-            if (count == 0) { error = "Scrie cel puțin un ID (ex. 1 sau 1,2,5-7 sau *)"; return false; }
+            if (count == 0) { error = Lang.T("Enter at least one ID (e.g. 1 or 1,2,5-7 or *)"); return false; }
             return true;
         }
     }

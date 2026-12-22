@@ -7,17 +7,17 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Bara de navigare (C2, refăcută în 1.9.3 – 1.9.4):
-    //  - grupuri în casete cu chenar: LUCRU · CĂUTARE · DIAGNOZĂ · SIMULARE, iar UNELTE (Parser, HEX) în dreapta;
-    //  - grupul tab-ului deschis are chenar albastru, mai gros;
-    //  - fiecare tab are pictogramă și un semn de activitate (Terminal conectat, Slave pornit, logare, căutare, erori);
-    //  - în dreapta: starea conexiunii principale (click = Citire / scriere) și „?” (Despre);
-    //  - orice tab în afară de Citire / scriere se poate muta într-o fereastră separată (click dreapta pe tab).
+    // Navigation bar (C2, redone in 1.9.3 – 1.9.4):
+    //  - groups in bordered boxes: WORK · SEARCH · DIAGNOSE · SIMULATION, and TOOLS (Parser, HEX) on the right;
+    //  - the group of the open tab has a thicker blue border;
+    //  - each tab has an icon and an activity mark (Terminal connected, Slave started, logging, searching, errors);
+    //  - on the right: the state of the main connection (click = Read / write) and “?” (About);
+    //  - any tab except Read / write can be moved to a separate window (right-click the tab).
     public partial class MainForm
     {
-        Control nav;                    // tot rândul de navigare
-        WrapFlow navLeft;               // grupurile din stânga (trec pe rândul următor la fereastră îngustă)
-        FlowLayoutPanel navRight;       // UNELTE, starea conexiunii, „?”
+        Control nav;                    // the whole navigation row
+        WrapFlow navLeft;               // the groups on the left (wrap to the next line in a narrow window)
+        FlowLayoutPanel navRight;       // TOOLS, connection state, “?”
         readonly List<RadioButton> navButtons = new List<RadioButton>();
         readonly List<FlowLayoutPanel> navBoxes = new List<FlowLayoutPanel>();
         readonly List<Label> navGroupLabels = new List<Label>();
@@ -27,32 +27,32 @@ namespace ModbusScanner
         int navActiveGroup = -1;
         bool navSync;
 
-        static readonly string[] NavGroupNames = { "Lucru", "Căutare", "Diagnoză", "Simulare", "Unelte" };
+        static readonly string[] NavGroupNames = { Lang.T("Work"), Lang.T("Search"), Lang.T("Diagnose"), Lang.T("Simulation"), Lang.T("Tools") };
         static readonly string[] NavGroupTips =
         {
-            "Ce folosești zilnic: citești, scrii, urmărești pe grafic și loghezi.",
-            "Când nu știi încă setările sau adresele: găsește dispozitivele de pe linie și registrele care răspund.",
-            "Când ceva nu merge pe fir: cadrele trimise și primite, terminal cu octeți bruți.",
-            "Programul se dă drept echipament Modbus (slave): testezi un SCADA, un HMI sau un PLC fără aparatul real.",
-            "Calculatoare care nu comunică: decodor de cadre Modbus și convertor HEX ↔ valori."
+            Lang.T("What you use daily: read, write, follow on the chart and log."),
+            Lang.T("When you do not know the settings or addresses yet: find the devices on the line and the registers that respond."),
+            Lang.T("When something is wrong on the wire: frames sent and received, a terminal with raw bytes."),
+            Lang.T("The application acts as a Modbus device (slave): test a SCADA, an HMI or a PLC without the real device."),
+            Lang.T("Calculators that do not communicate: Modbus frame decoder and HEX ↔ values converter.")
         };
         static readonly int[][] NavGroupTabs = { new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5 }, new[] { 6 }, new[] { 7, 8 } };
-        const int NavToolsGroup = 4;    // grupul pus în dreapta
-        static readonly string[] NavNames = { "Citire / scriere", "Grafic și logare", "Dispozitive", "Registre", "Trafic", "Terminal", "Slave", "Parser", "HEX" };
-        // pictograme (Segoe MDL2 Assets / Segoe Fluent Icons): listă, grafic, dispozitive, grilă, săgeți, consolă, robot, cod, calculator
+        const int NavToolsGroup = 4;    // the group placed on the right
+        static readonly string[] NavNames = { Lang.T("Read / write"), Lang.T("Chart and logging"), Lang.T("Devices"), Lang.T("Registers"), Lang.T("Traffic"), "Terminal", "Slave", "Parser", "HEX" };
+        // icons (Segoe MDL2 Assets / Segoe Fluent Icons): list, chart, devices, grid, arrows, console, robot, code, calculator
         static readonly char[] NavGlyphs = { '\uE8FD', '\uE9D2', '\uE772', '\uE71D', '\uE8AB', '\uE756', '\uE99A', '\uE943', '\uE8EF' };
-        // loc rezervat pentru semnul de activitate: număr de erori, procent de căutare, punct
+        // space reserved for the activity mark: error count, search percent, dot
         static readonly int[] NavBadgeRoom = { 26, 16, 34, 34, 16, 16, 22, 16, 16 };
 
-        static readonly Color NavSelBack = Theme.BrandCyan;                  // tab ales: cyan BlueNote, text negru
-        static Color NavGroupBack { get { return Theme.Dark ? Color.FromArgb(44, 51, 62) : Color.FromArgb(244, 244, 244); } }   // celula cu numele grupului
+        static readonly Color NavSelBack = Theme.BrandCyan;                  // selected tab: BlueNote cyan, black text
+        static Color NavGroupBack { get { return Theme.Dark ? Color.FromArgb(44, 51, 62) : Color.FromArgb(244, 244, 244); } }   // the cell with the group name
         static Color NavGroupText { get { return Theme.Dark ? Color.FromArgb(170, 196, 230) : Color.FromArgb(26, 26, 26); } }
-        static readonly Color NavGroupActiveBack = Theme.BrandBlack;        // grupul activ: negru, text alb
-        static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(190, 190, 190); } }   // chenarul grupului
+        static readonly Color NavGroupActiveBack = Theme.BrandBlack;        // active group: black, white text
+        static Color NavLine { get { return Theme.Dark ? Color.FromArgb(78, 88, 104) : Color.FromArgb(190, 190, 190); } }   // group border
         static readonly Color BadgeRed = Theme.BrandRed;
-        static Color BadgeLimit { get { return LimitColor; } }   // 1.13: valori în afara pragurilor. Proprietate, nu câmp: LimitColor e în alt fișier și se inițializa după, deci semnul ieșea transparent
+        static Color BadgeLimit { get { return LimitColor; } }   // 1.13: values outside the limits. A property, not a field: LimitColor is in another file and was initialized later, so the mark came out transparent
         static readonly Color BadgeGreen = Theme.BrandGreen;
-        static readonly Color BadgeAmber = Theme.BrandCyan;   // căutare în curs
+        static readonly Color BadgeAmber = Theme.BrandCyan;   // search in progress
 
         Control WrapTabsWithNav()
         {
@@ -76,34 +76,34 @@ namespace ModbusScanner
             for (int g = 0; g < NavGroupNames.Length; g++)
                 (g == NavToolsGroup ? (Control)navRight : navLeft).Controls.Add(BuildNavGroup(g, h));
 
-            // starea conexiunii principale: se vede pe orice tab, și pe Terminal / Slave, unde sus e bara lor
-            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 4, 2), ForeColor = Ui.Muted, Text = "○ Neconectat" };
+            // state of the main connection: visible on any tab, also on Terminal / Slave, where their own bar is on top
+            lblNavStatus = new NavPill { Height = h + 4, Width = 160, Margin = new Padding(0, 2, 4, 2), ForeColor = Ui.Muted, Text = Lang.T("○ Not connected") };
             lblNavStatus.Click += (s, e) => tabs.SelectedIndex = 0;
-            navTip.SetToolTip(lblNavStatus, "Conexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
+            navTip.SetToolTip(lblNavStatus, Lang.T("The main connection (the one in Read / write). Click: go to Read / write."));
             navRight.Controls.Add(lblNavStatus);
             leds = new TxRxLeds { Size = new Size(Theme.S(22), h + 4), Margin = new Padding(0, 2, 4, 2) };   // 1.17
-            navTip.SetToolTip(leds, "TX = cerere trimisă, RX = răspuns primit, pe conexiunea principală.\nRX roșu = răspuns stricat (CRC greșit sau incomplet). TX fără RX = nu răspunde nimeni.");
+            navTip.SetToolTip(leds, Lang.T("TX = request sent, RX = response received, on the main connection.\nRed RX = damaged response (bad CRC or incomplete). TX without RX = nobody responds."));
             navRight.Controls.Add(leds);
 
-            // „?” = Despre (înainte era un buton mare în bara de sus)
+            // “?” = About (it used to be a large button in the top bar)
             btnNavHelp = new Button
             {
                 Text = "?", Size = new Size(h + 4, h + 4), Margin = new Padding(0, 2, 0, 2), FlatStyle = FlatStyle.Flat,
                 Font = new Font(Font, FontStyle.Bold), Cursor = Cursors.Hand, UseVisualStyleBackColor = false
             };
             btnNavHelp.Click += (s, e) => ShowAbout();
-            navTip.SetToolTip(btnNavHelp, "Despre: versiunea, autorul, manualul. F1 = manualul, la secțiunea tab-ului deschis. Ctrl+K = caută orice comandă");
+            navTip.SetToolTip(btnNavHelp, Lang.T("About: version, author, manual. F1 = the manual, at the section of the open tab. Ctrl+K = find any command"));
             navRight.Controls.Add(btnNavHelp);
-            Theme.Skip(nav); Theme.NoScale(nav);   // navigarea își ia singură culorile și mărimile
+            Theme.Skip(nav); Theme.NoScale(nav);   // the navigation takes its own colours and sizes
             ApplyNavTheme();
 
-            // antetul TabControl-ului devine 1 pixel: navigarea de mai sus îl înlocuiește
+            // the TabControl header becomes 1 pixel: the navigation above replaces it
             tabs.Appearance = TabAppearance.FlatButtons;
             tabs.SizeMode = TabSizeMode.Fixed;
             tabs.ItemSize = new Size(0, 1);
             tabs.SelectedIndexChanged += (s, e) => SyncNav();
-            // tab-ul salvat se alege înainte ca fereastra să existe, când TabControl nu anunță schimbarea:
-            // la afișare, navigarea și bara de sus se potrivesc cu tab-ul deschis
+            // the saved tab is selected before the window exists, when TabControl does not announce the change:
+            // when shown, the navigation and the top bar are matched to the open tab
             Shown += (s, e) => { SyncNav(); UpdateConnBarMode(); RestoreDetached(); };
             body.Controls.Add(nav, 0, 0);
             body.Controls.Add(tabs, 0, 1);
@@ -134,7 +134,7 @@ namespace ModbusScanner
             {
                 if (idx >= tabs.TabPages.Count) continue;
                 var b = new NavButton { Text = NavNames[idx], Tag = idx, Glyph = NavGlyphs[idx], BadgeRoom = NavBadgeRoom[idx] };
-                // lățimea se socotește pe textul îngroșat și cu loc pentru semn: nimic nu se mută când se schimbă ceva
+                // the width is computed for bold text and with room for the mark: nothing moves when something changes
                 b.Size = new Size(b.MeasureWidth(bold), h);
                 b.CheckedChanged += (s, e) =>
                 {
@@ -150,7 +150,7 @@ namespace ModbusScanner
                 navButtons.Add(b);
                 box.Controls.Add(b);
             }
-            // chenarul grupului (albastru și dublu la grupul tab-ului deschis) și linia dintre nume și tab-uri
+            // the group border (blue and double for the group of the open tab) and the line between name and tabs
             box.Paint += (s, e) =>
             {
                 var p = (Control)s;
@@ -166,14 +166,14 @@ namespace ModbusScanner
             return box;
         }
 
-        // lățimile tab-urilor din nou (alt font, pictogramele apărute după pornire)
+        // the tab widths again (another font, icons that appeared after start)
         internal void RemeasureNav()
         {
             var bold = new Font(Font, FontStyle.Bold);
             foreach (NavButton b in navButtons) b.Width = b.MeasureWidth(bold);
         }
 
-        // culorile navigării pentru tema de acum
+        // navigation colours for the current theme
         void ApplyNavTheme()
         {
             foreach (var bx in navBoxes) bx.BackColor = Theme.Work;
@@ -191,8 +191,8 @@ namespace ModbusScanner
         string NavTipText(int idx, string activity)
         {
             int g = NavGroupOf(idx);
-            string t = NavGroupNames[g] + " › " + tabs.TabPages[idx].Text + (activity != null ? "\n" + activity : "") + "\n(Ctrl+Tab = tabul următor";
-            if (idx > 0) t += "; click dreapta = fereastră separată";
+            string t = NavGroupNames[g] + " › " + tabs.TabPages[idx].Text + (activity != null ? "\n" + activity : "") + Lang.T("\n(Ctrl+") + (NavOrder().IndexOf(idx) + 1) + Lang.T(" = this tab, Ctrl+Tab = the next one");
+            if (idx > 0) t += Lang.T("; right-click = separate window");
             return t + ")";
         }
 
@@ -208,11 +208,20 @@ namespace ModbusScanner
             return null;
         }
 
-        // Ctrl+Tab / Ctrl+Shift+Tab: în ordinea din navigare
-        void NavStep(int dir)
+        // Ctrl+Tab / Ctrl+Shift+Tab: in navigation order
+        List<int> NavOrder()
         {
             var order = new List<int>();
             foreach (var g in NavGroupTabs) foreach (int i in g) if (i < tabs.TabPages.Count) order.Add(i);
+            return order;
+        }
+
+        // Ctrl+1…9: the n-th tab, in the same order
+        bool NavTo(int n) { var o = NavOrder(); if (n >= o.Count) return false; tabs.SelectedIndex = o[n]; return true; }
+
+        void NavStep(int dir)
+        {
+            var order = NavOrder();
             if (order.Count == 0) return;
             int k = order.IndexOf(tabs.SelectedIndex);
             k = k < 0 ? 0 : (k + dir + order.Count) % order.Count;
@@ -235,7 +244,7 @@ namespace ModbusScanner
             foreach (var bx in navBoxes) bx.Invalidate();
         }
 
-        // ---------- starea conexiunii principale, în dreapta navigării ----------
+        // ---------- state of the main connection, right of the navigation ----------
 
         void UpdateNavStatus()
         {
@@ -247,12 +256,12 @@ namespace ModbusScanner
                 lblNavStatus.Text = txt;
                 int w = Math.Min(Theme.S(340), Math.Max(Theme.S(140), TextRenderer.MeasureText(txt, lblNavStatus.Font).Width + Theme.S(22)));
                 if (lblNavStatus.Width != w) lblNavStatus.Width = w;
-                navTip.SetToolTip(lblNavStatus, (Connected ? lblConn.Text : txt) + "\nConexiunea principală (cea de la Citire / scriere). Click: mergi la Citire / scriere.");
+                navTip.SetToolTip(lblNavStatus, (Connected ? lblConn.Text : txt) + Lang.T("\nThe main connection (the one in Read / write). Click: go to Read / write."));
             }
             if (lblNavStatus.ForeColor != col) lblNavStatus.ForeColor = col;
         }
 
-        // scurt, ca să încapă lângă tab-uri: „● 192.168.5.143:502 · 12 / 12 OK · 38 ms”, „○ COM5 19200 8E1 · citirea oprită”
+        // short, to fit next to the tabs: “● 192.168.1.10:502 · 12 / 12 OK · 38 ms”, “○ COM5 19200 8E1 · reading stopped”
         string NavStatusText(out Color col)
         {
             if (ReadOnlyMode) return "🔒 " + NavStatusCore(out col);
@@ -261,52 +270,52 @@ namespace ModbusScanner
 
         string NavStatusCore(out Color col)
         {
-            if (!Connected) { col = Ui.Muted; return "○ Neconectat"; }
+            if (!Connected) { col = Ui.Muted; return Lang.T("○ Not connected"); }
             col = lblConn.ForeColor;
             string where = connDescription.StartsWith("TCP ") ? connDescription.Substring(4) : connDescription;
-            // nu lblLinkStats.Visible: pe Terminal / Slave bara principală e ascunsă și eticheta ar spune „invizibil”
+            // not lblLinkStats.Visible: on Terminal / Slave the main bar is hidden and the label would say “invisible”
             bool stats = lblLinkStats != null && (poller.Running || poller.Busy) && poller.Cycles > 0 && lblLinkStats.Text.Length > 0;
             string what;
             switch (link)
             {
-                case Link.Lost: return "⚠ " + where + " · legătura pierdută";
-                case Link.Silent: what = "niciun răspuns"; break;
+                case Link.Lost: return "⚠ " + where + Lang.T(" · link lost");
+                case Link.Silent: what = Lang.T("no response##2"); break;
                 case Link.Talking: what = null; break;
-                default: what = poller.Running ? "aștept răspuns" : null; break;
+                default: what = poller.Running ? Lang.T("waiting for a response") : null; break;
             }
             string sym = link == Link.Talking || link == Link.Silent ? "●" : "○";
-            string tail = stats ? lblLinkStats.Text.TrimStart('●', ' ') : what ?? (poller.Running ? "" : "citirea oprită");
+            string tail = stats ? lblLinkStats.Text.TrimStart('●', ' ') : what ?? (poller.Running ? "" : Lang.T("reading stopped"));
             if (stats && lblLinkStats.ForeColor != Ui.Ok && col == Ui.Ok) col = lblLinkStats.ForeColor;
             if (what != null && stats) tail = what + "  ·  " + tail;
             return sym + " " + where + (tail.Length > 0 ? "  ·  " + tail : "");
         }
 
-        // ---------- semne de activitate pe tab-uri ----------
+        // ---------- activity marks on tabs ----------
 
         void UpdateNavBadges()
         {
             if (navButtons.Count == 0) return;
-            // Citire / scriere: câte rânduri nu răspund, cât merge citirea
+            // Read / write: how many rows do not respond, while reading
             int errs = 0;
             if (poller.Running) lock (tagsLock) foreach (var t in tags) if (t.Error && !t.Paused) errs++;
             if (poller.Running && errs == 0 && limitsOut > 0)
-                SetNavBadge(0, limitsOut.ToString(CultureInfo.InvariantCulture), BadgeLimit, Ui.Count(limitsOut, "valoare în afara pragurilor", "valori în afara pragurilor"));
+                SetNavBadge(0, limitsOut.ToString(CultureInfo.InvariantCulture), BadgeLimit, Ui.Count(limitsOut, Lang.T("value outside the limits"), Lang.T("values outside the limits")));
             else SetNavBadge(0, errs > 0 ? errs.ToString(CultureInfo.InvariantCulture) : null, BadgeRed,
-                errs > 0 ? Ui.Count(errs, "rând nu răspunde", "rânduri nu răspund") : null);
-            // Grafic: logarea în fișier merge
-            SetNavBadge(1, logWriter != null ? "" : null, BadgeRed, logWriter != null ? "Logarea în fișier merge" : null);
-            // Dispozitive / Registre: căutare în curs, cu procentul
-            SetNavBadge(2, scanning ? Percent(pbScan) : null, BadgeAmber, scanning ? "Căutare în curs: " + Percent(pbScan) : null);
-            SetNavBadge(3, scan != null ? Percent(pbRs) : null, BadgeAmber, scan != null ? "Căutare registre în curs: " + Percent(pbRs) : null);
-            // Terminal: legătura lui e deschisă
-            SetNavBadge(5, termLink != null ? "" : null, BadgeGreen, termLink != null ? "Terminalul e conectat" : null);
-            // Slave: pornit, cu numărul de mastere conectate (pe TCP)
+                errs > 0 ? Ui.Count(errs, Lang.T("row does not respond"), Lang.T("rows do not respond")) : null);
+            // Chart: file logging is running
+            SetNavBadge(1, logWriter != null ? "" : null, BadgeRed, logWriter != null ? Lang.T("File logging is running") : null);
+            // Devices / Registers: search in progress, with its percent
+            SetNavBadge(2, scanning ? Percent(pbScan) : null, BadgeAmber, scanning ? Lang.T("Search in progress: ") + Percent(pbScan) : null);
+            SetNavBadge(3, scan != null ? Percent(pbRs) : null, BadgeAmber, scan != null ? Lang.T("Register search in progress: ") + Percent(pbRs) : null);
+            // Terminal: its connection is open
+            SetNavBadge(5, termLink != null ? "" : null, BadgeGreen, termLink != null ? Lang.T("The Terminal is connected") : null);
+            // Slave: started, with the number of connected masters (on TCP)
             string sb = null, st = null;
             if (slave != null)
             {
                 int n = slave.ClientCount;
                 sb = n > 0 ? n.ToString(CultureInfo.InvariantCulture) : "";
-                st = "Slave pornit" + (n > 0 ? " · " + Ui.Count(n, "master conectat", "mastere conectate") : "");
+                st = Lang.T("Slave started") + (n > 0 ? " · " + Ui.Count(n, Lang.T("master connected"), Lang.T("masters connected")) : "");
             }
             SetNavBadge(6, sb, BadgeGreen, st);
         }
@@ -326,7 +335,7 @@ namespace ModbusScanner
             navTip.SetToolTip(b, NavTipText(idx, activity));
         }
 
-        // ---------- tab-uri în fereastră separată ----------
+        // ---------- tabs in a separate window ----------
 
         readonly Dictionary<int, Form> detachedForms = new Dictionary<int, Form>();
         readonly Dictionary<int, Rectangle> detachBounds = new Dictionary<int, Rectangle>();
@@ -339,13 +348,13 @@ namespace ModbusScanner
         {
             int idx = (int)b.Tag;
             var m = new ContextMenuStrip();
-            if (idx == 0) m.Items.Add(new ToolStripMenuItem("Citire / scriere rămâne în fereastra principală") { Enabled = false });
+            if (idx == 0) m.Items.Add(new ToolStripMenuItem(Lang.T("Read / write stays in the main window")) { Enabled = false });
             else if (IsDetached(idx))
             {
-                m.Items.Add("Arată fereastra „" + NavNames[idx] + "”", null, (s, e) => ShowDetached(idx));
-                m.Items.Add("Adu înapoi în fereastra principală", null, (s, e) => detachedForms[idx].Close());
+                m.Items.Add(Lang.T("Show the window “") + NavNames[idx] + "”", null, (s, e) => ShowDetached(idx));
+                m.Items.Add(Lang.T("Bring back to the main window"), null, (s, e) => detachedForms[idx].Close());
             }
-            else m.Items.Add("Deschide „" + NavNames[idx] + "” în fereastră separată", null, (s, e) => DetachTab(idx));
+            else m.Items.Add(Lang.T("Open “") + NavNames[idx] + Lang.T("” in a separate window"), null, (s, e) => DetachTab(idx));
             m.Closed += (s, e) => BeginInvoke((Action)(() => m.Dispose()));
             m.Show(b, at);
         }
@@ -389,7 +398,7 @@ namespace ModbusScanner
             page.SuspendLayout(); content.SuspendLayout();
             foreach (var c in moved) content.Controls.Add(c);
             f.Controls.Add(content);
-            // Terminal / Slave: bara lor de conexiune pleacă împreună cu tab-ul, sus în fereastra nouă
+            // Terminal / Slave: their connection bar leaves together with the tab, on top in the new window
             var row = ConnRowOf(idx);
             if (row != null)
             {
@@ -409,7 +418,7 @@ namespace ModbusScanner
             var nb = NavButtonFor(idx); if (nb != null) nb.Detached = true;
             UpdateConnBarMode();
             f.Show();
-            Notify("„" + NavNames[idx] + "” e acum într-o fereastră separată. Închide fereastra ca să-l aduci înapoi.", Lv.Info, false);
+            Notify(Lang.T("“") + NavNames[idx] + Lang.T("” is now in a separate window. Close the window to bring it back."), Lv.Info, false);
             return f;
         }
 
@@ -417,12 +426,12 @@ namespace ModbusScanner
         {
             var p = new Panel { Dock = DockStyle.Fill, BackColor = SystemColors.Window };
             var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
-            col.Controls.Add(new Label { Text = "„" + NavNames[idx] + "” e într-o fereastră separată.", AutoSize = true, Font = new Font(Font.FontFamily, 11f, FontStyle.Bold), ForeColor = NavGroupText, Margin = new Padding(0, 0, 0, 6) });
-            col.Controls.Add(new Label { Text = "O poți muta pe alt monitor. Când o închizi, tab-ul revine aici.", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 10) });
+            col.Controls.Add(new Label { Text = Lang.T("“") + NavNames[idx] + Lang.T("” is in a separate window."), AutoSize = true, Font = new Font(Font.FontFamily, 11f, FontStyle.Bold), ForeColor = NavGroupText, Margin = new Padding(0, 0, 0, 6) });
+            col.Controls.Add(new Label { Text = Lang.T("You can move it to another monitor. When you close it, the tab comes back here."), AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 10) });
             var btns = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            var bShow = new Button { Text = "Arată fereastra", AutoSize = true };
+            var bShow = new Button { Text = Lang.T("Show the window"), AutoSize = true };
             bShow.Click += (s, e) => ShowDetached(idx);
-            var bBack = new Button { Text = "Adu înapoi aici", AutoSize = true };
+            var bBack = new Button { Text = Lang.T("Bring it back here"), AutoSize = true };
             bBack.Click += (s, e) => { Form f; if (detachedForms.TryGetValue(idx, out f)) f.Close(); };
             btns.Controls.Add(bShow); btns.Controls.Add(bBack);
             col.Controls.Add(btns);
@@ -459,7 +468,7 @@ namespace ModbusScanner
             UpdateConnBarMode();
         }
 
-        // la închiderea programului: setările s-au salvat deja (cu lista ferestrelor), închidem ferestrele separate
+        // when the application closes: the settings are already saved (with the window list), the separate windows are closed
         void CloseDetachedWindows()
         {
             foreach (var f in new List<Form>(detachedForms.Values)) try { f.Close(); } catch { }
@@ -501,7 +510,7 @@ namespace ModbusScanner
         }
     }
 
-    // Starea conexiunii principale, în dreapta navigării: chenar subțire și text pe mijloc, pe verticală
+    // State of the main connection, right of the navigation: thin border and vertically centred text
     class NavPill : Control
     {
         public Color Line = Color.Gray;
@@ -526,13 +535,13 @@ namespace ModbusScanner
         }
     }
 
-    // Un tab din bara de navigare: pictogramă, nume și, în dreapta, semnul de activitate (punct sau pastilă cu text).
-    // Desenat de mână, ca să arate la fel peste tot și să nu își schimbe lățimea.
+    // A tab in the navigation bar: icon, name and, on the right, the activity mark (dot or pill with text).
+    // Drawn by hand, to look the same everywhere and keep its width.
     class NavButton : RadioButton
     {
         public char Glyph;
         public int BadgeRoom;
-        public string Badge;               // null = nimic; "" = punct; altfel text în pastilă (3, 45%)
+        public string Badge;               // null = nothing; "" = dot; otherwise text in a pill (3, 45%)
         public Color BadgeColor = Color.Empty;
         bool detached, hot;
         Image icoNormal, icoSel;
@@ -579,7 +588,7 @@ namespace ModbusScanner
             int left = PadX, right = Width - PadX - room;
             int tw = TextRenderer.MeasureText(Text, Font).Width;
             int cw = tw + (HasIcon ? IconPx + IconGap : 0);
-            // 1.17.1: același loc cu și fără semn, ca numele să nu sară când apare sau dispare un număr
+            // 1.17.1: the same place with and without the mark, so the name does not jump when a number appears or disappears
             int x = Math.Max(left, Math.Min((Width - cw) / 2, Width - PadX / 2 - room - Theme.S(2) - cw));
             if (HasIcon)
             {
@@ -589,7 +598,7 @@ namespace ModbusScanner
             }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, Math.Max(1, Width - x), Height), fore, back,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-            int zx = Width - PadX / 2 - room;   // zona semnului
+            int zx = Width - PadX / 2 - room;   // the area of the mark
             if (Badge != null) DrawBadge(g, new Rectangle(zx, 0, room, Height));
             else if (detached) TextRenderer.DrawText(g, "↗", Font, new Rectangle(zx, 0, room, Height), fore, back, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, new Rectangle(2, 2, Width - 4, Height - 4), fore, back);
@@ -599,7 +608,7 @@ namespace ModbusScanner
         {
             var old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            // pe tab-ul ales (cyan), un semn tot cyan s-ar pierde: îl facem negru
+            // on the selected tab (cyan) a cyan mark would get lost: made black
             var fill = Checked && BadgeColor.ToArgb() == SelBack.ToArgb() ? Theme.BrandBlack : BadgeColor;
             var ink = fill.GetBrightness() > 0.4f && fill.ToArgb() != Theme.BrandRed.ToArgb() ? Color.Black : Color.White;
             using (var br = new SolidBrush(fill))

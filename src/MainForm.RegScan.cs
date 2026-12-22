@@ -48,15 +48,15 @@ namespace ModbusScanner
 
         TabPage BuildRegScanTab()
         {
-            var page = new TabPage("Căutare registre") { Padding = new Padding(6), UseVisualStyleBackColor = true };
+            var page = new TabPage(Lang.T("Find registers")) { Padding = new Padding(6), UseVisualStyleBackColor = true };
             var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 356));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(t);
 
-            // ---- stanga: parametri ----
+            // ---- left: parameters ----
             var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 8, 0) };
-            left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // 1.17.1: conținutul nu mai iese din panou
+            left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // 1.17.1: the content no longer sticks out of the panel
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -71,7 +71,7 @@ namespace ModbusScanner
             tbRsTo = new TextBox { Width = 80, Text = "9999" };
             nRsBlock = new NumericUpDown { Minimum = 1, Maximum = 2000, Value = 100, Width = 60 };
             cbRsMode = Ui.Combo(190);
-            cbRsMode.Items.Add("Complet (fiecare adresă)"); cbRsMode.Items.Add("Rapid (eșantionare)");
+            cbRsMode.Items.Add(Lang.T("Every address")); cbRsMode.Items.Add(Lang.T("Fast (sampling)"));
             cbRsMode.SelectedIndex = 0;
             nRsStep = new NumericUpDown { Minimum = 2, Maximum = 1000, Value = 16, Width = 60, Enabled = false };
             cbRsMode.SelectedIndexChanged += (s, e) => nRsStep.Enabled = cbRsMode.SelectedIndex == 1;
@@ -79,37 +79,37 @@ namespace ModbusScanner
             nRsDelay = new NumericUpDown { Minimum = 0, Maximum = 5000, Value = 0, Width = 60 };
             nRsMaxTo = new NumericUpDown { Minimum = 1, Maximum = 10000, Value = 20, Width = 60 };
             Ui.Row(f, "Slave ID:", nRsSlave);
-            Ui.Row(f, "Zonă:", cbRsArea);
-            Ui.Row(f, "De la adresa:", tbRsFrom);
-            Ui.Row(f, "Până la adresa:", tbRsTo);
-            Ui.Row(f, "Bloc (max/cerere):", nRsBlock);
-            Ui.Row(f, "Mod:", cbRsMode);
-            Ui.Row(f, "Pas eșantionare:", nRsStep);
-            Ui.Row(f, "Reîncercări:", nRsRetries);
-            Ui.Row(f, "Pauză între cereri ms:", nRsDelay);
-            Ui.Row(f, "Stop după timeout-uri:", nRsMaxTo);
+            Ui.Row(f, Lang.T("Area:"), cbRsArea);
+            Ui.Row(f, Lang.T("From address:"), tbRsFrom);
+            Ui.Row(f, Lang.T("To address:"), tbRsTo);
+            Ui.Row(f, Lang.T("Block (max/request):"), nRsBlock);
+            Ui.Row(f, Lang.T("Mode:"), cbRsMode);
+            Ui.Row(f, Lang.T("Sampling step:"), nRsStep);
+            Ui.Row(f, Lang.T("Retries:"), nRsRetries);
+            Ui.Row(f, Lang.T("Request pause ms:"), nRsDelay);
+            Ui.Row(f, Lang.T("Stop after timeouts:"), nRsMaxTo);
             var tip = new ToolTip();
-            tip.SetToolTip(cbRsMode, "Complet: găsește orice adresă, dar pe zone goale mari face câte o cerere pe adresă.\nRapid: verifică o adresă din N și cercetează complet doar în jurul celor găsite.\nPoate rata zone mai scurte decât pasul.");
-            tip.SetToolTip(nRsBlock, "Câte adrese cere o dată. Unele dispozitive acceptă mai puțin de 125 – dacă primești doar excepții, micșorează.");
-            tip.SetToolTip(nRsMaxTo, "Unele dispozitive nu răspund deloc la adrese inexistente. Mărește valoarea pentru ele.");
+            tip.SetToolTip(cbRsMode, Lang.T("Every address: finds them all, but on large empty areas it makes one request per address.\nFast: checks one address in N and searches fully only around those found.\nIt may miss areas shorter than the step."));
+            tip.SetToolTip(nRsBlock, Lang.T("How many addresses to request at once. Some devices accept fewer than 125 – if you only get exceptions, lower it."));
+            tip.SetToolTip(nRsMaxTo, Lang.T("Some devices do not answer at all for addresses that do not exist. Raise the value for them."));
 
             var bf = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 8, 0, 0) };
-            btnRsStart = new Button { Text = "🔍  Caută registre", AutoSize = true };
+            btnRsStart = new Button { Text = Lang.T("🔍  Find registers"), AutoSize = true };
             btnRsStart.Click += (s, e) => { if (scan != null) scan.Stop = true; else StartRegScan(false); };
-            btnRsRefresh = new Button { Text = "Recitește valorile", AutoSize = true, Enabled = false };
+            btnRsRefresh = new Button { Text = Lang.T("Reread values"), AutoSize = true, Enabled = false };
             btnRsRefresh.Click += (s, e) => StartRegScan(true);
             bf.Controls.Add(btnRsStart); bf.Controls.Add(btnRsRefresh);
             f.Controls.Add(bf); f.SetColumnSpan(bf, 2);
             pbRs = new ProgressBar { Width = 330, Height = 16, Margin = new Padding(0, 6, 0, 0) };
             f.Controls.Add(pbRs); f.SetColumnSpan(pbRs, 2);
-            lblRs = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(335, 0), Text = "Folosește conexiunea de sus (trebuie să fii conectat)." };
+            lblRs = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(335, 0), Text = Lang.T("Uses the connection above (you must be connected).") };
             f.Controls.Add(lblRs); f.SetColumnSpan(lblRs, 2);
             left.Controls.Add(f, 0, 0);
-            left.Controls.Add(new Label { Text = "Zone găsite:", AutoSize = true, Margin = new Padding(3, 8, 3, 2) }, 0, 1);
+            left.Controls.Add(new Label { Text = Lang.T("Areas found:"), AutoSize = true, Margin = new Padding(3, 8, 3, 2) }, 0, 1);
             tbRsRanges = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 9.5f) };
             left.Controls.Add(tbRsRanges, 0, 2);
 
-            // ---- dreapta: rezultate ----
+            // ---- right: results ----
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -119,7 +119,7 @@ namespace ModbusScanner
             t.Controls.Add(right, 1, 0);
 
             pRsCols = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
-            pRsCols.Controls.Add(new Label { Text = "Coloane:", AutoSize = true, Margin = new Padding(0, 4, 4, 0) });
+            pRsCols.Controls.Add(new Label { Text = Lang.T("Columns:"), AutoSize = true, Margin = new Padding(0, 4, 4, 0) });
             foreach (var c in rsCols)
             {
                 var col = c;
@@ -127,7 +127,7 @@ namespace ModbusScanner
                 cb.CheckedChanged += (s, e) => { col.On = cb.Checked; ApplyRsColumns(); };
                 pRsCols.Controls.Add(cb);
             }
-            chkRsNonZero = new CheckBox { Text = "Doar valori ≠ 0", AutoSize = true, Margin = new Padding(14, 3, 3, 0) };
+            chkRsNonZero = new CheckBox { Text = Lang.T("Only values ≠ 0"), AutoSize = true, Margin = new Padding(14, 3, 3, 0) };
             chkRsNonZero.CheckedChanged += (s, e) => RebuildRsRows(true);
             pRsCols.Controls.Add(chkRsNonZero);
             right.Controls.Add(pRsCols, 0, 0);
@@ -142,17 +142,17 @@ namespace ModbusScanner
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect, ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableAlwaysIncludeHeaderText
             };
             gridRs.DefaultCellStyle.Font = new Font("Consolas", 10f);
-            gridRs.Columns.Add("a", "Adresă"); gridRs.Columns[0].Width = 70;
+            gridRs.Columns.Add("a", Lang.T("Address")); gridRs.Columns[0].Width = 70;
             gridRs.Columns.Add("m", "Modicon"); gridRs.Columns[1].Width = 75;
             foreach (var c in rsCols) { gridRs.Columns.Add(c.Key, c.Title); gridRs.Columns[gridRs.Columns.Count - 1].Width = c.Key == "bin" ? 150 : c.Key.StartsWith("f", StringComparison.Ordinal) ? 115 : 85; }
             foreach (DataGridViewColumn c in gridRs.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
             gridRs.CellValueNeeded += RsCellValue;
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Copiază rândurile selectate", null, (s, e) => CopyGrid(gridRs, false));
-            menu.Items.Add("Copiază tot", null, (s, e) => CopyGrid(gridRs, true));
-            menu.Items.Add("Trimite HEX-ul selecției la Convertor", null, (s, e) => RsToHex());
+            menu.Items.Add(Lang.T("Copy the selected rows"), null, (s, e) => CopyGrid(gridRs, false));
+            menu.Items.Add(Lang.T("Copy all"), null, (s, e) => CopyGrid(gridRs, true));
+            menu.Items.Add(Lang.T("Send the selection's HEX to the converter"), null, (s, e) => RsToHex());
             gridRs.ContextMenuStrip = menu;
-            foreach (DataGridViewColumn c in gridRs.Columns) { c.MinimumWidth = c.Width; c.FillWeight = c.Width; c.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; }   // 1.18: umple lățimea
+            foreach (DataGridViewColumn c in gridRs.Columns) { c.MinimumWidth = c.Width; c.FillWeight = c.Width; c.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; }   // 1.18: fills the width
             right.Controls.Add(gridRs, 0, 2);
 
             var bottom = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 0) };
@@ -165,12 +165,12 @@ namespace ModbusScanner
             cbRsAddOrder.SelectedIndex = 1;
             Ui.FillOrders(cbRsAddOrder, Ui.Get<DataType>(cbRsAddType));
             cbRsAddType.SelectedIndexChanged += (s, e) => Ui.FillOrders(cbRsAddOrder, Ui.Get<DataType>(cbRsAddType));
-            var bAdd = new Button { Text = "Adaugă selecția în Citire / scriere", AutoSize = true };
+            var bAdd = new Button { Text = Lang.T("Add the selection to Read / write"), AutoSize = true };
             bAdd.Click += (s, e) => RsAddToList();
             var bCsv = new Button { Text = "Export CSV…", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             bCsv.Click += (s, e) => RsExport();
             lblRsRows = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(12, 7, 0, 0) };
-            bottom.Controls.Add(Lbl("ca")); bottom.Controls.Add(cbRsAddType); bottom.Controls.Add(Lbl("ordine")); bottom.Controls.Add(cbRsAddOrder);
+            bottom.Controls.Add(Lbl(Lang.T("as"))); bottom.Controls.Add(cbRsAddType); bottom.Controls.Add(Lbl(Lang.T("order"))); bottom.Controls.Add(cbRsAddOrder);
             bottom.Controls.Add(bAdd); bottom.Controls.Add(bCsv); bottom.Controls.Add(lblRsRows);
             right.Controls.Add(bottom, 0, 3);
 
@@ -188,7 +188,7 @@ namespace ModbusScanner
             {
                 var col = gridRs.Columns[RsFixedCols + i];
                 col.Visible = bit ? i == 1 : rsCols[i].On;
-                col.HeaderText = bit && i == 1 ? "Valoare" : rsCols[i].Title;
+                col.HeaderText = bit && i == 1 ? Lang.T("Value") : rsCols[i].Title;
             }
             pRsCols.Enabled = !bit;
             gridRs.Invalidate();
@@ -196,10 +196,10 @@ namespace ModbusScanner
 
         void StartRegScan(bool refresh)
         {
-            if (client == null) { lblRs.Text = "Conectează-te întâi (bara Conexiune de sus)."; lblRs.ForeColor = Ui.Err; return; }
+            if (client == null) { lblRs.Text = Lang.T("Connect first (the Connection bar above)."); lblRs.ForeColor = Ui.Err; return; }
             int from, to;
-            if (!Ui.ParseAddr(tbRsFrom.Text, out from) || !Ui.ParseAddr(tbRsTo.Text, out to)) { lblRs.Text = "„De la” și „Până la”: adrese 0…65535 (sau hex 0x…)."; lblRs.ForeColor = Ui.Err; return; }
-            if (to < from) { lblRs.Text = "„Până la” e mai mic decât „De la”."; lblRs.ForeColor = Ui.Err; return; }
+            if (!Ui.ParseAddr(tbRsFrom.Text, out from) || !Ui.ParseAddr(tbRsTo.Text, out to)) { lblRs.Text = Lang.T("“From” and “To”: addresses 0…65535 (or hex 0x…)."); lblRs.ForeColor = Ui.Err; return; }
+            if (to < from) { lblRs.Text = Lang.T("“To” is smaller than “From”."); lblRs.ForeColor = Ui.Err; return; }
             List<KeyValuePair<int, int>> ranges = null;
             if (refresh)
             {
@@ -207,7 +207,7 @@ namespace ModbusScanner
                 ranges = RangesOf(rsArea);
             }
             if (poller.Running)
-                lblRs.Text = "Atenție: citirea ciclică merge în paralel și încetinește căutarea.";
+                lblRs.Text = Lang.T("Note: cyclic reading runs in parallel and slows down the search.");
             var sc = new RegScanner
             {
                 Client = client, Slave = (byte)nRsSlave.Value, Area = refresh ? rsArea : Ui.Get<Area>(cbRsArea), From = from, To = to,
@@ -224,7 +224,7 @@ namespace ModbusScanner
             }
             scan = sc;
             rsLastCount = -1;
-            btnRsStart.Text = "■  Oprește";
+            btnRsStart.Text = Lang.T("■  Stop");
             btnRsRefresh.Enabled = false;
             lblRs.ForeColor = Ui.Muted;
             var th = new Thread(() =>
@@ -232,7 +232,7 @@ namespace ModbusScanner
                 if (ranges == null) sc.Run();
                 else
                 {
-                    // recitire: doar zonele gasite
+                    // reread: only the areas found
                     sc.SampleStep = 1;
                     long tot = 0; foreach (var r in ranges) tot += r.Value - r.Key + 1;
                     sc.Total = tot;
@@ -253,7 +253,7 @@ namespace ModbusScanner
                             Interlocked.Add(ref sc.Done, r.Value - r.Key + 1);
                             if (one.Aborted && !sc.Stop) { sc.Result = one.Result; sc.Aborted = true; break; }
                         }
-                        if (sc.Result == null) sc.Result = sc.Stop ? "Oprit." : "Valori recitite.";
+                        if (sc.Result == null) sc.Result = sc.Stop ? Lang.T("Stopped.") : Lang.T("Values reread.");
                     }
                     catch (Exception ex) { sc.Result = ex.Message; sc.Aborted = true; }
                 }
@@ -285,7 +285,7 @@ namespace ModbusScanner
             pbRs.Value = (int)Math.Min(pbRs.Maximum, sc.Done);
             int found;
             lock (sc.Sync) found = AreaInfo.IsBit(sc.Area) ? sc.Bits.Count : sc.Regs.Count;
-            lblRs.Text = "Caut " + sc.Current + "  •  găsite: " + found + "  •  cereri: " + sc.Requests;
+            lblRs.Text = Lang.T("Searching ") + sc.Current + Lang.T("  •  found: ") + found + Lang.T("  •  requests: ") + sc.Requests;
             if (found != rsLastCount) { rsLastCount = found; CopyFromScan(sc); RebuildRsRows(false); }
         }
 
@@ -302,7 +302,7 @@ namespace ModbusScanner
         {
             CopyFromScan(sc);
             scan = null; rsMap.End(); rsMap.Step();
-            btnRsStart.Text = "🔍  Caută registre";
+            btnRsStart.Text = Lang.T("🔍  Find registers");
             pbRs.Value = pbRs.Maximum;
             RebuildRsRows(true);
             var ranges = RangesOf(rsArea);
@@ -314,13 +314,13 @@ namespace ModbusScanner
                 sb.Append(r.Key == r.Value ? r.Key.ToString(CultureInfo.InvariantCulture) : r.Key + " – " + r.Value).Append("  (").Append(n).Append(")   ")
                   .Append(MbDecoder.Modicon((byte)rsArea, r.Key)).Append("\r\n");
             }
-            if (sc.NoAnswer.Count > 0) sb.Append("\r\nFără răspuns (timeout) la ").Append(sc.NoAnswer.Count).Append(" adrese.\r\n");
-            tbRsRanges.Text = sb.Length > 0 ? pre + ":\r\n" + sb : "Nu s-a găsit nicio adresă în interval.";
+            if (sc.NoAnswer.Count > 0) sb.Append(Lang.T("\r\nNo response (timeout) at ")).Append(sc.NoAnswer.Count).Append(Lang.T(" addresses.\r\n"));
+            tbRsRanges.Text = sb.Length > 0 ? pre + ":\r\n" + sb : Lang.T("No address was found in the range.");
             btnRsRefresh.Enabled = rsAddrs.Length > 0 || rsRegs.Count > 0 || rsBits.Count > 0;
             int found = AreaInfo.IsBit(rsArea) ? rsBits.Count : rsRegs.Count;
-            lblRs.Text = sc.Result + "  " + found + (found == 1 ? " adresă" : " adrese") + " în " + ranges.Count + (ranges.Count == 1 ? " zonă" : " zone") + ", " + sc.Requests + " cereri.";
-            lblRs.ForeColor = sc.Aborted && sc.Result != "Oprit." ? Ui.Err : Ui.Ok;
-            Notify("Căutare registre: " + lblRs.Text, sc.Aborted && sc.Result != "Oprit." ? Lv.Warn : Lv.Ok);
+            lblRs.Text = sc.Result + "  " + found + (found == 1 ? Lang.T(" address") : Lang.T(" addresses")) + Lang.T(" in ") + ranges.Count + (ranges.Count == 1 ? Lang.T(" area") : Lang.T(" areas")) + ", " + sc.Requests + Lang.T(" requests.");
+            lblRs.ForeColor = sc.Aborted && sc.Result != Lang.T("Stopped.") ? Ui.Err : Ui.Ok;
+            Notify(Lang.T("Find registers: ") + lblRs.Text, sc.Aborted && sc.Result != Lang.T("Stopped.") ? Lv.Warn : Lv.Ok);
         }
 
         void RebuildRsRows(bool force)
@@ -334,7 +334,7 @@ namespace ModbusScanner
             gridRs.RowCount = 0;
             gridRs.RowCount = rsAddrs.Length;
             gridRs.Invalidate();
-            lblRsRows.Text = rsAddrs.Length + " rânduri";
+            lblRsRows.Text = rsAddrs.Length + Lang.T(" rows");
         }
 
         void RsCellValue(object sender, DataGridViewCellValueEventArgs e)
@@ -376,7 +376,7 @@ namespace ModbusScanner
         void RsAddToList()
         {
             var sel = RsSelected();
-            if (sel.Count == 0) { lblRs.Text = "Selectează rânduri în tabel (Shift/Ctrl + click)."; lblRs.ForeColor = Ui.Err; return; }
+            if (sel.Count == 0) { lblRs.Text = Lang.T("Select rows in the table (Shift/Ctrl + click)."); lblRs.ForeColor = Ui.Err; return; }
             bool bit = AreaInfo.IsBit(rsArea);
             var type = bit ? DataType.Bool : Ui.Get<DataType>(cbRsAddType);
             var order = Ui.Get<WordOrder>(cbRsAddOrder);
@@ -385,17 +385,17 @@ namespace ModbusScanner
             int nextFree = int.MinValue;
             foreach (int a in sel)
             {
-                if (a < nextFree) continue; // al doilea cuvant al valorii precedente
+                if (a < nextFree) continue; // the second word of the previous value
                 var tg = new Tag { Slave = (byte)scanSlaveOrDefault(), Area = rsArea, Address = a, Type = type, Order = order };
                 tg.Name = tg.AutoName();
                 added.Add(tg);
                 nextFree = a + words;
             }
-            PushUndo("Adaugă " + added.Count + " registre din Căutare registre");
+            PushUndo(Lang.T("Add ") + added.Count + Lang.T(" registers from Find registers"));
             lock (tagsLock) tags.AddRange(added);
             RebuildGrid();
-            lblRs.Text = added.Count + (added.Count == 1 ? " registru adăugat" : " registre adăugate") + " în Citire / scriere.";
-            Notify(lblRs.Text + "  (din Căutare registre)");
+            lblRs.Text = added.Count + (added.Count == 1 ? Lang.T(" register added") : Lang.T(" registers added")) + Lang.T(" to Read / write.");
+            Notify(lblRs.Text + Lang.T("  (from Find registers)"));
             lblRs.ForeColor = Ui.Ok;
         }
 
@@ -413,7 +413,7 @@ namespace ModbusScanner
         void RsExport()
         {
             if (rsAddrs.Length == 0) return;
-            using (var d = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "registre_" + AreaInfo.Short(rsArea).Split(new[] { ' ' })[0] + "_slave" + nRsSlave.Value + ".csv" })
+            using (var d = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = Lang.T("registers_") + AreaInfo.Short(rsArea).Split(new[] { ' ' })[0] + "_slave" + nRsSlave.Value + ".csv" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try
@@ -439,7 +439,7 @@ namespace ModbusScanner
                     }
                     File.WriteAllText(d.FileName, sb.ToString(), new UTF8Encoding(true));
                 }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la salvare", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, Lang.T("Save error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
 
@@ -483,11 +483,11 @@ namespace ModbusScanner
                 chkH16.Checked = v.IndexOf('w') >= 0; chkH64.Checked = v.IndexOf('l') >= 0; chkHText.Checked = v.IndexOf('t') >= 0; chkHFull.Checked = v.IndexOf('p') >= 0;
             }
             if (d.TryGetValue("grid.hidden7", out v)) ApplyHiddenGridColumns(v);
-            else if (d.TryGetValue("grid.hidden6", out v)) ApplyHiddenGridColumns(v + "," + ColBits);   // 1.16: fără coloana Biți
-            else if (d.TryGetValue("grid.hidden5", out v)) ApplyHiddenGridColumns(v + "," + ColLimits + "," + ColSpark + "," + ColGroup + "," + ColBits);   // coloanele noi din 1.13 – 1.16 pornesc ascunse
+            else if (d.TryGetValue("grid.hidden6", out v)) ApplyHiddenGridColumns(v + "," + ColBits);   // 1.16: without the Bits column
+            else if (d.TryGetValue("grid.hidden5", out v)) ApplyHiddenGridColumns(v + "," + ColLimits + "," + ColSpark + "," + ColGroup + "," + ColBits);   // the new columns of 1.13 – 1.16 start hidden
             else if (d.TryGetValue("grid.hidden4", out v))
             {
-                // 1.8.4 – 1.8.5: fără coloana Interval, care pornește ascunsă
+                // 1.8.4 – 1.8.5: without the Interval column, which starts hidden
                 var l = new List<string>();
                 foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { int old; if (int.TryParse(x, out old)) l.Add(ColFromV184(old).ToString(CultureInfo.InvariantCulture)); }
                 l.Add(ColInterval.ToString(CultureInfo.InvariantCulture)); AddNewHidden(l);
@@ -495,7 +495,7 @@ namespace ModbusScanner
             }
             else if (d.TryGetValue("grid.hidden3", out v))
             {
-                // 1.8.0 – 1.8.3: fără coloana Zecimale, care pornește ascunsă
+                // 1.8.0 – 1.8.3: without the Decimals column, which starts hidden
                 var l = new List<string>();
                 foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { int old; if (int.TryParse(x, out old)) l.Add(ColFromV18(old).ToString(CultureInfo.InvariantCulture)); }
                 l.Add(ColDecimals.ToString(CultureInfo.InvariantCulture)); l.Add(ColInterval.ToString(CultureInfo.InvariantCulture)); AddNewHidden(l);
@@ -503,7 +503,7 @@ namespace ModbusScanner
             }
             else if (d.TryGetValue("grid.hidden2", out v))
             {
-                // setări din 1.7 sau mai vechi: alte numere de coloană; coloanele noi (Adresă PLC, Min, Max) pornesc ascunse
+                // settings from 1.7 or older: other column numbers; the new columns (PLC address, Min, Max) start hidden
                 var l = new List<string>();
                 foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 {

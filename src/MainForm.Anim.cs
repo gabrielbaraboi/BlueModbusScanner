@@ -7,15 +7,15 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Animațiile (1.17) – doar unde arată ceva:
-    //  A1  puls la valoarea care s-a schimbat       A2  TX / RX lângă starea conexiunii
-    //  A3  bara ciclului de citire                  A4  grafic care curge lin (ChartPanel)
-    //  A5  rândul confirmă scrierea: verde / roșu   A6  harta ID-urilor (IdMap.cs)
-    // Un singur ceas de 40 ms, pornit numai cât e ceva de mișcat. Se opresc din „Aspect” și singure prin Remote Desktop;
-    // atunci aceleași informații se văd fără mișcare. Nimic de aici nu trimite cereri pe linie.
+    // Animations (1.17) – only where they show something:
+    //  A1  pulse on the value that changed          A2  TX / RX next to the connection state
+    //  A3  reading cycle bar                        A4  smoothly flowing chart (ChartPanel)
+    //  A5  the row confirms the write: green / red  A6  ID map (IdMap.cs)
+    // A single 40 ms timer, running only while something moves. Turned off from “Appearance” and automatically over Remote Desktop;
+    // then the same information is shown without motion. Nothing here sends requests on the line.
     public partial class MainForm
     {
-        internal static bool ForceRemote;   // doar pentru teste
+        internal static bool ForceRemote;   // only for tests
         bool animUser = true;
         bool AnimOn { get { return animUser && !ForceRemote && !SystemInformation.TerminalServerSession; } }
 
@@ -38,10 +38,10 @@ namespace ModbusScanner
             if (!on) { animTimer.Stop(); lock (tagsLock) foreach (var t in tags) t.PulseLive = false; }
             chart.Smooth = false;
             grid.Invalidate();
-            if (on && SystemInformation.TerminalServerSession) Notify("Prin Remote Desktop animațiile rămân oprite, ca să nu încarce legătura.", Lv.Info, false);
+            if (on && SystemInformation.TerminalServerSession) Notify(Lang.T("Over Remote Desktop the animations stay off, so they do not load the connection."), Lv.Info, false);
         }
 
-        // la fiecare 250 ms, din ceasul ferestrei
+        // every 250 ms, from the window timer
         void AnimUi()
         {
             if (AnimOn && (poller.Busy || scanning || leds.Pending(txN, rxN, rxBad) || scan != null || slaveReadPending)) AnimKick();
@@ -63,7 +63,7 @@ namespace ModbusScanner
             if (!busy && !poller.Busy && !scanning && scan == null) { animTimer.Stop(); chart.Smooth = false; }
         }
 
-        // ---------- A1 + A5: culoarea rândului / a valorii ----------
+        // ---------- A1 + A5: colour of the row / value ----------
 
         bool StepRows(DateTime now)
         {
@@ -80,18 +80,18 @@ namespace ModbusScanner
                 if (t == null) continue;
                 if (t.BitsLive) { if (bits) grid.InvalidateCell(ColBits, i); if ((now - t.BitsAt).TotalMilliseconds >= BitsMs) EndBits(t); else busy = true; }
                 if (t.FlashLive) { grid.InvalidateRow(i); if ((now - t.FlashAt).TotalMilliseconds >= FlashMs) t.FlashLive = false; else busy = true; }
-                // ultima redesenare se face după ce pulsul s-a stins, ca să nu rămână o urmă
+                // the last redraw happens after the pulse has faded, so no trace is left
                 if (t.PulseLive) { grid.InvalidateCell(ColValue, i); if ((now - t.PulseAt).TotalMilliseconds >= PulseMs) t.PulseLive = false; else busy = true; }
             }
             return busy;
         }
 
-        // chemat din RefreshGrid pentru rândurile de pe ecran
+        // called from RefreshGrid for the rows on screen
         void NoteChange(Tag t, DateTime now, int row)
         {
-            // bara colorată din stânga se desenează cu tot rândul: la schimbarea stării, redesenez rândul (altfel rămânea cea veche)
+            // the coloured bar on the left is drawn with the whole row: when the state changes, redraw the row (otherwise the old one stayed)
             int bar = t.Paused || t.Error || Limits.State(t) != 0 ? RowStateColor(t).ToArgb() : 0;
-            // BarShown îl pune desenarea; BarNoted acoperă cazul în care s-a redesenat doar o celulă
+            // BarShown is set by drawing; BarNoted covers the case when only one cell was redrawn
             if (t.BarShown != bar || t.BarNoted != bar) { t.BarNoted = bar; grid.InvalidateRow(row); }
             if (t.ShownChange != t.Changed)
             {
@@ -102,7 +102,7 @@ namespace ModbusScanner
             if (t.FlashLive && !AnimOn && (now - t.FlashAt).TotalMilliseconds >= FlashMs) { t.FlashLive = false; grid.InvalidateRow(row); }
         }
 
-        // M3: ce biți s-au schimbat de la ultima afișare
+        // M3: which bits changed since the last display
         const int BitsMs = 1200;
         internal double BitsLevel(Tag t) { if (!t.BitsLive) return 0; double ms = (DateTime.Now - t.BitsAt).TotalMilliseconds; return ms >= BitsMs ? 0 : !AnimOn || ms < 300 ? 1 : 1 - (ms - 300) / (BitsMs - 300); }
 
@@ -133,7 +133,7 @@ namespace ModbusScanner
         internal static double PulseLevel(double ms) { if (ms < 0 || ms >= PulseMs) return 0; double x = 1 - ms / PulseMs; return x * x; }
         internal static double FlashLevel(double ms, bool smooth) { return ms < 0 || ms >= FlashMs ? 0 : ms <= FlashHold || !smooth ? 1 : 1 - (ms - FlashHold) / (FlashMs - FlashHold); }
 
-        // primul în lista de desenare a celulelor: schimbă doar culoarea fundalului, restul desenează ca de obicei
+        // first in the cell drawing list: changes only the background colour, the rest draws as usual
         void TintCell(object sender, DataGridViewCellPaintingEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
@@ -157,21 +157,21 @@ namespace ModbusScanner
             AnimKick();
         }
 
-        // ---------- A5: valoarea citită înapoi e cea scrisă? ----------
+        // ---------- A5: is the value read back the one written? ----------
 
         class PendingWrite { public Tag Tag; public ushort[] Words; public bool Coil, On; public string Shown; public DateTime At; }
         readonly List<PendingWrite> pendingWrites = new List<PendingWrite>();
 
-        // pe firul interfeței, după ce scrierea a reușit. Verificarea folosește citirea obișnuită, fără cereri în plus:
-        // cu citirea oprită, valoarea a fost deja citită înapoi; cu citirea pornită, vine la ciclul următor.
+        // on the UI thread, after the write succeeded. The check uses normal reading, without extra requests:
+        // with reading stopped, the value has already been read back; with reading on, it comes in the next cycle.
         void ExpectWritten(IList<PendingWrite> l)
         {
             foreach (var w in l)
             {
-                if (w.Tag.Slave == 0) continue;   // broadcast: nu răspunde nimeni
+                if (w.Tag.Slave == 0) continue;   // broadcast: nobody responds
                 pendingWrites.RemoveAll(o => o.Tag == w.Tag);
                 pendingWrites.Add(w);
-                if (poller.Running) w.Tag.LastPoll = DateTime.MinValue;   // rândurile cu interval lung intră și ele în ciclul următor
+                if (poller.Running) w.Tag.LastPoll = DateTime.MinValue;   // rows with a long interval also join the next cycle
             }
             CheckWrites();
         }
@@ -194,13 +194,13 @@ namespace ModbusScanner
                     pendingWrites.RemoveAt(i);
                     bool ok = SameAsWritten(t, w.Words, w.Coil, w.On);
                     Flash(t, ok);
-                    if (!ok) Notify(t.DisplayName + " (ID " + t.Slave + "): am scris „" + w.Shown + "”, dar aparatul arată " + WithUnit(t) + ".", Lv.Warn);
+                    if (!ok) Notify(t.DisplayName + " (ID " + t.Slave + Lang.T("): wrote “") + w.Shown + Lang.T("”, but the device shows ") + WithUnit(t) + ".", Lv.Warn);
                 }
-                else if ((DateTime.Now - w.At).TotalSeconds > 15) pendingWrites.RemoveAt(i);   // n-a mai fost citit: nu trag concluzii
+                else if ((DateTime.Now - w.At).TotalSeconds > 15) pendingWrites.RemoveAt(i);   // not read since: no conclusions
             }
         }
 
-        // din fereastra Scriere, care citește singură înapoi
+        // from the Write window, which reads back by itself
         void FlashWritten(byte slave, Area area, int addr, bool ok)
         {
             if (InvokeRequired) { try { BeginInvoke((Action)(() => FlashWritten(slave, area, addr, ok))); } catch { } return; }
@@ -209,7 +209,7 @@ namespace ModbusScanner
 
         // ---------- A2: TX / RX ----------
 
-        int txN, rxN, rxBad;   // cadre numărate din orice fir
+        int txN, rxN, rxBad;   // frames counted from any thread
         TxRxLeds leds;
 
         void CountTraffic(bool tx, byte[] data, string note)
@@ -218,13 +218,13 @@ namespace ModbusScanner
             else if (data != null && data.Length > 0) { if (note != null) Interlocked.Increment(ref rxBad); else Interlocked.Increment(ref rxN); }
         }
 
-        // ---------- M5: Slave – rândurile citite acum de master ----------
+        // ---------- M5: Slave – rows just read by the master ----------
 
         volatile bool slaveReadPending;
         const int ReadMs = 500;
         static readonly Color ReadColor = Color.FromArgb(150, 222, 245);
 
-        void OnSlaveRead(Area area, int addr, int count)   // din firul slave-ului
+        void OnSlaveRead(Area area, int addr, int count)   // from the slave thread
         {
             lock (simLock) foreach (var p in simPoints) if (p.Area == area && p.Address < addr + count && p.Address + p.Words > addr) p.ReadNew = true;
             slaveReadPending = true;
@@ -253,12 +253,12 @@ namespace ModbusScanner
             double ms = (DateTime.Now - p.ReadAt).TotalMilliseconds; if (ms < ReadMs) Tint(e, ReadColor, 0.75 * (1 - ms / ReadMs));
         }
 
-        // ---------- A3: bara ciclului ----------
+        // ---------- A3: cycle bar ----------
 
         CycleBar cycleBar;
         DateTime cycleStart = DateTime.MinValue;
 
-        // 0…1 = cât a trecut până la următoarea citire; −1 = nu se arată (oprit sau sub o secundă, unde ar clipi)
+        // 0…1 = how much has passed until the next read; −1 = not shown (stopped, or below one second, where it would flicker)
         internal static double CycleProgress(DateTime start, int interval, DateTime now)
         {
             if (interval < 1000 || start == DateTime.MinValue) return -1;
@@ -291,7 +291,7 @@ namespace ModbusScanner
             }
         }
 
-        // două luminițe suprapuse, ca pe un convertor RS485
+        // two small lights one above the other, as on an RS485 converter
         class TxRxLeds : Control
         {
             class Led { public int Seen; public DateTime Off, Next; public bool Lit; }
@@ -311,8 +311,8 @@ namespace ModbusScanner
             public bool BadLit { get { return bad.Lit; } }
             public bool Pending(int t, int r, int b) { return tx.Lit || rx.Lit || bad.Lit || t != tx.Seen || r != rx.Seen || b != bad.Seen; }
 
-            // un cadru nou aprinde; după stingere rămâne stins puțin, ca să se vadă clipirea și la trafic continuu.
-            // steady (fără animații): aprins cât timp a fost trafic de la ultima verificare
+            // a new frame lights it; after going out it stays off for a moment, so blinking is visible with continuous traffic too.
+            // steady (no animations): lit while there has been traffic since the last check
             static bool One(Led l, int n, DateTime now, bool steady)
             {
                 bool was = l.Lit;

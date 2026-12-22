@@ -7,21 +7,21 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // C3: „Afișaj mare” – 1…12 valori alese, cu cifre mari, nume și unitate, într-o fereastră separată
-    // (se poate muta pe al doilea monitor, pune pe ecran complet sau ține deasupra). La punerea în funcțiune
-    // se vede de la distanță, fără tabel. Valorile vin din citirea obișnuită; fereastra nu comunică singură.
+    // C3: “Large display” – 1…12 chosen values, with large digits, name and unit, in a separate window
+    // (it can be moved to a second monitor, made full screen or kept on top). During commissioning
+    // it is readable from a distance, without the table. The values come from normal reading; the window does not communicate.
     public partial class MainForm
     {
         BigDisplayForm bigForm;
         const int BigMax = 12;
-        // ce ține minte între deschideri / porniri
+        // what it remembers between openings / starts
         bool bigDark, bigTop;
         Rectangle bigBounds = Rectangle.Empty;
 
         void ShowBigDisplay()
         {
             var sel = SelectedTags();
-            if (sel.Count == 0) { Notify("Alege întâi rândurile (1…12) de pus pe afișajul mare.", Lv.Info, false); return; }
+            if (sel.Count == 0) { Notify(Lang.T("First select the rows (1…12) for the large display."), Lv.Info, false); return; }
             int asked = sel.Count;
             if (sel.Count > BigMax) sel = sel.GetRange(0, BigMax);
             if (bigForm == null || bigForm.IsDisposed)
@@ -41,8 +41,8 @@ namespace ModbusScanner
                 if (bigForm.WindowState == FormWindowState.Minimized) bigForm.WindowState = FormWindowState.Normal;
                 bigForm.Activate();
             }
-            if (asked > BigMax) Notify("Afișajul mare arată cel mult " + BigMax + " valori – am pus primele " + BigMax + " din cele " + asked + " selectate.", Lv.Warn, false);
-            else Notify("Afișaj mare: " + Ui.Count(sel.Count, "valoare", "valori") + (poller.Running ? "." : " – pornește citirea ca să se actualizeze."), poller.Running ? Lv.Ok : Lv.Info);
+            if (asked > BigMax) Notify(Lang.T("The large display shows at most ") + BigMax + Lang.T(" values – the first ") + BigMax + Lang.T(" of the ") + asked + Lang.T(" selected are shown."), Lv.Warn, false);
+            else Notify(Lang.T("Large display: ") + Ui.Count(sel.Count, Lang.T("value"), Lang.T("values")) + (poller.Running ? "." : Lang.T(" – start reading to keep it updated.")), poller.Running ? Lv.Ok : Lv.Info);
         }
 
         void SaveBigSettings(Dictionary<string, string> d)
@@ -67,17 +67,17 @@ namespace ModbusScanner
             }
         }
 
-        // ce scrie pe o placă: valoarea, unitatea și o stare scurtă
+        // what a tile shows: the value, the unit and a short state
         void BigTileText(Tag t, out string value, out string unit, out string status, out bool err)
         {
             unit = t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? t.Unit : "";
             status = ""; err = false;
-            if (t.Paused) { value = "—"; status = "⏸ pe pauză"; return; }
+            if (t.Paused) { value = "—"; status = Lang.T("⏸ paused"); return; }
             if (t.Error) { value = "—"; status = "⚠ " + t.Status; err = true; return; }
-            if (!t.HasValue) { value = "…"; status = poller.Running ? "aștept prima citire" : "citirea e oprită"; return; }
+            if (!t.HasValue) { value = "…"; status = poller.Running ? Lang.T("waiting for the first read") : Lang.T("reading is stopped"); return; }
             value = DisplayValue(t);
             if (t.Time != DateTime.MinValue && (DateTime.Now - t.Time).TotalSeconds > Math.Max(10, 3 * (double)nInterval.Value / 1000.0 + t.IntervalMs / 1000.0))
-                status = "citit la " + t.Time.ToString("HH:mm:ss");
+                status = Lang.T("read at ") + t.Time.ToString("HH:mm:ss");
         }
 
         partial class BigDisplayForm : AppForm
@@ -95,7 +95,7 @@ namespace ModbusScanner
             {
                 OwnTheme = true;
                 this.main = main;
-                Text = "Afișaj mare – " + AboutForm.AppName;
+                Text = Lang.T("Large display – ") + AboutForm.AppName;
                 Font = new Font("Segoe UI", 9.5f);
                 ShowInTaskbar = true;
                 Icon = main.Icon;
@@ -138,25 +138,25 @@ namespace ModbusScanner
             ContextMenuStrip BuildMenu()
             {
                 var m = new ContextMenuStrip();
-                var dark = new ToolStripMenuItem("Temă închisă (pentru tablou / ecran în hală)") { CheckOnClick = true, Checked = main.bigDark };
+                var dark = new ToolStripMenuItem(Lang.T("Dark theme (for a panel / screen in the plant)")) { CheckOnClick = true, Checked = main.bigDark };
                 dark.CheckedChanged += (s, e) => { main.bigDark = dark.Checked; Invalidate(); };
-                var top = new ToolStripMenuItem("Mereu deasupra") { CheckOnClick = true, Checked = main.bigTop };
+                var top = new ToolStripMenuItem(Lang.T("Always on top")) { CheckOnClick = true, Checked = main.bigTop };
                 top.CheckedChanged += (s, e) => { main.bigTop = top.Checked; TopMost = top.Checked; };
-                var fs = new ToolStripMenuItem("Ecran complet", null, (s, e) => ToggleFull()) { ShortcutKeyDisplayString = "F11 / dublu-click" };
-                var add = new ToolStripMenuItem("Pune rândurile selectate în tabel", null, (s, e) =>
+                var fs = new ToolStripMenuItem(Lang.T("Full screen"), null, (s, e) => ToggleFull()) { ShortcutKeyDisplayString = Lang.T("F11 / double-click") };
+                var add = new ToolStripMenuItem(Lang.T("Put the rows selected in the table"), null, (s, e) =>
                 {
                     var sel = main.SelectedTags();
                     if (sel.Count > 0) SetTags(sel.Count > BigMax ? sel.GetRange(0, BigMax) : sel);
                 });
-                var rem = new ToolStripMenuItem("Scoate valoarea aceasta", null, (s, e) => { if (hoverTile >= 0 && hoverTile < list.Count) { list.RemoveAt(hoverTile); lastSig = ""; Invalidate(); } });
-                m.Opening += (s, e) => { rem.Enabled = hoverTile >= 0 && hoverTile < list.Count; rem.Text = rem.Enabled ? "Scoate „" + list[hoverTile].DisplayName + "”" : "Scoate valoarea aceasta"; };
-                var dials = new ToolStripMenuItem("Cadrane (la rândurile cu praguri sau scală pe domeniu)") { CheckOnClick = true, Checked = main.bigDials };
+                var rem = new ToolStripMenuItem(Lang.T("Remove this value"), null, (s, e) => { if (hoverTile >= 0 && hoverTile < list.Count) { list.RemoveAt(hoverTile); lastSig = ""; Invalidate(); } });
+                m.Opening += (s, e) => { rem.Enabled = hoverTile >= 0 && hoverTile < list.Count; rem.Text = rem.Enabled ? Lang.T("Remove “") + list[hoverTile].DisplayName + "”" : Lang.T("Remove this value"); };
+                var dials = new ToolStripMenuItem(Lang.T("Gauges (for rows with limits or a range scale)")) { CheckOnClick = true, Checked = main.bigDials };
                 dials.CheckedChanged += (s, e) => SetDials(dials.Checked);
                 m.Items.Add(dials); m.Items.Add(dark); m.Items.Add(top); m.Items.Add(fs);
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add(add); m.Items.Add(rem);
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(new ToolStripMenuItem("Închide", null, (s, e) => Close()) { ShortcutKeyDisplayString = "Esc" });
+                m.Items.Add(new ToolStripMenuItem(Lang.T("Close"), null, (s, e) => Close()) { ShortcutKeyDisplayString = "Esc" });
                 return m;
             }
 
@@ -183,7 +183,7 @@ namespace ModbusScanner
 
             void Tick()
             {
-                // scoate rândurile șterse între timp din listă
+                // removes the rows deleted meanwhile from the list
                 for (int i = list.Count - 1; i >= 0; i--) { bool still; lock (main.tagsLock) still = main.tags.Contains(list[i]); if (!still) list.RemoveAt(i); }
                 var sig = new System.Text.StringBuilder();
                 foreach (var t in list) { string v, u, st; bool er; main.BigTileText(t, out v, out u, out st, out er); sig.Append(t.DisplayName).Append(v).Append(u).Append(st).Append('|'); }
@@ -234,10 +234,10 @@ namespace ModbusScanner
                 {
                     using (var f = new Font("Segoe UI", 14f))
                     using (var b = new SolidBrush(muted))
-                        g.DrawString("Nicio valoare. Selectează rânduri în Citire / scriere și alege „Afișaj mare” (F11).", f, b, new RectangleF(20, 20, ClientSize.Width - 40, ClientSize.Height - 40));
+                        g.DrawString(Lang.T("No values. Select rows in Read / write and choose “Large display” (F11)."), f, b, new RectangleF(20, 20, ClientSize.Width - 40, ClientSize.Height - 40));
                     return;
                 }
-                // cifrele au aceeași mărime pe toate plăcile (cea care încape la toate); textele lungi (stări) se potrivesc singure
+                // digits have the same size on all tiles (the one that fits all); long texts (states) fit by themselves
                 float common = float.MaxValue;
                 for (int i = 0; i < list.Count; i++)
                 {
@@ -266,7 +266,7 @@ namespace ModbusScanner
                     if (main.bigDials && !err && HasDial(t)) DrawDial(g, r, t, v, u, err, ink, muted);
                     else
                     {
-                    // valoarea: cât mai mare, cât încape pe lățime și pe ~55 % din înălțime
+                    // the value: as large as fits in the width and in ~55 % of the height
                     var valArea = ValueArea(r);
                     float unitSize = Math.Max(9f, Math.Min(40f, valArea.Height * 0.28f));
                     float size = v.Length > 9 || common == float.MaxValue ? FitSize(g, v, u, valArea) : common;
@@ -299,7 +299,7 @@ namespace ModbusScanner
                 return new RectangleF(r.X + pad, r.Y + pad + nameSize * 1.5f, r.Width - 2 * pad, r.Height - 2 * pad - nameSize * 3.2f);
             }
 
-            // cea mai mare mărime la care valoarea + unitatea încap în zonă
+            // the largest size at which value + unit fit in the area
             static float FitSize(Graphics g, string v, string u, RectangleF area)
             {
                 float unitSize = Math.Max(9f, Math.Min(40f, area.Height * 0.28f));

@@ -4,15 +4,15 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Anulează / Refă pentru lista din Citire / scriere (Ctrl+Z / Ctrl+Y).
-    // Fiecare pas ține lista de rânduri, în ordine, cu definiția fiecăruia. Rândurile își păstrează identitatea,
-    // deci după Anulează seriile din grafic și ultimele valori citite rămân la locul lor.
+    // Undo / Redo for the Read / write list (Ctrl+Z / Ctrl+Y).
+    // Each step keeps the list of rows, in order, with the definition of each. Rows keep their identity,
+    // so after Undo the chart series and the last values read stay in place.
     public partial class MainForm
     {
         class UndoStep
         {
             public string What;
-            public List<KeyValuePair<Tag, Tag>> Items;   // rândul din listă + o copie a definiției lui
+            public List<KeyValuePair<Tag, Tag>> Items;   // the row in the list + a copy of its definition
         }
 
         readonly List<UndoStep> undo = new List<UndoStep>(), redo = new List<UndoStep>();
@@ -25,7 +25,7 @@ namespace ModbusScanner
             return step;
         }
 
-        // se cheamă ÎNAINTE de orice schimbare a listei
+        // called BEFORE any change of the list
         void PushUndo(string what) { PushUndoStep(CaptureUndo(what)); }
 
         void PushUndoStep(UndoStep step)
@@ -55,24 +55,24 @@ namespace ModbusScanner
 
         void Undo()
         {
-            if (undo.Count == 0) { Notify("Nu mai am ce anula.", Lv.Info, false); return; }
+            if (undo.Count == 0) { Notify(Lang.T("Nothing left to undo."), Lv.Info, false); return; }
             grid.EndEdit();
             var step = undo[undo.Count - 1];
             undo.RemoveAt(undo.Count - 1);
             redo.Add(CaptureUndo(step.What));
             Restore(step);
-            Notify("Anulat: " + step.What + "   (Ctrl+Y = refă)");
+            Notify(Lang.T("Undone: ") + step.What + Lang.T("   (Ctrl+Y = redo)"));
         }
 
         void Redo()
         {
-            if (redo.Count == 0) { Notify("Nu mai am ce reface.", Lv.Info, false); return; }
+            if (redo.Count == 0) { Notify(Lang.T("Nothing left to redo."), Lv.Info, false); return; }
             grid.EndEdit();
             var step = redo[redo.Count - 1];
             redo.RemoveAt(redo.Count - 1);
             undo.Add(CaptureUndo(step.What));
             Restore(step);
-            Notify("Refăcut: " + step.What);
+            Notify(Lang.T("Redone: ") + step.What);
         }
 
         string UndoText { get { return undo.Count > 0 ? undo[undo.Count - 1].What : null; } }

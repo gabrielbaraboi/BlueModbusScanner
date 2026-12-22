@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace ModbusScanner
 {
-    // valoarea = codul functiei de citire
+    // the value = the read function code
     public enum Area { Coil = 1, DiscreteInput = 2, HoldingRegister = 3, InputRegister = 4 }
 
     public enum Conn { Rtu, Tcp, RtuOverTcp }
@@ -50,15 +50,15 @@ namespace ModbusScanner
         {
             switch (c)
             {
-                case 1: return "Excepție 01: funcție nesuportată";
-                case 2: return "Excepție 02: adresă ilegală";
-                case 3: return "Excepție 03: valoare ilegală";
-                case 4: return "Excepție 04: eroare în dispozitiv";
-                case 5: return "Excepție 05: confirmare, procesare în curs";
-                case 6: return "Excepție 06: dispozitiv ocupat";
-                case 10: return "Excepție 0A: gateway – cale indisponibilă";
-                case 11: return "Excepție 0B: gateway – dispozitivul nu răspunde";
-                default: return "Excepție " + c.ToString("X2");
+                case 1: return Lang.T("Exception 01: illegal function");
+                case 2: return Lang.T("Exception 02: illegal data address");
+                case 3: return Lang.T("Exception 03: illegal data value");
+                case 4: return Lang.T("Exception 04: device failure");
+                case 5: return Lang.T("Exception 05: acknowledge, still processing");
+                case 6: return Lang.T("Exception 06: device busy");
+                case 10: return Lang.T("Exception 0A: gateway path unavailable");
+                case 11: return Lang.T("Exception 0B: gateway – device does not respond");
+                default: return Lang.T("Exception ") + c.ToString("X2");
             }
         }
     }
@@ -78,7 +78,7 @@ namespace ModbusScanner
         public string Host = "192.168.1.10";
         public int TcpPort = 502;
         public int Timeout = 1000;
-        public int Gap = 10;          // pauza minima intre cereri RTU (ms)
+        public int Gap = 10;          // minimum pause between RTU requests (ms)
 
         public ConnSettings Clone() { return (ConnSettings)MemberwiseClone(); }
 
@@ -96,22 +96,22 @@ namespace ModbusScanner
         }
     }
 
-    // ---------------- transporturi ----------------
+    // ---------------- transports ----------------
 
     public abstract class Transport
     {
         public int Timeout = 1000;
         public event TrafficHandler Traffic;
-        // legătura s-a pierdut (adaptor scos, cablu de rețea, dispozitiv oprit); se reîncearcă singură la următoarea cerere
+        // connection lost (adapter unplugged, network cable, device off); retried automatically at the next request
         public volatile string LinkProblem;
-        public volatile bool Restored;      // a revenit după o problemă (îl citește și îl șterge interfața)
+        public volatile bool Restored;      // back after a problem (the UI reads and clears it)
         public abstract bool IsOpen { get; }
         public abstract void Open();
         public abstract void Close();
-        // trimite PDU (functie + date), intoarce PDU-ul raspunsului (functie + date)
+        // sends a PDU (function + data), returns the response PDU (function + data)
         public abstract byte[] Transact(byte unit, byte[] pdu);
 
-        // deschide din nou conexiunea dacă s-a închis între timp (reconectare automată)
+        // reopens the connection if it closed meanwhile (automatic reconnection)
         protected void EnsureOpen()
         {
             if (IsOpen) return;
@@ -122,7 +122,7 @@ namespace ModbusScanner
             }
             catch (Exception ex)
             {
-                if (LinkProblem == null) LinkProblem = "Legătura s-a pierdut (" + ex.Message + ") – reîncerc automat…";
+                if (LinkProblem == null) LinkProblem = Lang.T("Connection lost (") + ex.Message + Lang.T(") – retrying automatically…");
                 throw;
             }
         }
@@ -169,14 +169,14 @@ namespace ModbusScanner
         }
     }
 
-    // incadrare RTU comuna pentru port serial si RTU over TCP
+    // RTU framing shared by the serial port and RTU over TCP
     public abstract class RtuTransportBase : Transport
     {
         protected int GapMs;
         readonly Stopwatch sinceLast = Stopwatch.StartNew();
 
         protected abstract void WriteRaw(byte[] b, int len);
-        protected abstract int ReadRaw(byte[] b, int off, int len); // blocheaza max Timeout; arunca TimeoutException
+        protected abstract int ReadRaw(byte[] b, int off, int len); // blocks for at most Timeout; throws TimeoutException
         protected abstract void DiscardInput();
 
         void ReadExact(byte[] b, int off, int n, int already)
@@ -189,24 +189,24 @@ namespace ModbusScanner
                 catch (TimeoutException)
                 {
                     if (already + got > 0) OnTraffic(false, b, already + got, "incomplet");
-                    throw new TimeoutException(already + got == 0 ? "Timeout – nu răspunde" : "Timeout – răspuns incomplet (" + (already + got) + " octeți)");
+                    throw new TimeoutException(already + got == 0 ? Lang.T("Timeout – no response") : Lang.T("Timeout – incomplete response (") + (already + got) + Lang.T(" bytes)"));
                 }
-                if (r <= 0) throw new IOException("Conexiunea s-a închis");
+                if (r <= 0) throw new IOException(Lang.T("Connection closed"));
                 got += r;
             }
         }
 
-        // răspunsul FC43 / 0E: antet de 6 octeți, apoi obiecte (id, lungime, text); întoarce lungimea cadrului cu CRC
+        // FC43 / 0E response: 6-byte header, then objects (id, length, text); returns the frame length including CRC
         int ReadMei(byte[] resp)
         {
             ReadExact(resp, 2, 6, 2);
             int pos = 8;
             for (int i = 0; i < resp[7]; i++)
             {
-                if (pos + 4 > resp.Length) throw new IOException("Răspuns de identificare prea lung");
+                if (pos + 4 > resp.Length) throw new IOException(Lang.T("Identification response too long"));
                 ReadExact(resp, pos, 2, pos);
                 int len = resp[pos + 1];
-                if (pos + 2 + len + 2 > resp.Length) throw new IOException("Răspuns de identificare prea lung");
+                if (pos + 2 + len + 2 > resp.Length) throw new IOException(Lang.T("Identification response too long"));
                 ReadExact(resp, pos + 2, len, pos + 2);
                 pos += 2 + len;
             }
@@ -231,7 +231,7 @@ namespace ModbusScanner
 
             try
             {
-                if (unit == 0) return null; // broadcast: fara raspuns
+                if (unit == 0) return null; // broadcast: no response
                 var resp = new byte[260];
                 ReadExact(resp, 0, 2, 0);
                 byte fc = resp[1];
@@ -243,20 +243,20 @@ namespace ModbusScanner
                     total = 3 + resp[2] + 2;
                 }
                 else if (fc == 5 || fc == 6 || fc == 15 || fc == 16) total = 8;
-                else if (fc == 0x2B) total = ReadMei(resp);   // 1.15: identificare – lungimea se află pe măsură ce vine
+                else if (fc == 0x2B) total = ReadMei(resp);   // 1.15: identification – the length becomes known while it arrives
                 else
                 {
-                    OnTraffic(false, resp, 2, "funcție necunoscută");
-                    throw new IOException("Răspuns cu funcție necunoscută " + fc.ToString("X2"));
+                    OnTraffic(false, resp, 2, Lang.T("unknown function"));
+                    throw new IOException(Lang.T("Response with unknown function ") + fc.ToString("X2"));
                 }
                 int have = (fc >= 1 && fc <= 4 && (fc & 0x80) == 0) ? 3 : fc == 0x2B ? total - 2 : 2;
                 ReadExact(resp, have, total - have, have);
 
                 ushort rc = Crc16.Compute(resp, 0, total - 2);
                 bool crcOk = resp[total - 2] == (byte)(rc & 0xFF) && resp[total - 1] == (byte)(rc >> 8);
-                OnTraffic(false, resp, total, crcOk ? null : "CRC greșit");
-                if (!crcOk) throw new CrcException("CRC greșit – zgomot pe linie sau baud/paritate greșite");
-                if (resp[0] != unit) throw new IOException("Răspuns de la ID " + resp[0] + " în loc de " + unit);
+                OnTraffic(false, resp, total, crcOk ? null : Lang.T("Bad CRC"));
+                if (!crcOk) throw new CrcException(Lang.T("Bad CRC – line noise or wrong baud rate / parity"));
+                if (resp[0] != unit) throw new IOException(Lang.T("Response from ID ") + resp[0] + Lang.T(" instead of ") + unit);
 
                 var outPdu = new byte[total - 3];
                 Buffer.BlockCopy(resp, 1, outPdu, 0, outPdu.Length);
@@ -285,9 +285,9 @@ namespace ModbusScanner
         {
             if (everOpened)
             {
-                // reconectare după ce adaptorul USB a fost scos: cel mult o încercare pe secundă
+                // reconnecting after the USB adapter was unplugged: at most one attempt per second
                 if ((DateTime.Now - lastFail).TotalMilliseconds < 1000)
-                    throw new IOException(LinkProblem ?? (name + " nu e disponibil – reîncerc automat…"));
+                    throw new IOException(LinkProblem ?? (name + Lang.T(" is not available – retrying automatically…")));
                 bool present = true;
                 try
                 {
@@ -298,7 +298,7 @@ namespace ModbusScanner
                 if (!present)
                 {
                     lastFail = DateTime.Now;
-                    LinkProblem = name + " nu mai există (adaptorul e scos?) – reîncerc automat…";
+                    LinkProblem = name + Lang.T(" no longer exists (adapter unplugged?) – retrying automatically…");
                     throw new IOException(LinkProblem);
                 }
             }
@@ -309,7 +309,7 @@ namespace ModbusScanner
                 sp.ReadTimeout = Math.Max(20, Timeout);
                 sp.WriteTimeout = Math.Max(200, Timeout);
                 sp.Open();
-                // dacă adaptorul e scos cu portul deschis, finalizatorul SerialStream poate arunca excepții care opresc programul
+                // if the adapter is unplugged while the port is open, the SerialStream finalizer may throw exceptions that stop the application
                 try { GC.SuppressFinalize(sp.BaseStream); } catch { }
                 port = sp;
                 everOpened = true;
@@ -317,7 +317,7 @@ namespace ModbusScanner
             catch (Exception ex)
             {
                 lastFail = DateTime.Now;
-                if (everOpened) LinkProblem = name + ": " + ex.Message + " – reîncerc automat…";
+                if (everOpened) LinkProblem = name + ": " + ex.Message + Lang.T(" – retrying automatically…");
                 throw;
             }
         }
@@ -335,7 +335,7 @@ namespace ModbusScanner
         Exception Broken(Exception ex)
         {
             lastFail = DateTime.Now;
-            LinkProblem = name + " s-a deconectat (" + ex.Message + ") – reîncerc automat…";
+            LinkProblem = name + Lang.T(" got disconnected (") + ex.Message + Lang.T(") – retrying automatically…");
             ClosePort();
             return new IOException(LinkProblem, ex);
         }
@@ -372,7 +372,7 @@ namespace ModbusScanner
             {
                 var ar = c.BeginConnect(host, port, null, null);
                 if (!ar.AsyncWaitHandle.WaitOne(Math.Max(100, timeout)))
-                    throw new TimeoutException("Nu se poate conecta la " + host + ":" + port + " (timeout)");
+                    throw new TimeoutException(Lang.T("Cannot connect to ") + host + ":" + port + " (timeout)");
                 c.EndConnect(ar);
                 c.NoDelay = true;
                 return c;
@@ -452,11 +452,11 @@ namespace ModbusScanner
                     if (TcpUtil.IsTimeout(ex))
                     {
                         if (off + got > 0) OnTraffic(false, b, off + got, "incomplet");
-                        throw new TimeoutException(off + got == 0 ? "Timeout – nu răspunde" : "Timeout – răspuns incomplet");
+                        throw new TimeoutException(off + got == 0 ? Lang.T("Timeout – no response") : Lang.T("Timeout – incomplete response"));
                     }
                     Close(); throw;
                 }
-                if (r <= 0) { Close(); throw new IOException("Conexiunea TCP a fost închisă de dispozitiv"); }
+                if (r <= 0) { Close(); throw new IOException(Lang.T("The device closed the TCP connection")); }
                 got += r;
             }
         }
@@ -484,9 +484,9 @@ namespace ModbusScanner
                 int plen = (head[4] << 8) | head[5];
                 if (plen < 2 || plen > 254)
                 {
-                    OnTraffic(false, head, 7, "antet MBAP invalid");
+                    OnTraffic(false, head, 7, Lang.T("invalid MBAP header"));
                     Close();
-                    throw new IOException("Antet Modbus TCP invalid (lungime " + plen + ") – poate e RTU over TCP?");
+                    throw new IOException(Lang.T("Invalid Modbus TCP header (length ") + plen + Lang.T(") – maybe it is RTU over TCP?"));
                 }
                 var resp = new byte[7 + plen - 1];
                 Buffer.BlockCopy(head, 0, resp, 0, 7);
@@ -494,8 +494,8 @@ namespace ModbusScanner
                 ushort rtid = (ushort)((resp[0] << 8) | resp[1]);
                 if (rtid != tid)
                 {
-                    OnTraffic(false, resp, resp.Length, "răspuns vechi ignorat");
-                    if (sw.ElapsedMilliseconds > Timeout) throw new TimeoutException("Timeout – nu răspunde");
+                    OnTraffic(false, resp, resp.Length, Lang.T("old response ignored"));
+                    if (sw.ElapsedMilliseconds > Timeout) throw new TimeoutException(Lang.T("Timeout – no response"));
                     continue;
                 }
                 OnTraffic(false, resp, resp.Length, null);
@@ -531,13 +531,13 @@ namespace ModbusScanner
                 {
                     var r = T.Transact(unit, pdu);
                     if (r == null) { Stats.Ok++; return null; }
-                    if (r.Length == 0) throw new IOException("Răspuns gol");
+                    if (r.Length == 0) throw new IOException(Lang.T("Empty response"));
                     if (r[0] == (pdu[0] | 0x80))
                     {
                         Stats.Exceptions++;
                         throw new ModbusException(r.Length > 1 ? r[1] : (byte)0);
                     }
-                    if (r[0] != pdu[0]) throw new IOException("Răspunsul are altă funcție (" + r[0].ToString("X2") + ")");
+                    if (r[0] != pdu[0]) throw new IOException(Lang.T("The response has another function (") + r[0].ToString("X2") + ")");
                     Stats.Ok++;
                     return r;
                 }
@@ -557,7 +557,7 @@ namespace ModbusScanner
         {
             var r = Do(unit, Req((byte)area, addr, count));
             int bytes = (count + 7) / 8;
-            if (r.Length < 2 || r[1] < bytes || r.Length < 2 + bytes) throw new IOException("Răspuns prea scurt");
+            if (r.Length < 2 || r[1] < bytes || r.Length < 2 + bytes) throw new IOException(Lang.T("Response too short"));
             var res = new bool[count];
             for (int i = 0; i < count; i++) res[i] = (r[2 + i / 8] & (1 << (i % 8))) != 0;
             return res;
@@ -566,17 +566,17 @@ namespace ModbusScanner
         public ushort[] ReadRegs(byte unit, Area area, int addr, int count)
         {
             var r = Do(unit, Req((byte)area, addr, count));
-            if (r.Length < 2 || r[1] != count * 2 || r.Length < 2 + count * 2) throw new IOException("Răspuns cu număr greșit de octeți");
+            if (r.Length < 2 || r[1] != count * 2 || r.Length < 2 + count * 2) throw new IOException(Lang.T("Response with a wrong byte count"));
             var res = new ushort[count];
             for (int i = 0; i < count; i++) res[i] = (ushort)((r[2 + 2 * i] << 8) | r[3 + 2 * i]);
             return res;
         }
 
-        // 1.15: FC43 / 14 „Read Device Identification”: 0 = producător, 1 = cod, 2 = versiune, 3 = site, 4 = produs, 5 = model, 6 = aplicație
+        // 1.15: FC43 / 14 “Read Device Identification”: 0 = vendor, 1 = code, 2 = version, 3 = site, 4 = product, 5 = model, 6 = application
         public SortedDictionary<int, string> ReadDeviceId(byte unit)
         {
             try { return ReadDeviceId(unit, 2); }
-            catch (ModbusException ex) { if (ex.Code != 3 && ex.Code != 2) throw; return ReadDeviceId(unit, 1); }   // doar datele de bază
+            catch (ModbusException ex) { if (ex.Code != 3 && ex.Code != 2) throw; return ReadDeviceId(unit, 1); }   // basic data only
         }
 
         SortedDictionary<int, string> ReadDeviceId(byte unit, byte level)
@@ -586,12 +586,12 @@ namespace ModbusScanner
             for (int turn = 0; turn < 10; turn++)
             {
                 var r = Do(unit, new byte[] { 0x2B, 0x0E, level, next });
-                if (r.Length < 7 || r[1] != 0x0E) throw new IOException("Răspuns de identificare greșit");
+                if (r.Length < 7 || r[1] != 0x0E) throw new IOException(Lang.T("Bad identification response"));
                 int pos = 7;
                 for (int i = 0; i < r[6] && pos + 2 <= r.Length; i++)
                 {
                     int id = r[pos], len = r[pos + 1];
-                    if (pos + 2 + len > r.Length) throw new IOException("Răspuns de identificare tăiat");
+                    if (pos + 2 + len > r.Length) throw new IOException(Lang.T("Truncated identification response"));
                     res[id] = Encoding.UTF8.GetString(r, pos + 2, len).Trim('\0', ' ');
                     pos += 2 + len;
                 }
@@ -601,9 +601,9 @@ namespace ModbusScanner
             return res;
         }
 
-        // 1.12: „Doar citire” – bifat, nicio cerere de scriere nu ajunge la transport
+        // 1.12: “Read only” – when checked, no write request reaches the transport
         public static volatile bool WritesBlocked;
-        static void CheckWrite() { if (WritesBlocked) throw new InvalidOperationException("„Doar citire” e bifat – nu s-a trimis nimic"); }
+        static void CheckWrite() { if (WritesBlocked) throw new InvalidOperationException(Lang.T("“Read only” is checked – nothing was sent")); }
 
         public void WriteCoil(byte unit, int addr, bool on) { CheckWrite(); Do(unit, Req(5, addr, on ? 0xFF00 : 0)); }
         public void WriteReg(byte unit, int addr, ushort v) { CheckWrite(); Do(unit, Req(6, addr, v)); }
@@ -632,7 +632,7 @@ namespace ModbusScanner
         public void Close() { lock (Sync) T.Close(); }
     }
 
-    // ---------------- tipuri de date ----------------
+    // ---------------- data types ----------------
 
     public enum DataType { Bool, Int16, UInt16, Hex16, Bin16, Int32, UInt32, Float32, Int64, UInt64, Float64 }
     public enum WordOrder { ABCD, CDAB, BADC, DCBA }
@@ -680,15 +680,15 @@ namespace ModbusScanner
         {
             switch (o)
             {
-                case WordOrder.ABCD: return "ABCD (high primul)";
-                case WordOrder.CDAB: return "CDAB (low primul)";
+                case WordOrder.ABCD: return Lang.T("ABCD (high word first)");
+                case WordOrder.CDAB: return Lang.T("CDAB (low word first)");
                 case WordOrder.BADC: return "BADC";
                 default: return "DCBA";
             }
         }
 
-        // ---- ordinea octeților, după tipul de date ----
-        // 16 biți: doar AB / BA (în spate: ABCD / BADC). 64 biți: 8 litere. Biți: nu are sens.
+        // ---- byte order, by data type ----
+        // 16 bits: only AB / BA (internally ABCD / BADC). 64 bits: 8 letters. Bits: meaningless.
         public static bool Is16(DataType t) { return t != DataType.Bool && Words(t) == 1; }
 
         public static WordOrder[] OrdersFor(DataType t)
@@ -698,7 +698,7 @@ namespace ModbusScanner
             return new[] { WordOrder.ABCD, WordOrder.CDAB, WordOrder.BADC, WordOrder.DCBA };
         }
 
-        // aduce ordinea la una din cele valabile pentru tip (CDAB la 16 biți = AB, DCBA = BA)
+        // brings the order to one that is valid for the type (CDAB on 16 bits = AB, DCBA = BA)
         public static WordOrder Normalize(DataType t, WordOrder o)
         {
             if (Is16(t)) return ByteSwap(o) ? WordOrder.BADC : WordOrder.ABCD;
@@ -721,17 +721,17 @@ namespace ModbusScanner
             return o.ToString();
         }
 
-        // text lung, pentru liste din ferestre
+        // long text, for lists in windows
         public static string OrderDescription(DataType t, WordOrder o)
         {
             var l = OrderLabel(t, o);
-            if (Is16(t)) return o == WordOrder.BADC || o == WordOrder.DCBA ? l + " (octeți inversați)" : l + " (normal)";
+            if (Is16(t)) return o == WordOrder.BADC || o == WordOrder.DCBA ? l + Lang.T(" (bytes swapped)") : l + " (normal)";
             switch (Normalize(t, o))
             {
-                case WordOrder.CDAB: return l + " (low primul – Xinje, Delta)";
-                case WordOrder.BADC: return l + " (octeți inversați)";
-                case WordOrder.DCBA: return l + " (tot inversat)";
-                default: return l + " (normal, high primul)";
+                case WordOrder.CDAB: return l + Lang.T(" (low word first – Xinje, Delta)");
+                case WordOrder.BADC: return l + Lang.T(" (bytes swapped)");
+                case WordOrder.DCBA: return l + Lang.T(" (fully reversed)");
+                default: return l + Lang.T(" (normal, high word first)");
             }
         }
 
@@ -748,7 +748,7 @@ namespace ModbusScanner
         static bool ByteSwap(WordOrder o) { return o == WordOrder.BADC || o == WordOrder.DCBA; }
         static ushort Swap(ushort x) { return (ushort)((x << 8) | (x >> 8)); }
 
-        // registre (ordinea Modbus) -> octeti big-endian (A = cel mai semnificativ)
+        // registers (Modbus order) -> big-endian bytes (A = most significant)
         static byte[] ToBigEndian(ushort[] w, int off, int n, WordOrder o)
         {
             var tmp = new ushort[n];
@@ -771,7 +771,7 @@ namespace ModbusScanner
 
         static byte[] Le(byte[] be) { var l = (byte[])be.Clone(); if (BitConverter.IsLittleEndian) Array.Reverse((Array)l); return l; }
 
-        // valoare numerica (pentru grafic/logare) + text afisat; scale se aplica la valorile numerice
+        // numeric value (for chart/logging) + displayed text; scale applies to numeric values
         public static double Decode(ushort[] w, int off, DataType t, WordOrder o, double scale, out string text)
         {
             var ci = CultureInfo.InvariantCulture;
@@ -803,7 +803,7 @@ namespace ModbusScanner
             return d;
         }
 
-        // pentru logare: FLOAT32 nescalat la precizia lui reala (123.45, nu 123.449997)
+        // for logging: unscaled FLOAT32 at its real precision (123.45, not 123.449997)
         public static string FmtValue(double d, DataType t, double scale)
         {
             if (t == DataType.Float32 && scale == 1 && !double.IsNaN(d) && !double.IsInfinity(d))
@@ -811,7 +811,7 @@ namespace ModbusScanner
             return Fmt(d);
         }
 
-        // 1.18: pentru citit cu ochiul (legenda graficului, panoul de detalii): 245.036545 → 245.04, 0.0123456 → 0.01235
+        // 1.18: for reading by eye (chart legend, details panel): 245.036545 → 245.04, 0.0123456 → 0.01235
         public static string Nice(double v)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return Fmt(v);
@@ -848,7 +848,7 @@ namespace ModbusScanner
             return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d);
         }
 
-        // valoare text -> registre, in ordinea Modbus; scale: valoare_reala = brut * scale
+        // text value -> registers, in Modbus order; scale: real_value = raw * scale
         public static ushort[] Encode(DataType t, WordOrder o, double scale, string text, out string error)
         {
             error = null;
@@ -856,7 +856,7 @@ namespace ModbusScanner
             double d;
             if (t == DataType.Bin16 && !s.StartsWith("0b", StringComparison.OrdinalIgnoreCase) && s.Length > 0 && s.Trim('0', '1').Length == 0 && s.Length > 1)
                 s = "0b" + s;
-            if (!TryParseNumber(s, out d)) { error = "Valoare invalidă"; return null; }
+            if (!TryParseNumber(s, out d)) { error = Lang.T("Invalid value"); return null; }
             bool isHexLike = t == DataType.Hex16 || t == DataType.Bin16 || s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) || s.StartsWith("0b", StringComparison.OrdinalIgnoreCase);
             if (scale != 1 && scale != 0 && !isHexLike) d /= scale;
             byte[] be;
@@ -866,16 +866,16 @@ namespace ModbusScanner
                 case DataType.Float64: be = BigEndian(BitConverter.GetBytes(d)); break;
                 default:
                     double r = Math.Round(d);
-                    if (Math.Abs(r - d) > 1e-9 && !isHexLike) { error = Name(t) + " acceptă doar numere întregi (după scalare: " + Fmt(d) + ")"; return null; }
+                    if (Math.Abs(r - d) > 1e-9 && !isHexLike) { error = Name(t) + Lang.T(" accepts integers only (after scaling: ") + Fmt(d) + ")"; return null; }
                     switch (t)
                     {
                         case DataType.Int16: if (r < short.MinValue || r > short.MaxValue) { error = "INT16: -32768…32767"; return null; } be = BigEndian(BitConverter.GetBytes((short)r)); break;
-                        case DataType.Int32: if (r < int.MinValue || r > int.MaxValue) { error = "INT32 în afara domeniului"; return null; } be = BigEndian(BitConverter.GetBytes((int)r)); break;
+                        case DataType.Int32: if (r < int.MinValue || r > int.MaxValue) { error = Lang.T("INT32 out of range"); return null; } be = BigEndian(BitConverter.GetBytes((int)r)); break;
                         case DataType.UInt32: if (r < 0 || r > uint.MaxValue) { error = "UINT32: 0…4294967295"; return null; } be = BigEndian(BitConverter.GetBytes((uint)r)); break;
                         case DataType.Int64: be = BigEndian(BitConverter.GetBytes((long)r)); break;
-                        case DataType.UInt64: if (r < 0) { error = "UINT64 nu poate fi negativ"; return null; } be = BigEndian(BitConverter.GetBytes((ulong)r)); break;
-                        default: // Int16 fara semn, Hex16, Bin16
-                            if (r < short.MinValue || r > ushort.MaxValue) { error = "Valoarea trebuie să încapă în 16 biți"; return null; }
+                        case DataType.UInt64: if (r < 0) { error = Lang.T("UINT64 cannot be negative"); return null; } be = BigEndian(BitConverter.GetBytes((ulong)r)); break;
+                        default: // unsigned Int16, Hex16, Bin16
+                            if (r < short.MinValue || r > ushort.MaxValue) { error = Lang.T("The value must fit in 16 bits"); return null; }
                             be = BigEndian(BitConverter.GetBytes((ushort)((int)r & 0xFFFF))); break;
                     }
                     break;

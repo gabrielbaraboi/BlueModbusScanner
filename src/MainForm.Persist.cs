@@ -6,12 +6,12 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Salvarea automată și „lista s-a schimbat”.
-    // - Orice schimbare a listei trece prin PushUndoStep (editare, meniu, import, șablon) sau prin Anulează / Refă;
-    //   amândouă cheamă ListChanged(), singurul semnal de schimbare. Lista se salvează singură la 2 s după ultima schimbare.
-    // - Setările se verifică la 30 s și se scriu doar dacă s-au schimbat.
-    // - Toate se scriu prin SafeFile (fișier .tmp + înlocuire + copie de rezervă).
-    // - Fereastra 1 primește fișierele deschise cu dublu-click cât rulează (SingleInstance).
+    // Automatic saving and “the list changed”.
+    // - Any change of the list goes through PushUndoStep (editing, menu, import, template) or through Undo / Redo;
+    //   both call ListChanged(), the only change signal. The list is saved automatically 2 s after the last change.
+    // - Settings are checked every 30 s and written only if they changed.
+    // - Everything is written through SafeFile (.tmp file + replace + backup copy).
+    // - Window 1 receives the files opened by double-click while it runs (SingleInstance).
     public partial class MainForm
     {
         System.Windows.Forms.Timer listSaveTimer, settingsSaveTimer;
@@ -30,12 +30,12 @@ namespace ModbusScanner
             settingsSaveTimer.Tick += (s, e) => SaveSettings();
             settingsSaveTimer.Start();
 
-            if (Program.Window == 1) { var q = SingleInstance.QueryMessage; }   // înregistrează mesajul înainte să vină
+            if (Program.Window == 1) { var q = SingleInstance.QueryMessage; }   // registers the message before it arrives
             Resize += (s, e) => { if (WindowState != FormWindowState.Minimized) restoreState = WindowState; };
             EnabledChanged += (s, e) => { if (Enabled && pendingOpen.Count > 0) BeginInvoke((Action)ProcessPendingOpen); };
         }
 
-        // semnalul unic „lista s-a schimbat” (se cheamă și înaintea schimbării: tot ce urmează rulează după ea)
+        // the single “list changed” signal (also called before the change: everything that follows runs after it)
         void ListChanged()
         {
             if (listSaveTimer == null) return;
@@ -66,10 +66,10 @@ namespace ModbusScanner
                 SafeFile.WriteAllText(AutoListPath, text, new UTF8Encoding(true));
                 lastListText = text;
             }
-            catch { }   // se reîncearcă la următoarea schimbare și la închidere
+            catch { }   // retried at the next change and on closing
         }
 
-        // ---------- un fișier deschis cu dublu-click cât programul rulează ----------
+        // ---------- a file opened by double-click while the application runs ----------
 
         protected override void WndProc(ref Message m)
         {
@@ -91,7 +91,7 @@ namespace ModbusScanner
             if (pendingOpen.Count == 0) return;
             if (WindowState == FormWindowState.Minimized) WindowState = restoreState;
             Activate();
-            if (!Enabled) return;   // e deschisă o fereastră de dialog: fișierul se deschide după ce o închizi
+            if (!Enabled) return;   // a dialog window is open: the file opens after you close it
             var files = pendingOpen.ToArray();
             pendingOpen.Clear();
             foreach (var f in files) OpenAnyFile(f);

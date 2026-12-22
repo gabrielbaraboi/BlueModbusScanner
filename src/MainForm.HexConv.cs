@@ -37,21 +37,21 @@ namespace ModbusScanner
 
         TabPage BuildHexTab()
         {
-            var page = new TabPage("Convertor HEX") { Padding = new Padding(6), UseVisualStyleBackColor = true };
+            var page = new TabPage(Lang.T("HEX converter")) { Padding = new Padding(6), UseVisualStyleBackColor = true };
             hexPage = page;
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 212));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             page.Controls.Add(root);
 
-            // ---- sus: HEX -> valori | valoare -> HEX ----
+            // ---- top: HEX -> values | value -> HEX ----
             var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = new Padding(0, 0, 0, 6) };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
             root.Controls.Add(top, 0, 0);
 
             var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0, 0, 8, 0) };
-            left.Controls.Add(new Label { Text = "HEX → valori (octeți în ordinea în care vin pe fir):", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
+            left.Controls.Add(new Label { Text = Lang.T("HEX → values (bytes in the order they come on the wire):"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
             tbHexIn = new TextBox { Multiline = true, Height = 54, Dock = DockStyle.Fill, Font = new Font("Consolas", 11f), ScrollBars = ScrollBars.Vertical, Text = "43726ca6" };
             hexDelay = new System.Windows.Forms.Timer { Interval = 250 };
             hexDelay.Tick += (s, e) => { hexDelay.Stop(); AnalyzeHex(); };
@@ -59,13 +59,13 @@ namespace ModbusScanner
             left.Controls.Add(tbHexIn);
             var opt = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             cbHexStep = Ui.Combo(240);
-            cbHexStep.Items.Add("valori 32/64 biți din 4 în 4 octeți");
-            cbHexStep.Items.Add("valori 32/64 biți din 2 în 2 octeți");
+            cbHexStep.Items.Add(Lang.T("32/64-bit values every 4 bytes"));
+            cbHexStep.Items.Add(Lang.T("32/64-bit values every 2 bytes"));
             cbHexStep.DropDownWidth = 240; cbHexStep.SelectedIndex = 0;
             cbHexStep.SelectedIndexChanged += (s, e) => AnalyzeHex();
             chkHFloat = HexChk("Float32", true); chkHU32 = HexChk("UINT32", true); chkHI32 = HexChk("INT32", true);
-            chkH16 = HexChk("16 biți", true); chkH64 = HexChk("64 biți", false); chkHText = HexChk("ASCII + binar", true);
-            chkHFull = HexChk("Float cu toate zecimalele", false);
+            chkH16 = HexChk(Lang.T("16 bits"), true); chkH64 = HexChk(Lang.T("64 bits"), false); chkHText = HexChk(Lang.T("ASCII + binary"), true);
+            chkHFull = HexChk(Lang.T("Float with all decimals"), false);
             opt.Controls.Add(cbHexStep);
             foreach (var c in new[] { chkHFloat, chkHU32, chkHI32, chkH16, chkH64, chkHText, chkHFull }) opt.Controls.Add(c);
             left.Controls.Add(opt);
@@ -76,7 +76,7 @@ namespace ModbusScanner
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             for (int i = 0; i < 3; i++) right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            right.Controls.Add(new Label { Text = "Valoare → HEX (ce trebuie să fie în registre):", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
+            right.Controls.Add(new Label { Text = Lang.T("Value → HEX (what the registers must contain):"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
             var vr = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Fill };
             tbValIn = new TextBox { Width = 170, Font = new Font("Consolas", 11f), Text = "242.4244" };
             cbValType = Ui.Combo(100);
@@ -87,26 +87,26 @@ namespace ModbusScanner
             right.Controls.Add(vr);
             lblValErr = new Label { AutoSize = true, ForeColor = Ui.Err };
             right.Controls.Add(lblValErr);
-            gridVal = SmallGrid(new[] { "Ordine", "HEX pe fir", "Registre (zecimal)" }, new[] { 34, 36, 30 });
+            gridVal = SmallGrid(new[] { Lang.T("Order"), Lang.T("HEX on the wire"), Lang.T("Registers (decimal)") }, new[] { 34, 36, 30 });
             gridVal.Dock = DockStyle.Fill;
             right.Controls.Add(gridVal);
             tbValIn.TextChanged += (s, e) => EncodeValue();
             cbValType.SelectedIndexChanged += (s, e) => EncodeValue();
             top.Controls.Add(right, 1, 0);
 
-            // ---- jos: tabele ca in captura ----
+            // ---- bottom: tables ----
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             hexGrids = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = false, ColumnCount = 4, Height = 100 };
             for (int i = 0; i < 4; i++) hexGrids.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
             scroll.Controls.Add(hexGrids);
             root.Controls.Add(scroll, 0, 1);
 
-            AddHexRow("text", new[] { "ASCII", "Binar (pe registre de 16 biți)" }, new[] { 2, 2 }, new[] { new[] { "#", "Text" }, new[] { "#", "Brut", "Binar" } });
+            AddHexRow("text", new[] { "ASCII", Lang.T("Binary (as 16-bit registers)") }, new[] { 2, 2 }, new[] { new[] { "#", "Text" }, new[] { "#", Lang.T("Raw"), Lang.T("Binary") } });
             AddHexRow("f32", Titles("Float", 4), null, Cols3("Float"));
             AddHexRow("u32", Titles("UINT32", 4), null, Cols3("UINT32"));
             AddHexRow("i32", Titles("INT32", 4), null, Cols3("INT32"));
             AddHexRow("w16", new[] { "INT16 – " + OrderTitle(WordOrder.ABCD, 2), "INT16 – " + OrderTitle(WordOrder.BADC, 2), "UINT16 – " + OrderTitle(WordOrder.ABCD, 2), "UINT16 – " + OrderTitle(WordOrder.BADC, 2) }, null,
-                new[] { new[] { "#", "Brut", "INT16" }, new[] { "#", "Brut", "INT16" }, new[] { "#", "Brut", "UINT16" }, new[] { "#", "Brut", "UINT16" } });
+                new[] { new[] { "#", Lang.T("Raw"), "INT16" }, new[] { "#", Lang.T("Raw"), "INT16" }, new[] { "#", Lang.T("Raw"), "UINT16" }, new[] { "#", Lang.T("Raw"), "UINT16" } });
             AddHexRow("f64", Titles("Float64", 8), null, Cols3("Float64"));
             AddHexRow("i64", Titles("INT64", 8), null, Cols3("INT64"));
 
@@ -129,7 +129,7 @@ namespace ModbusScanner
             return r;
         }
 
-        static string[][] Cols3(string val) { return new[] { new[] { "#", "Brut", val }, new[] { "#", "Brut", val }, new[] { "#", "Brut", val }, new[] { "#", "Brut", val } }; }
+        static string[][] Cols3(string val) { return new[] { new[] { "#", Lang.T("Raw"), val }, new[] { "#", Lang.T("Raw"), val }, new[] { "#", Lang.T("Raw"), val }, new[] { "#", Lang.T("Raw"), val } }; }
 
         static DataGridView SmallGrid(string[] cols, int[] weights)
         {
@@ -148,8 +148,8 @@ namespace ModbusScanner
                 g.Columns[i].SortMode = DataGridViewColumnSortMode.NotSortable;
             }
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Copiază", null, (s, e) => CopyGrid(g, false));
-            menu.Items.Add("Copiază tot tabelul", null, (s, e) => CopyGrid(g, true));
+            menu.Items.Add(Lang.T("Copy"), null, (s, e) => CopyGrid(g, false));
+            menu.Items.Add(Lang.T("Copy the whole table"), null, (s, e) => CopyGrid(g, true));
             g.ContextMenuStrip = menu;
             return g;
         }
@@ -188,7 +188,7 @@ namespace ModbusScanner
                 col += span;
                 holders.Add(p);
             }
-            var tag = new Panel(); // tine lista de controale ale randului
+            var tag = new Panel(); // keeps the list of the row's controls
             tag.Tag = holders;
             hexGroups[key] = tag;
         }
@@ -208,7 +208,7 @@ namespace ModbusScanner
             hexGrids.Height = visible * HexRowH + 4;
         }
 
-        // ordinea octetilor valorii (A = primul octet primit)
+        // byte order of the value (A = first byte received)
         static int[] Perm(WordOrder o, int n)
         {
             var p = new int[n];
@@ -219,7 +219,7 @@ namespace ModbusScanner
                     case WordOrder.ABCD: p[i] = i; break;
                     case WordOrder.DCBA: p[i] = n - 1 - i; break;
                     case WordOrder.BADC: p[i] = i ^ 1; break;
-                    default: p[i] = (n - 2 - (i & ~1)) + (i & 1); break; // cuvintele in ordine inversa
+                    default: p[i] = (n - 2 - (i & ~1)) + (i & 1); break; // words in reverse order
                 }
             }
             return p;
@@ -244,15 +244,15 @@ namespace ModbusScanner
             foreach (var g in hexTables.Values) g.Rows.Clear();
             ShowHexRow("text", chkHText.Checked); ShowHexRow("f32", chkHFloat.Checked); ShowHexRow("u32", chkHU32.Checked);
             ShowHexRow("i32", chkHI32.Checked); ShowHexRow("w16", chkH16.Checked); ShowHexRow("f64", chkH64.Checked); ShowHexRow("i64", chkH64.Checked);
-            if (data == null) { lblHexInfo.Text = "Nu e hex: " + err; lblHexInfo.ForeColor = Ui.Err; return; }
+            if (data == null) { lblHexInfo.Text = Lang.T("Not hex: ") + err; lblHexInfo.ForeColor = Ui.Err; return; }
             lblHexInfo.ForeColor = Ui.Muted;
-            lblHexInfo.Text = data.Length + " octeți" + (data.Length % 2 == 1 ? " – număr impar, ultimul octet apare doar la ASCII" : "") +
-                ". Acceptă „43 72 6C A6”, „43726ca6”, „0x43,0x72”. Click dreapta pe un tabel = copiere.";
+            lblHexInfo.Text = data.Length + Lang.T(" bytes") + (data.Length % 2 == 1 ? Lang.T(" – odd number, the last byte appears only in ASCII") : "") +
+                Lang.T(". Accepts “43 72 6C A6”, “43726ca6”, “0x43,0x72”. Right-click a table = copy.");
             var ci = CultureInfo.InvariantCulture;
             int step = cbHexStep.SelectedIndex == 1 ? 2 : 4;
             const int maxRows = 2000;
 
-            // ASCII + binar
+            // ASCII + binary
             if (chkHText.Checked)
             {
                 var sb = new StringBuilder();
@@ -303,7 +303,7 @@ namespace ModbusScanner
             }
         }
 
-        // permite si lipirea unei linii din Trafic/Terminal
+        // also allows pasting a line from Traffic/Terminal
         static string CleanLineForHex(string s)
         {
             var sb = new StringBuilder();
@@ -343,7 +343,7 @@ namespace ModbusScanner
                     float f = (float)d;
                     if ((double)f != d && !double.IsInfinity(d))
                     {
-                        lblValErr.Text = "Ca FLOAT32 se salvează de fapt " + f.ToString("G9", CultureInfo.InvariantCulture);
+                        lblValErr.Text = Lang.T("As FLOAT32 it is actually stored as ") + f.ToString("G9", CultureInfo.InvariantCulture);
                         lblValErr.ForeColor = Ui.Muted;
                     }
                 }

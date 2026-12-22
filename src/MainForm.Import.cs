@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Import de registre dintr-un tabel: lipit din Excel (Ctrl+V) sau dintr-un fișier CSV / TXT.
-    // Coloanele se recunosc după antet (Nume, Adresă, Tip, Scală, Unitate…), inclusiv formatul „Harta registri”.
+    // Importing registers from a table: pasted from Excel (Ctrl+V) or from a CSV / TXT file.
+    // Columns are recognized by header (Name, Address, Type, Scale, Unit…, in Romanian or English), including the “Harta registri” format.
     public partial class MainForm
     {
         void PasteFromClipboard()
@@ -19,7 +19,7 @@ namespace ModbusScanner
             try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); } catch { }
             if (string.IsNullOrEmpty(text) || (text.IndexOf('\t') < 0 && text.IndexOf('\n') < 0 && text.IndexOf(';') < 0 && text.IndexOf(',') < 0))
             {
-                Notify("În clipboard nu e un tabel. Copiază rândurile din Excel (cu antetul) și apasă Ctrl+V în tabel.", Lv.Warn, false);
+                Notify(Lang.T("There is no table in the clipboard. Copy the rows from Excel (with the header) and press Ctrl+V in the table."), Lv.Warn, false);
                 return;
             }
             ShowImport(text, "clipboard");
@@ -27,17 +27,17 @@ namespace ModbusScanner
 
         void ImportFileDialog()
         {
-            using (var d = new OpenFileDialog { Filter = "Tabel text (*.csv;*.txt)|*.csv;*.txt|Toate fișierele|*.*" })
+            using (var d = new OpenFileDialog { Filter = Lang.T("Text table (*.csv;*.txt)|*.csv;*.txt|All files|*.*") })
                 if (d.ShowDialog(this) == DialogResult.OK) ImportFile(d.FileName);
         }
 
         void ImportFile(string path)
         {
             try { ShowImport(DecodeText(File.ReadAllBytes(path)), Path.GetFileName(path)); }
-            catch (Exception ex) { Notify("Importul a eșuat: nu pot citi " + Path.GetFileName(path) + " (" + ex.Message + ")", Lv.Error); MessageBox.Show(this, ex.Message, "Nu pot citi fișierul", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { Notify(Lang.T("Import failed: cannot read ") + Path.GetFileName(path) + " (" + ex.Message + ")", Lv.Error); MessageBox.Show(this, ex.Message, Lang.T("Cannot read the file"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
-        // UTF-8 dacă e valid, altfel ANSI-ul Windows-ului (1250 pe Windows românesc)
+        // UTF-8 if valid, otherwise the Windows ANSI code page (1250 on a Romanian Windows)
         static string DecodeText(byte[] b)
         {
             int skip = (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) ? 3 : 0;
@@ -57,11 +57,11 @@ namespace ModbusScanner
                 result = d.Result; replace = d.Replace;
             }
             if (result.Count == 0) return;
-            PushUndo((replace ? "Înlocuiește lista cu " : "Importă ") + result.Count + " registre din " + source);
+            PushUndo((replace ? Lang.T("Replace the list with ") : Lang.T("Import ")) + result.Count + Lang.T(" registers from ") + source);
             lock (tagsLock) { if (replace) tags.Clear(); tags.AddRange(result); }
             RebuildKeepSelection(result);
             ScrollToLastVisible();
-            Notify("Importate " + result.Count + " registre din " + source + "  (Ctrl+Z = anulează)");
+            Notify(Lang.T("Imported ") + result.Count + Lang.T(" registers from ") + source + Lang.T("  (Ctrl+Z = undo)"));
         }
     }
 
@@ -84,11 +84,11 @@ namespace ModbusScanner
         public List<Tag> Result = new List<Tag>();
         public bool Replace { get { return rReplace.Checked; } }
 
-        static readonly string[] FieldNames = { "— ignoră —", "Nume", "Adresă", "Adresă PLC (HD0…)", "Slave ID", "Zonă", "Tip de date", "Ordine", "Scală", "Unitate" };
+        static readonly string[] FieldNames = { Lang.T("— ignore —"), Lang.T("Name"), Lang.T("Address"), Lang.T("PLC address (HD0…)"), "Slave ID", Lang.T("Area"), Lang.T("Data type"), Lang.T("Order"), Lang.T("Scale"), Lang.T("Unit") };
 
         public ImportDialog(string text, string source)
         {
-            Text = "Import registre din " + source;
+            Text = Lang.T("Import registers from ") + source;
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
@@ -107,7 +107,7 @@ namespace ModbusScanner
             root.Controls.Add(new Label
             {
                 AutoSize = true, Margin = new Padding(0, 0, 0, 6),
-                Text = "Am găsit " + (rows.Count - (headerRow >= 0 ? headerRow + 1 : 0)) + " rânduri și " + cols + " coloane. Verifică ce conține fiecare coloană – am ghicit după antet:"
+                Text = Lang.T("Found ") + (rows.Count - (headerRow >= 0 ? headerRow + 1 : 0)) + Lang.T(" rows and ") + cols + Lang.T(" columns. Check what each column contains – guessed from the header:")
             }, 0, 0);
 
             var mapPanel = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
@@ -126,17 +126,17 @@ namespace ModbusScanner
             root.Controls.Add(mapPanel, 0, 1);
 
             var opts = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 4) };
-            chkHeader = new CheckBox { Text = headerRow >= 0 ? "Antet pe rândul " + (headerRow + 1) : "Prima linie e antet", AutoSize = true, Checked = headerRow >= 0, Margin = new Padding(0, 5, 16, 0) };
+            chkHeader = new CheckBox { Text = headerRow >= 0 ? Lang.T("Header on row ") + (headerRow + 1) : Lang.T("The first line is a header"), AutoSize = true, Checked = headerRow >= 0, Margin = new Padding(0, 5, 16, 0) };
             chkHeader.CheckedChanged += (s, e) => { if (chkHeader.Checked && headerRow < 0) headerRow = 0; if (!chkHeader.Checked) headerRow = -1; Recalc(); };
             opts.Controls.Add(chkHeader);
-            opts.Controls.Add(new Label { Text = "Adresele sunt:", AutoSize = true, Margin = new Padding(0, 5, 4, 0) });
+            opts.Controls.Add(new Label { Text = Lang.T("The addresses are:"), AutoSize = true, Margin = new Padding(0, 5, 4, 0) });
             rBase0 = new RadioButton { Text = "0-based", AutoSize = true, Checked = true };
-            rBase1 = new RadioButton { Text = "1-based (scad 1)", AutoSize = true };
-            rModicon = new RadioButton { Text = "Modicon (40001 → zona din număr)", AutoSize = true };
+            rBase1 = new RadioButton { Text = Lang.T("1-based (subtract 1)"), AutoSize = true };
+            rModicon = new RadioButton { Text = Lang.T("Modicon (40001 → area from the number)"), AutoSize = true };
             foreach (var r in new[] { rBase0, rBase1, rModicon }) { r.CheckedChanged += (s, e) => Recalc(); opts.Controls.Add(r); }
-            opts.Controls.Add(new Label { Text = "Model PLC:", AutoSize = true, Margin = new Padding(16, 5, 4, 0) });
+            opts.Controls.Add(new Label { Text = Lang.T("PLC model:"), AutoSize = true, Margin = new Padding(16, 5, 4, 0) });
             cModel = Ui.Combo(200); cModel.DropDownWidth = 360;
-            cModel.Items.Add(new Item<int>(-1, "— fără PLC —"));
+            cModel.Items.Add(new Item<int>(-1, Lang.T("— no PLC —")));
             for (int i = 0; i < Plc.Models.Count; i++) cModel.Items.Add(new Item<int>(i, Plc.Models[i].Name));
             Ui.Select(cModel, Plc.Get(AddrSync.PlcIndex) != null ? AddrSync.PlcIndex : -1);
             if (cModel.SelectedIndex < 0) cModel.SelectedIndex = 0;
@@ -145,18 +145,18 @@ namespace ModbusScanner
             root.Controls.Add(opts, 0, 2);
 
             var defs = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 6) };
-            defs.Controls.Add(new Label { Text = "Unde lipsește din tabel:   Slave ID", AutoSize = true, Margin = new Padding(0, 5, 4, 0) });
+            defs.Controls.Add(new Label { Text = Lang.T("Where missing from the table:   Slave ID"), AutoSize = true, Margin = new Padding(0, 5, 4, 0) });
             nSlave = new NumericUpDown { Minimum = 0, Maximum = 255, Value = 1, Width = 60 };
             nSlave.ValueChanged += (s, e) => Recalc();
             defs.Controls.Add(nSlave);
-            defs.Controls.Add(new Label { Text = "Zonă", AutoSize = true, Margin = new Padding(12, 5, 4, 0) });
+            defs.Controls.Add(new Label { Text = Lang.T("Area"), AutoSize = true, Margin = new Padding(12, 5, 4, 0) });
             cArea = Ui.AreaCombo(false); Ui.Select(cArea, Area.HoldingRegister);
             cArea.SelectedIndexChanged += (s, e) => Recalc();
             defs.Controls.Add(cArea);
-            defs.Controls.Add(new Label { Text = "Tip", AutoSize = true, Margin = new Padding(12, 5, 4, 0) });
+            defs.Controls.Add(new Label { Text = Lang.T("Type"), AutoSize = true, Margin = new Padding(12, 5, 4, 0) });
             cType = Ui.TypeCombo();
             defs.Controls.Add(cType);
-            defs.Controls.Add(new Label { Text = "Ordine", AutoSize = true, Margin = new Padding(12, 5, 4, 0) });
+            defs.Controls.Add(new Label { Text = Lang.T("Order"), AutoSize = true, Margin = new Padding(12, 5, 4, 0) });
             cOrder = Ui.OrderCombo(); cOrder.Width = 210;
             Ui.FillOrders(cOrder, Ui.Get<DataType>(cType));
             cType.SelectedIndexChanged += (s, e) => { Ui.FillOrders(cOrder, Ui.Get<DataType>(cType)); Recalc(); };
@@ -171,7 +171,7 @@ namespace ModbusScanner
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
             };
             preview.DefaultCellStyle.Font = new Font("Consolas", 9.5f);
-            foreach (var h in new[] { "Nume", "Slave", "Zonă", "Adresă", "Modicon", "Tip", "Ordine", "Scală", "Unitate", "Problemă" })
+            foreach (var h in new[] { Lang.T("Name"), "Slave", Lang.T("Area"), Lang.T("Address"), "Modicon", Lang.T("Type"), Lang.T("Order"), Lang.T("Scale"), Lang.T("Unit"), Lang.T("Problem") })
                 preview.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = h, SortMode = DataGridViewColumnSortMode.NotSortable });
             int[] w = { 260, 50, 80, 70, 80, 80, 90, 60, 70, 260 };
             for (int i = 0; i < w.Length; i++) preview.Columns[i].Width = w[i];
@@ -179,10 +179,10 @@ namespace ModbusScanner
 
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
             lSummary = new Label { AutoSize = true, Margin = new Padding(0, 6, 20, 0) };
-            rAdd = new RadioButton { Text = "Adaugă la listă", AutoSize = true, Checked = true, Margin = new Padding(0, 4, 6, 0) };
-            rReplace = new RadioButton { Text = "Înlocuiește lista", AutoSize = true, Margin = new Padding(0, 4, 20, 0) };
-            bOk = new Button { Text = "Importă", AutoSize = true };
-            var bCancel = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
+            rAdd = new RadioButton { Text = Lang.T("Add to the list"), AutoSize = true, Checked = true, Margin = new Padding(0, 4, 6, 0) };
+            rReplace = new RadioButton { Text = Lang.T("Replace the list"), AutoSize = true, Margin = new Padding(0, 4, 20, 0) };
+            bOk = new Button { Text = Lang.T("Import"), AutoSize = true };
+            var bCancel = new Button { Text = Lang.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
             bOk.Click += (s, e) => { if (Result.Count > 0) DialogResult = DialogResult.OK; };
             bottom.Controls.Add(lSummary); bottom.Controls.Add(rAdd); bottom.Controls.Add(rReplace); bottom.Controls.Add(bOk); bottom.Controls.Add(bCancel);
             root.Controls.Add(bottom, 0, 5);
@@ -193,7 +193,7 @@ namespace ModbusScanner
             Recalc();
         }
 
-        // ---------- tabelul ----------
+        // ---------- the table ----------
 
         static List<string[]> ParseTable(string text)
         {
@@ -232,8 +232,8 @@ namespace ModbusScanner
         string Sample(int c)
         {
             if (headerRow >= 0 && Cell(headerRow, c).Length > 0) return Cell(headerRow, c);
-            for (int r = Math.Max(0, headerRow + 1); r < rows.Count && r < headerRow + 30; r++) if (Cell(r, c).Length > 0) return "„" + Cell(r, c) + "”";
-            return "(goală)";
+            for (int r = Math.Max(0, headerRow + 1); r < rows.Count && r < headerRow + 30; r++) if (Cell(r, c).Length > 0) return Lang.T("“") + Cell(r, c) + "”";
+            return Lang.T("(empty)");
         }
 
         static string Short(string s) { return s.Length > 28 ? s.Substring(0, 26) + "…" : s; }
@@ -248,14 +248,14 @@ namespace ModbusScanner
             return sb.ToString().ToLowerInvariant().Trim();
         }
 
-        // ---------- recunoașterea coloanelor ----------
+        // ---------- recognizing the columns ----------
 
         static ImpField HeaderField(string h, out bool modicon)
         {
             modicon = false;
             var n = Norm(h).Replace("_", " ").Replace(".", "").Trim();
             if (n.Length == 0) return ImpField.Ignore;
-            if (n == "id io" || n == "idio") return ImpField.Ignore;                       // ID-ul din SCADA, nu slave-ul
+            if (n == "id io" || n == "idio") return ImpField.Ignore;                       // the SCADA ID, not the slave
             if (n.Contains("modicon")) { modicon = true; return ImpField.Address; }
             if (n.Contains("plc") || n == "operand" || n == "xinje" || n.Contains("registru plc")) return ImpField.Plc;
             if (n == "slave" || n == "slave id" || n == "id" || n == "unit id" || n == "unitid" || n == "adresa slave" || n == "nod" || n == "device id" || n == "id slave") return ImpField.Slave;
@@ -298,11 +298,11 @@ namespace ModbusScanner
                     if (m) modiconHeader = true;
                 }
                 if (f == ImpField.Ignore) f = GuessFromValues(c, used);
-                // a doua coloană cu același rol (ex. „Registru” de la Citire și de la Scriere în Harta registri) rămâne ca rezervă
+                // a second column with the same role (e.g. “Registru” under both read and write in Harta registri) stays as a spare
                 maps[c].SelectedIndex = (int)f;
                 used.Add((int)f);
             }
-            // doar după antet: valori ca 41088 pot fi adrese 0-based reale (Xinje HD0, Schneider 45099)
+            // only by header: values such as 41088 may be real 0-based addresses (Xinje HD0, Schneider 45099)
             if (modiconHeader) rModicon.Checked = true;
         }
 
@@ -332,7 +332,7 @@ namespace ModbusScanner
             return ImpField.Ignore;
         }
 
-        // „FLOAT32”, „Float (CDAB)”, „REAL”, „DWORD”, „U16”, „BIT”…
+        // “FLOAT32”, “Float (CDAB)”, “REAL”, “DWORD”, “U16”, “BIT”…
         public static bool ParseTypeLoose(string v, out DataType t, out WordOrder? order)
         {
             order = null; t = DataType.Int16;
@@ -393,7 +393,7 @@ namespace ModbusScanner
             return false;
         }
 
-        // „0.1”, „/10”, „x10”, „Trebuie impartit la 10”, „Se inmulteste cu 2”
+        // “0.1”, “/10”, “x10”, “Trebuie impartit la 10” (divide by 10), “Se inmulteste cu 2” (multiply by 2)
         static bool ParseScaleLoose(string v, out double d)
         {
             d = 1;
@@ -405,7 +405,7 @@ namespace ModbusScanner
             m = Regex.Match(n, @"(inmult\w*|[x×*])\s*(cu\s*)?(\d+(\.\d+)?)");
             if (m.Success && double.TryParse(m.Groups[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out x) && x != 0)
             {
-                // „Se scrie valoarea x10” (partea de scriere din Harta registri): în registru e valoarea × 10 → scala 0.1
+                // “Se scrie valoarea x10” (the write side of Harta registri): the register holds value × 10 → scale 0.1
                 d = n.Contains("scrie") ? 1 / x : x;
                 return true;
             }
@@ -413,7 +413,7 @@ namespace ModbusScanner
             return false;
         }
 
-        // ---------- rezultatul ----------
+        // ---------- the result ----------
 
         List<int> ColsFor(ImpField f)
         {
@@ -457,23 +457,23 @@ namespace ModbusScanner
                     {
                         Area ma;
                         if (Ui.TryParseModicon(addrText, out ma, out addr)) t.Area = ma;
-                        else { addr = -1; problem = "„" + addrText + "” nu e adresă Modicon"; }
+                        else { addr = -1; problem = Lang.T("“") + addrText + Lang.T("” is not a Modicon address"); }
                     }
                     else
                     {
                         int v;
                         if (Ui.ParseAddr(addrText, out v)) addr = rBase1.Checked ? v - 1 : v;
-                        if (addr < 0) problem = "adresă invalidă „" + addrText + "”";
+                        if (addr < 0) problem = Lang.T("invalid address “") + addrText + "”";
                     }
                 }
                 else if (plcText.Length > 0)
                 {
                     Area pa; int pAddr; string err;
-                    if (model == null) problem = "alege modelul de PLC (sus)";
+                    if (model == null) problem = Lang.T("choose the PLC model (above)");
                     else if (Plc.TryParse(model, plcText, areaGiven ? (Area?)t.Area : null, out pa, out pAddr, out err)) { t.Area = pa; addr = pAddr; }
                     else problem = err;
                 }
-                else problem = "fără adresă";
+                else problem = Lang.T("no address");
                 t.Address = Math.Max(0, addr);
 
                 string sl = First(r, cSlave);
@@ -481,7 +481,7 @@ namespace ModbusScanner
                 {
                     byte b;
                     if (byte.TryParse(sl, NumberStyles.Integer, CultureInfo.InvariantCulture, out b)) t.Slave = b;
-                    else if (problem == null) problem = "Slave ID invalid „" + sl + "”";
+                    else if (problem == null) problem = Lang.T("Invalid slave ID “") + sl + "”";
                 }
 
                 DataType dt; WordOrder? oHint = null;
@@ -496,7 +496,7 @@ namespace ModbusScanner
 
                 WordOrder wo;
                 string ordText = First(r, cOrd);
-                WordOrder? obsOrder = OrderInText(First(r, cScale));   // „Ordine CDAB” din Observații (exportul Harta registri)
+                WordOrder? obsOrder = OrderInText(First(r, cScale));   // “Ordine CDAB” in the notes (the Harta registri export)
                 if (ordText.Length > 0 && ParseOrderLoose(ordText, out wo)) t.Order = wo;
                 else if (oHint.HasValue) t.Order = oHint.Value;
                 else if (obsOrder.HasValue) t.Order = obsOrder.Value;
@@ -506,14 +506,14 @@ namespace ModbusScanner
                 double sc;
                 if (!AreaInfo.IsBit(t.Area) && ParseScaleLoose(First(r, cScale), out sc)) t.Scale = sc;
                 string unit = First(r, cUnit);
-                // unitate scurtă (V, kWh) sau listă de stări („0=Oprit, 1=Pornit”); „0=NU, 1=DA” la biți e implicit, nu-l păstrăm
+                // short unit (V, kWh) or list of states (“0=Off, 1=On”); “0=NU, 1=DA” on bits is the default and is not kept
                 if (MainForm.IsEnumUnit(unit) ? unit.Length <= 200 && Norm(unit).Replace(" ", "") != "0=nu,1=da" : unit.Length <= 16 && !AreaInfo.IsBit(t.Area)) t.Unit = unit;
                 t.Name = First(r, cName);
                 if (t.Name.Length == 0) t.Name = plcText.Length > 0 ? plcText.ToUpperInvariant() : t.AutoName();
-                if (problem == null && t.Address + t.Words - 1 > 65535) problem = "depășește adresa 65535";
+                if (problem == null && t.Address + t.Words - 1 > 65535) problem = Lang.T("goes past address 65535");
                 if (problem != null)
                 {
-                    // rând de titlu / secțiune (un singur text pe rând): îl sărim fără să-l numărăm ca problemă
+                    // title / section row (a single text on the row): skipped without counting it as a problem
                     int filled = 0;
                     foreach (var x in rows[r]) if (x.Length > 0) filled++;
                     if (filled <= 1) continue;
@@ -528,12 +528,12 @@ namespace ModbusScanner
                 if (gridRows.Count < 3000) gridRows.Add(gr);
             }
             preview.Rows.AddRange(gridRows.ToArray());
-            lSummary.Text = Result.Count + " registre de importat" + (bad > 0 ? "  •  " + bad + " rânduri sărite (roșu)" : "");
+            lSummary.Text = Result.Count + Lang.T(" registers to import") + (bad > 0 ? "  •  " + bad + Lang.T(" rows skipped (red)") : "");
             lSummary.ForeColor = Result.Count > 0 ? Ui.Ok : Ui.Err;
             bOk.Enabled = Result.Count > 0;
         }
 
-        // .NET 4.0 fără System.Core: o mulțime simplă de int-uri
+        // .NET 4.0 without System.Core: a simple set of ints
         class HashSetLite
         {
             readonly List<int> l = new List<int>();

@@ -6,22 +6,22 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Aspectul programului (1.10):
-    //  - temă deschisă (zona de lucru albă, barele gri) sau închisă (tot programul);
-    //  - tabele cu antet plat, linii fine, selecție albastră deschisă;
-    //  - butoane plate, cu chenar subțire; acțiunea principală plină (verde / albastru);
-    //  - imagine clară la scalare Windows 125–150 % (mărimile fixe cresc odată cu textul).
-    // Culorile scrise în cod pentru tema deschisă se transformă singure pentru tema închisă:
-    // fundalurile deschise devin închise, textele închise devin deschise, păstrând nuanța (roșu, verde, albastru).
+    // Appearance of the application (1.10):
+    //  - light theme (white work area, grey bars) or dark (the whole application);
+    //  - tables with a flat header, thin lines, light blue selection;
+    //  - flat buttons with a thin border; the main action is solid (green / blue);
+    //  - sharp image at 125–150 % Windows scaling (fixed sizes grow with the text).
+    // Colours written in code for the light theme are converted automatically for the dark one:
+    // light backgrounds become dark, dark texts become light, keeping the hue (red, green, blue).
     static class Theme
     {
-        // 1.10.2: tema închisă a fost scoasă (unele părți Windows rămâneau albe, iar schimbarea se vedea pe bucăți).
-        // Culorile de mai jos păstrează varianta închisă doar ca valoare moartă; Dark e mereu false.
+        // 1.10.2: the dark theme was removed (some Windows parts stayed white, and the change was visible piece by piece).
+        // The colours below keep the dark variant only as a dead value; Dark is always false.
         public const bool Dark = false;
 
-        // ---------- culori ----------
-        public static Color Chrome { get { return Dark ? Color.FromArgb(36, 37, 41) : SystemColors.Control; } }   // barele de sus / jos
-        public static Color Work { get { return Dark ? Color.FromArgb(27, 28, 31) : Color.White; } }              // zona de lucru
+        // ---------- colours ----------
+        public static Color Chrome { get { return Dark ? Color.FromArgb(36, 37, 41) : SystemColors.Control; } }   // top / bottom bars
+        public static Color Work { get { return Dark ? Color.FromArgb(27, 28, 31) : Color.White; } }              // work area
         public static Color Input { get { return Dark ? Color.FromArgb(44, 46, 51) : Color.White; } }
         public static Color Text { get { return Dark ? Color.FromArgb(228, 230, 234) : SystemColors.ControlText; } }
         public static Color Muted { get { return Dark ? Color.FromArgb(150, 155, 163) : Color.FromArgb(105, 105, 105); } }
@@ -34,23 +34,23 @@ namespace ModbusScanner
         public static Color ButtonBack { get { return Dark ? Color.FromArgb(48, 50, 56) : Color.White; } }
         public static Color ButtonHover { get { return Dark ? Color.FromArgb(60, 66, 76) : Color.FromArgb(230, 247, 253); } }
         public static Color ButtonLine { get { return Dark ? Color.FromArgb(86, 90, 99) : Color.FromArgb(176, 176, 176); } }
-        public static Color PaleCol { get { return Dark ? Color.FromArgb(32, 33, 37) : Color.FromArgb(250, 250, 250); } }  // coloanele calculate
-        public static Color Changed1 { get { return Dark ? Color.FromArgb(92, 78, 22) : Color.FromArgb(255, 243, 176); } }   // valoare tocmai schimbată
+        public static Color PaleCol { get { return Dark ? Color.FromArgb(32, 33, 37) : Color.FromArgb(250, 250, 250); } }  // computed columns
+        public static Color Changed1 { get { return Dark ? Color.FromArgb(92, 78, 22) : Color.FromArgb(255, 243, 176); } }   // value just changed
         public static Color PausedText { get { return Dark ? Color.FromArgb(120, 124, 132) : Color.FromArgb(150, 150, 150); } }
-        // 1.11: cromatica BlueNote (Pantone 298 C / 376 C / 485 C și negru). Pe fondurile pline, textul e negru;
-        // pentru text pe alb se folosesc variante mai închise ale aceleiași nuanțe, ca să rămână citibil.
+        // 1.11: BlueNote colours (Pantone 298 C / 376 C / 485 C and black). On solid backgrounds the text is black;
+        // for text on white, darker variants of the same hue are used, to stay readable.
         public static readonly Color BrandCyan = Color.FromArgb(0, 182, 237);    // #00b6ed
         public static readonly Color BrandGreen = Color.FromArgb(149, 193, 30);  // #95c11e
         public static readonly Color BrandRed = Color.FromArgb(227, 4, 19);      // #e30413
         public static readonly Color BrandBlack = Color.Black;                   // #000000
-        public static readonly Color CyanText = Color.FromArgb(0, 123, 163);     // #007ba3, cyan citibil pe alb
-        public static readonly Color GreenText = Color.FromArgb(86, 119, 15);    // #56770f, verde citibil pe alb
+        public static readonly Color CyanText = Color.FromArgb(0, 123, 163);     // #007ba3, cyan readable on white
+        public static readonly Color GreenText = Color.FromArgb(86, 119, 15);    // #56770f, green readable on white
         public static readonly Color CyanTint = Color.FromArgb(230, 247, 253);   // hover
         public static readonly Color Go = BrandGreen, GoHover = Color.FromArgb(134, 174, 27);
         public static readonly Color Blue = BrandCyan, BlueHover = Color.FromArgb(0, 163, 212);
         public static readonly Color StatusOk = BrandGreen, StatusErr = BrandRed, StatusOff = Color.FromArgb(170, 170, 170);
 
-        // o culoare de text gândită pentru fundal alb, citibilă și pe fundal închis (aceeași nuanță, mai deschisă)
+        // a text colour meant for a white background, readable on a dark one too (same hue, lighter)
         public static Color Fore(Color c)
         {
             if (!Dark || c.IsEmpty || c.A < 255) return c;
@@ -59,7 +59,7 @@ namespace ModbusScanner
             return FromHsl(h, Math.Min(s, 0.75), 0.92 - l * 0.45);
         }
 
-        // un fundal gândit pentru temă deschisă: deschis → închis (cu nuanța păstrată slab); fundalurile pline rămân
+        // a background meant for the light theme: light → dark (hue kept faintly); solid backgrounds stay
         public static Color Back(Color c)
         {
             if (!Dark || c.IsEmpty || c.A < 255) return c;
@@ -104,18 +104,18 @@ namespace ModbusScanner
             return Color.FromArgb((int)Math.Round(r * 255), (int)Math.Round(g * 255), (int)Math.Round(b * 255));
         }
 
-        // ---------- aplicarea pe ferestre ----------
-        // culorile originale (cele din cod, pentru tema deschisă) se țin minte la prima trecere,
-        // ca tema să poată fi schimbată înainte și înapoi oricât
+        // ---------- applying to windows ----------
+        // the original colours (those in code, for the light theme) are remembered at the first pass,
+        // so the theme can be switched back and forth any number of times
         class Orig { public Color Back, Fore; public bool BackAmbient, ForeAmbient; }
         static readonly Dictionary<Control, Orig> orig = new Dictionary<Control, Orig>();
-        // după coloană, nu după stil: DataGridViewCellStyle se compară după valori (culoare, font…),
-        // deci după ce i-am schimbat culoarea nu se mai găsea în dicționar și culoarea închisă rămânea „originală”
+        // by column, not by style: DataGridViewCellStyle compares by value (colour, font…),
+        // so after changing its colour it was no longer found in the dictionary and the dark colour became the “original”
         static readonly Dictionary<DataGridViewColumn, Color[]> origStyles = new Dictionary<DataGridViewColumn, Color[]>();
         static readonly Dictionary<Control, bool> skip = new Dictionary<Control, bool>();
         static readonly Dictionary<Button, Color> primary = new Dictionary<Button, Color>();
 
-        // controale desenate de mână (navigarea, afișajul mare): își iau singure culorile
+        // hand-drawn controls (navigation, large display): take their own colours
         public static void Skip(Control c) { skip[c] = true; }
 
         public static void Apply(Control root)
@@ -163,7 +163,7 @@ namespace ModbusScanner
                 else if (c is ToolStrip)
                 {
                     var ts = (ToolStrip)c;
-                    ts.Renderer = ToolStripManager.Renderer;   // bara de jos: aceleași culori ca meniurile
+                    ts.Renderer = ToolStripManager.Renderer;   // bottom bar: the same colours as the menus
                     ts.BackColor = Chrome; ts.ForeColor = Text;
                 }
                 else
@@ -178,7 +178,7 @@ namespace ModbusScanner
             c.Invalidate();
         }
 
-        // ---------- butoane ----------
+        // ---------- buttons ----------
 
         public static void MarkPrimary(Button b, Color fill)
         {
@@ -188,11 +188,11 @@ namespace ModbusScanner
             StyleButton(b);
         }
 
-        // butoanele care pornesc / conectează: pline; „Oprește” / „Deconectează”: ca restul
+        // buttons that start / connect: solid; “Stop” / “Disconnect”: like the rest
         static bool IsGoText(string t)
         {
             t = (t ?? "").Replace("🔍", "").TrimStart('▶', '■', '●', '⟳', ' ');
-            return t.StartsWith("Pornește") || t.StartsWith("Conectează") || t.StartsWith("Caută") || t.StartsWith("Instalează");
+            return t.StartsWith(Lang.T("Start")) || t.StartsWith(Lang.T("Connect")) || t.StartsWith(Lang.T("Find")) || t.StartsWith(Lang.T("Install"));
         }
 
         public static void StyleButton(Button b)
@@ -229,7 +229,7 @@ namespace ModbusScanner
             return Dark ? Color.FromArgb(205, 210, 218) : Color.FromArgb(30, 30, 30);
         }
 
-        // ---------- tabele ----------
+        // ---------- tables ----------
 
         public static void StyleGrid(DataGridView g)
         {
@@ -260,9 +260,9 @@ namespace ModbusScanner
             g.Invalidate();
         }
 
-        // ---------- scalare (Windows la 125 %, 150 % …) ----------
-        // Fonturile cresc singure; mărimile fixe din cod (lățimea unei liste, a unei coloane) se înmulțesc aici,
-        // o singură dată pe control. Lățimile coloanelor din Citire / scriere au deja calculul lor.
+        // ---------- scaling (Windows at 125 %, 150 % …) ----------
+        // Fonts grow by themselves; the fixed sizes in code (width of a list, of a column) are multiplied here,
+        // once per control. The column widths of Read / write already have their own computation.
 
         public static float Dpi = 1f;
         static readonly Dictionary<Control, bool> scaled = new Dictionary<Control, bool>();
@@ -321,7 +321,7 @@ namespace ModbusScanner
             foreach (Control x in c.Controls) ScaleOne(x);
         }
 
-        // ---------- setarea din setari.txt, citită înainte de prima fereastră ----------
+        // ---------- the setting in setari.txt, read before the first window ----------
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -340,18 +340,18 @@ namespace ModbusScanner
             DpiAwareOff = dpiOff;
             if (!dpiOff && Type.GetType("Mono.Runtime") == null) try { SetProcessDPIAware(); } catch { }
             try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) Dpi = Math.Max(1f, g.DpiX / 96f); } catch { Dpi = 1f; }
-            float forced;   // doar pentru teste: scalarea fără un ecran cu 150 %
+            float forced;   // only for tests: scaling without a 150 % screen
             if (float.TryParse(Environment.GetEnvironmentVariable("BMS_DPI") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out forced) && forced >= 1 && forced <= 3) Dpi = forced;
         }
 
         public static bool DpiAwareOff;
     }
 
-    // Toate ferestrele programului: la deschidere primesc tema și scalarea
+    // All windows of the application: they get the theme and scaling when opened
     public class AppForm : Form
     {
-        public bool OwnTheme;   // fereastra își desenează singură culorile (afișajul mare)
-        public bool KeepSize;   // mărimea vine din setări (ferestre separate): nu se înmulțește la scalare
+        public bool OwnTheme;   // the window draws its own colours (the large display)
+        public bool KeepSize;   // the size comes from the settings (separate windows): not multiplied by the scaling
 
         protected override void OnLoad(EventArgs e)
         {

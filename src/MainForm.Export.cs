@@ -8,20 +8,20 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Import / Export: harta registrelor pentru inginerii SCADA (formatul „Harta registri”, același ca în aplicația Xinje)
-    // și tabelul cu valorile citite (pentru procese-verbale de probe).
+    // Import / Export: the register map for SCADA engineers (the “Harta registri” format, the same as in the Xinje application)
+    // and the table with the values read (for test reports).
     public partial class MainForm
     {
         void ShowImportExportMenu(Control anchor)
         {
             var m = new ContextMenuStrip();
-            m.Items.Add(new ToolStripMenuItem("Lipește registre din Excel", null, (s, e) => { tabs.SelectedIndex = 0; PasteFromClipboard(); }) { ShortcutKeyDisplayString = "Ctrl+V" });
-            m.Items.Add("Importă din fișier CSV / TXT…", null, (s, e) => ImportFileDialog());
+            m.Items.Add(new ToolStripMenuItem(Lang.T("Paste registers from Excel"), null, (s, e) => { tabs.SelectedIndex = 0; PasteFromClipboard(); }) { ShortcutKeyDisplayString = "Ctrl+V" });
+            m.Items.Add(Lang.T("Import from CSV / TXT file…"), null, (s, e) => ImportFileDialog());
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Exportă harta registrelor pentru SCADA (Excel)…", null, (s, e) => ExportHarta());
-            m.Items.Add("Exportă tabelul cu valorile citite (Excel)…", null, (s, e) => ExportValues());
+            m.Items.Add(Lang.T("Export the register map for SCADA (Excel)…"), null, (s, e) => ExportHarta());
+            m.Items.Add(Lang.T("Export the table with the values read (Excel)…"), null, (s, e) => ExportValues());
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(new ToolStripMenuItem("Copiază tot tabelul (pentru Excel)", null, (s, e) => CopyAllTags()));
+            m.Items.Add(new ToolStripMenuItem(Lang.T("Copy the whole table (for Excel)"), null, (s, e) => CopyAllTags()));
             m.Closed += (s, e) => BeginInvoke((Action)(() => m.Dispose()));
             m.Show(anchor, new Point(0, anchor.Height));
         }
@@ -77,16 +77,16 @@ namespace ModbusScanner
         void ExportHarta()
         {
             int total; lock (tagsLock) total = tags.Count;
-            if (total == 0) { Notify("Lista e goală – nu am ce exporta.", Lv.Warn, false); return; }
-            using (var f = new AppForm { Text = "Exportă harta registrelor", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
+            if (total == 0) { Notify(Lang.T("The list is empty – nothing to export."), Lv.Warn, false); return; }
+            using (var f = new AppForm { Text = Lang.T("Export the register map"), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi })
             {
                 var t = Ui.Form2Col();
                 var tbProj = new TextBox { Width = 260, Text = currentTemplate };
-                Ui.Row(t, "Proiect / echipament:", tbProj);
-                var chkWrite = new CheckBox { Text = "Pune holding registers și coils și la „Scriere”", AutoSize = true };
-                var chkGroup = new CheckBox { Text = "Grupează pe slave ID (rând de secțiune „ID n”)", AutoSize = true };
-                var chkVis = new CheckBox { Text = "Doar rândurile afișate acum (filtru)", AutoSize = true, Checked = FilterActive, Enabled = FilterActive };
-                var chkOpen = new CheckBox { Text = "Deschide fișierul după export", AutoSize = true, Checked = true };
+                Ui.Row(t, Lang.T("Project / device:"), tbProj);
+                var chkWrite = new CheckBox { Text = Lang.T("Put holding registers and coils under “Scriere” (write) too"), AutoSize = true };
+                var chkGroup = new CheckBox { Text = Lang.T("Group by slave ID (section row “ID n”)"), AutoSize = true };
+                var chkVis = new CheckBox { Text = Lang.T("Only the rows displayed now (filter)"), AutoSize = true, Checked = FilterActive, Enabled = FilterActive };
+                var chkOpen = new CheckBox { Text = Lang.T("Open the file after export"), AutoSize = true, Checked = true };
                 var slaves = new List<byte>();
                 lock (tagsLock) foreach (var x in tags) if (!slaves.Contains(x.Slave)) slaves.Add(x.Slave);
                 chkGroup.Checked = slaves.Count > 1;
@@ -94,12 +94,12 @@ namespace ModbusScanner
                 var info = new Label
                 {
                     AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(440, 0), Margin = new Padding(0, 6, 0, 0),
-                    Text = "Același format ca exportul din aplicația Xinje: Nume parametru · Registru (0-based) · Tip registru · Tip data · Valori (unitatea) · Observații (scala, ordinea octeților). Coloanele ID_IO rămân goale pentru SCADA."
+                    Text = Lang.T("The same format as the export of the Xinje application: Nume parametru · Registru (0-based) · Tip registru · Tip data · Valori (unit) · Observații (scale, byte order). The ID_IO columns stay empty for SCADA. The column names in the file stay in Romanian.")
                 };
                 t.Controls.Add(info); t.SetColumnSpan(info, 2);
                 var btns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 0, 0) };
-                var ok = new Button { Text = "Exportă…", AutoSize = true, DialogResult = DialogResult.OK };
-                var no = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
+                var ok = new Button { Text = Lang.T("Export…"), AutoSize = true, DialogResult = DialogResult.OK };
+                var no = new Button { Text = Lang.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
                 btns.Controls.Add(no); btns.Controls.Add(ok);
                 t.Controls.Add(btns); t.SetColumnSpan(btns, 2);
                 f.Controls.Add(t); f.AcceptButton = ok; f.CancelButton = no;
@@ -113,10 +113,10 @@ namespace ModbusScanner
                     try
                     {
                         int n = WriteHarta(d.FileName, proj, TagsForExport(chkVis.Checked), chkWrite.Checked, chkGroup.Checked);
-                        Notify("Harta registrelor exportată: " + n + " rânduri → " + Path.GetFileName(d.FileName));
+                        Notify(Lang.T("Register map exported: ") + n + Lang.T(" rows → ") + Path.GetFileName(d.FileName));
                         if (chkOpen.Checked) OpenFile(d.FileName);
                     }
-                    catch (Exception ex) { Notify("Exportul a eșuat: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la export", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { Notify(Lang.T("Export failed: ") + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, Lang.T("Export error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }
             }
         }
@@ -182,23 +182,23 @@ namespace ModbusScanner
             return written;
         }
 
-        // ---------- tabelul cu valori (raport) ----------
+        // ---------- the table with values (report) ----------
 
         void ExportValues()
         {
             int total; lock (tagsLock) total = tags.Count;
-            if (total == 0) { Notify("Lista e goală – nu am ce exporta.", Lv.Warn, false); return; }
+            if (total == 0) { Notify(Lang.T("The list is empty – nothing to export."), Lv.Warn, false); return; }
             var list = TagsForExport(FilterActive);
-            using (var d = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "Citire " + (currentTemplate.Length > 0 ? CleanName(currentTemplate) + " " : "") + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".xlsx" })
+            using (var d = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = Lang.T("Reading ##2") + (currentTemplate.Length > 0 ? CleanName(currentTemplate) + " " : "") + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".xlsx" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try
                 {
                     WriteValues(d.FileName, list);
-                    Notify("Tabel exportat: " + list.Count + " rânduri → " + Path.GetFileName(d.FileName));
+                    Notify(Lang.T("Table exported: ") + list.Count + Lang.T(" rows → ") + Path.GetFileName(d.FileName));
                     OpenFile(d.FileName);
                 }
-                catch (Exception ex) { Notify("Exportul a eșuat: " + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, "Eroare la export", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception ex) { Notify(Lang.T("Export failed: ") + ex.Message, Lv.Error); MessageBox.Show(this, ex.Message, Lang.T("Export error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
 
@@ -206,12 +206,12 @@ namespace ModbusScanner
         {
                     var x = new XlsxSheet();
                     var model = Plc.Get(AddrSync.PlcIndex);
-                    string title = "Citire " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + (connDescription.Length > 0 ? "  –  " + connDescription : "")
-                        + (currentTemplate.Length > 0 ? "  –  " + currentTemplate : "") + (FilterActive ? "  –  filtru: " + tbFilter.Text.Trim() : "");
+                    string title = Lang.T("Reading ##2") + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + (connDescription.Length > 0 ? "  –  " + connDescription : "")
+                        + (currentTemplate.Length > 0 ? "  –  " + currentTemplate : "") + (FilterActive ? Lang.T("  –  filter: ") + tbFilter.Text.Trim() : "");
                     x.Cell(1, 1, title, XlsxSheet.STitle);
-                    var head = new List<string> { "Nume", "Slave", "Zonă", "Adresă", "Modicon" };
-                    if (model != null) head.Add("Adresă PLC (" + model.Short + ")");
-                    head.AddRange(new[] { "Tip", "Ordine", "Scală", "Valoare", "Unitate", "Min", "Max", "Brut (hex)", "Ora", "Stare" });
+                    var head = new List<string> { Lang.T("Name"), "Slave", Lang.T("Area"), Lang.T("Address"), "Modicon" };
+                    if (model != null) head.Add(Lang.T("PLC address (") + model.Short + ")");
+                    head.AddRange(new[] { Lang.T("Type"), Lang.T("Order"), Lang.T("Scale"), Lang.T("Value"), Lang.T("Unit"), "Min", "Max", Lang.T("Raw (hex)"), Lang.T("Time"), Lang.T("Status") });
                     for (int c = 0; c < head.Count; c++) x.Cell(2, c + 1, head[c], XlsxSheet.SHead);
                     int R = 3;
                     foreach (var t in list)
@@ -233,7 +233,7 @@ namespace ModbusScanner
                         if (double.IsNaN(t.Max)) x.Cell(R, c++, "", XlsxSheet.SData); else x.NumD(R, c++, Clean(t.Max, t), XlsxSheet.SData);
                         x.Cell(R, c++, t.RawText, XlsxSheet.SData);
                         x.Cell(R, c++, t.HasValue ? t.Time.ToString("HH:mm:ss") : "", XlsxSheet.SData);
-                        x.Cell(R, c++, t.Paused ? "pauză" : t.Status, XlsxSheet.SLeft);
+                        x.Cell(R, c++, t.Paused ? Lang.T("pause") : t.Status, XlsxSheet.SLeft);
                         R++;
                     }
                     var widths = new List<double> { 34, 6.5, 9, 8, 9 };
@@ -242,7 +242,7 @@ namespace ModbusScanner
                     x.Save(path, "Citire", widths.ToArray(), "A3");
         }
 
-        // FLOAT32 la precizia lui (230.4, nu 230.399994)
+        // FLOAT32 at its own precision (230.4, not 230.399994)
         static double Clean(double v, Tag t)
         {
             double d;

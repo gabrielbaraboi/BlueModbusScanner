@@ -7,8 +7,8 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // S3 (1.18): jurnal de cadre colorat – TX cyan, RX verde, erori roșii, decodarea gri. Rândurile se pun în bloc, ca text RTF:
-    // o singură operație la fiecare reîmprospătare, oricâte cadre au venit.
+    // S3 (1.18): coloured frame log – TX cyan, RX green, errors red, decoding grey. Lines are added in blocks, as RTF text:
+    // a single operation per refresh, no matter how many frames arrived.
     class LogBox : RichTextBox
     {
         public enum Kind { Plain, Tx, Rx, Error, Detail, DetailError }
@@ -20,11 +20,11 @@ namespace ModbusScanner
         }
 
         static readonly Color[] Colors = { Color.Black, Theme.CyanText, Theme.GreenText, Theme.BrandRed, Color.FromArgb(105, 105, 105), Color.FromArgb(196, 98, 0), Color.FromArgb(150, 150, 150) };
-        const int TimeColor = 7;   // ultimul din listă (indicii RTF pornesc de la 1)
+        const int TimeColor = 7;   // the last one in the list (RTF indices start at 1)
 
         internal static Kind KindOf(string line)
         {
-            if (line.StartsWith("   ") && line.TrimStart().StartsWith("↳")) return line.IndexOf("EXCEPȚIE", StringComparison.Ordinal) >= 0 ? Kind.DetailError : Kind.Detail;
+            if (line.StartsWith("   ") && line.TrimStart().StartsWith("↳")) return line.IndexOf(Lang.T("EXCEPTION"), StringComparison.Ordinal) >= 0 ? Kind.DetailError : Kind.Detail;
             if (line.Length > 18 && line[2] == ':')
             {
                 if (line.IndexOf("← ", StringComparison.Ordinal) > 0) return Kind.Error;
@@ -63,21 +63,21 @@ namespace ModbusScanner
         static readonly bool Win = Type.GetType("Mono.Runtime") == null;
         void Redraw(bool on) { if (Win && IsHandleCreated) SendMessage(Handle, 0x000B, new IntPtr(on ? 1 : 0), IntPtr.Zero); if (on) Invalidate(); }
 
-        // adaugă rânduri la sfârșit; peste max caractere, le scoate pe cele mai vechi
+        // appends lines at the end; above max characters, removes the oldest
         public void AppendLog(string text, int max, int keep)
         {
             if (text.Length == 0) return;
             Redraw(false);
             try
             {
-                ReadOnly = false;   // cât e blocat, textul vechi nu se poate scoate
+                ReadOnly = false;   // while locked, the old text cannot be removed
                 if (TextLength > max)
                 {
                     int cut = Text.IndexOf('\n', TextLength - keep);
                     if (cut > 0) { Select(0, cut + 1); SelectedText = ""; }
                 }
                 Select(TextLength, 0);
-                if (Win) SelectedRtf = Rtf(text, Font.Size); else AppendText(text);   // Mono (doar la teste) nu citește bine RTF-ul
+                if (Win) SelectedRtf = Rtf(text, Font.Size); else AppendText(text);   // Mono (tests only) does not read RTF well
             }
             finally { ReadOnly = true; Redraw(true); }
             Select(TextLength, 0); ScrollToCaret();

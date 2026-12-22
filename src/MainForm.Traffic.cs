@@ -19,7 +19,7 @@ namespace ModbusScanner
 
         TabPage BuildTrafficTab()
         {
-            var page = new TabPage("Trafic") { Padding = new Padding(6), UseVisualStyleBackColor = true };
+            var page = new TabPage(Lang.T("Traffic")) { Padding = new Padding(6), UseVisualStyleBackColor = true };
             var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
             t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -27,24 +27,24 @@ namespace ModbusScanner
             page.Controls.Add(t);
 
             var bar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-            chkTraffic = new CheckBox { Text = "Înregistrează trafic", AutoSize = true, Checked = true, Margin = new Padding(3, 7, 10, 0) };
-            chkTrafficPause = new CheckBox { Text = "Pauză afișare", AutoSize = true, Margin = new Padding(3, 7, 10, 0) };
-            chkTrafficDecode = new CheckBox { Text = "Decodează Modbus", AutoSize = true, Checked = true, Margin = new Padding(3, 7, 10, 0) };
-            var bClear = new Button { Text = "Golește", AutoSize = true };
+            chkTraffic = new CheckBox { Text = Lang.T("Record traffic"), AutoSize = true, Checked = true, Margin = new Padding(3, 7, 10, 0) };
+            chkTrafficPause = new CheckBox { Text = Lang.T("Pause display"), AutoSize = true, Margin = new Padding(3, 7, 10, 0) };
+            chkTrafficDecode = new CheckBox { Text = Lang.T("Decode Modbus"), AutoSize = true, Checked = true, Margin = new Padding(3, 7, 10, 0) };
+            var bClear = new Button { Text = Lang.T("Clear"), AutoSize = true };
             bClear.Click += (s, e) => tbTraffic.Clear();
             var bParse = new Button { Text = "→ Parser", AutoSize = true };
             bParse.Click += (s, e) => SendToParser(tbTraffic.SelectionLength > 0 ? tbTraffic.SelectedText : tbTraffic.Text);
-            new ToolTip().SetToolTip(bParse, "Trimite textul selectat (sau tot) în tab-ul Parser, cu detalii câmp cu câmp.");
-            var bCopy = new Button { Text = "Copiază tot", AutoSize = true };
+            new ToolTip().SetToolTip(bParse, Lang.T("Sends the selected text (or all of it) to the Parser tab, with field-by-field details."));
+            var bCopy = new Button { Text = Lang.T("Copy all"), AutoSize = true };
             bCopy.Click += (s, e) => { if (tbTraffic.TextLength > 0) try { Clipboard.SetText(tbTraffic.AllText); } catch { } };
-            var bReset = new Button { Text = "Reset statistici", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+            var bReset = new Button { Text = Lang.T("Reset statistics"), AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             bReset.Click += (s, e) => { if (client != null) client.Stats.Reset(); RefreshStats(); };
-            var bTest = new Button { Text = "Test de linie…", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+            var bTest = new Button { Text = Lang.T("Line test…"), AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             bTest.Click += (s, e) => ShowLineTest();
-            new ToolTip().SetToolTip(bTest, "Citește de sute de ori același registru și spune cât de bună e linia: erori, timpi, cauza probabilă.");
-            var bMap = new Button { Text = "Schema legăturii…", AutoSize = true };
+            new ToolTip().SetToolTip(bTest, Lang.T("Reads the same register hundreds of times and tells how good the line is: errors, times, probable cause."));
+            var bMap = new Button { Text = Lang.T("Link diagram…"), AutoSize = true };
             bMap.Click += (s, e) => ShowLinkMap();
-            new ToolTip().SetToolTip(bMap, "PC → adaptor / gateway → aparate, cu starea fiecăruia: vezi unde se rupe legătura.");
+            new ToolTip().SetToolTip(bMap, Lang.T("PC → adapter / gateway → devices, with the state of each: see where the link breaks."));
             bar.Controls.Add(chkTraffic); bar.Controls.Add(chkTrafficPause); bar.Controls.Add(chkTrafficDecode); bar.Controls.Add(bClear); bar.Controls.Add(bParse); bar.Controls.Add(bCopy); bar.Controls.Add(bReset); bar.Controls.Add(bTest); bar.Controls.Add(bMap);
             t.Controls.Add(bar, 0, 0);
 
@@ -56,10 +56,10 @@ namespace ModbusScanner
             return page;
         }
 
-        // apelat din orice fir
+        // called from any thread
         void OnTraffic(bool tx, byte[] data, string note)
         {
-            CountTraffic(tx, data, note);   // 1.17: TX / RX, și cu înregistrarea oprită
+            CountTraffic(tx, data, note);   // 1.17: TX / RX, also with recording off
             if (chkTraffic == null || !chkTraffic.Checked) return;
             string line = DateTime.Now.ToString("HH:mm:ss.fff") + (tx ? "  TX  " : "  RX  ") + Codec.Hex(data) + (note != null ? "    ← " + note : "");
             string dec = null;
@@ -96,7 +96,7 @@ namespace ModbusScanner
             }
             var sb = new StringBuilder();
             foreach (var l in lines) sb.Append(l).Append("\r\n");
-            if (dropped > 0) sb.Append("… ").Append(dropped).Append(" linii sărite (trafic prea rapid)\r\n");
+            if (dropped > 0) sb.Append("… ").Append(dropped).Append(Lang.T(" lines skipped (traffic too fast)\r\n"));
             tbTraffic.AppendLog(sb.ToString(), 600000, 300000);
         }
 
@@ -104,10 +104,10 @@ namespace ModbusScanner
         {
             if (lblStats == null) return;
             var c = client;
-            if (c == null) { lblStats.Text = "Statistici: neconectat"; return; }
+            if (c == null) { lblStats.Text = Lang.T("Statistics: not connected"); return; }
             var s = c.Stats;
             double pct = s.Requests > 0 ? 100.0 * s.Ok / s.Requests : 0;
-            lblStats.Text = string.Format("Cereri: {0}   OK: {1} ({2:0.0}%)   Timeout: {3}   CRC: {4}   Excepții: {5}   Alte erori: {6}",
+            lblStats.Text = string.Format(Lang.T("Requests: {0}   OK: {1} ({2:0.0}%)   Timeout: {3}   CRC: {4}   Exceptions: {5}   Other errors: {6}"),
                 s.Requests, s.Ok, pct, s.Timeouts, s.CrcErrors, s.Exceptions, s.Other);
         }
     }

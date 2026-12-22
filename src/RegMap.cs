@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // M4 (1.18): harta registrelor – intervalul căutat, împărțit în pătrățele; se colorează pe măsură ce adresele răspund.
+    // M4 (1.18): register map – the searched range, split into squares; they get coloured as addresses respond.
     class RegMap : Control
     {
         const int Cols = 80, Rows = 5, N = Cols * Rows;
@@ -27,7 +27,7 @@ namespace ModbusScanner
         public int PerCell { get { return per; } }
         public void Reset(int a, int b) { from = a; to = b; per = Math.Max(1, (b - a + N) / N); Array.Clear(ok, 0, N); Array.Clear(bad, 0, N); cur = -1; dirty = true; }
 
-        // din firul de căutare: count adrese de la start există / nu există
+        // from the search thread: count addresses from start exist / do not exist
         public void Mark(int start, int count, bool found)
         {
             for (int a = Math.Max(from, start); a < start + count && a <= to; ) { int c = (a - from) / per, end = Math.Min(start + count, from + (c + 1) * per); if (found) ok[c] = Math.Min(per, ok[c] + end - a); else bad[c] += end - a; a = end; }
@@ -50,7 +50,7 @@ namespace ModbusScanner
             int c = Hit(e.Location); if (c == tipCell) return; tipCell = c;
             int a = 0, b = -1; if (c >= 0 && !Empty) Range(c, out a, out b);
             Cursor = b >= a && ok[Math.Max(0, c)] > 0 ? Cursors.Hand : Cursors.Default;
-            tip.SetToolTip(this, b < a ? "" : (a == b ? "Adresa " + a : a + "–" + b) + "  –  " + (ok[c] > 0 ? (a == b ? "găsită" : ok[c] + " găsite") : bad[c] > 0 ? "nimic" : "neverificat"));
+            tip.SetToolTip(this, b < a ? "" : (a == b ? Lang.T("Address ") + a : a + "–" + b) + "  –  " + (ok[c] > 0 ? (a == b ? Lang.T("found") : ok[c] + Lang.T(" found")) : bad[c] > 0 ? Lang.T("nothing") : Lang.T("not checked")));
         }
         protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); int c = Hit(e.Location); var h = Picked; int a, b; if (c < 0 || Empty || ok[c] == 0 || h == null) return; Range(c, out a, out b); h(a, b); }
 

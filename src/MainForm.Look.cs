@@ -5,20 +5,20 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Aspectul (1.10, culori BlueNote în 1.11): tabele, butoane, separatoare, fundal alb (tema închisă a fost scoasă în 1.10.2)
+    // Appearance (1.10, BlueNote colours in 1.11): tables, buttons, separators, white background (the dark theme was removed in 1.10.2)
     public partial class MainForm
     {
         readonly List<Control> toolbarSeparators = new List<Control>();
 
-        // se cheamă la sfârșitul construcției ferestrei, după ce există toate tab-urile
+        // called at the end of the window construction, after all tabs exist
         void SetupLook()
         {
-            // 7: zona de lucru albă (barele de sus și de jos rămân gri)
+            // 7: white work area (the top and bottom bars stay grey)
             foreach (TabPage p in tabs.TabPages) { p.UseVisualStyleBackColor = false; p.BackColor = Color.White; }
 
-            // 1, 2, 3, 5: tabelele
-            Theme.NoScale(grid);   // lățimile coloanelor din Citire / scriere țin deja cont de scalare
-            grid.Columns[ColUnit].DefaultCellStyle.ForeColor = Color.FromArgb(105, 105, 105);   // 5: unitatea în gri, lângă valoare
+            // 1, 2, 3, 5: tables
+            Theme.NoScale(grid);   // the column widths of Read / write already include the scaling
+            grid.Columns[ColUnit].DefaultCellStyle.ForeColor = Color.FromArgb(105, 105, 105);   // 5: the unit in grey, next to the value
             foreach (var g in new[] { grid, gridSlave, gridRs, gridScan })
             {
                 if (g == null) continue;
@@ -27,7 +27,7 @@ namespace ModbusScanner
                 {
                     var cc = c as DataGridViewComboBoxColumn;
                     if (cc == null) continue;
-                    // săgeata ▾ doar pe celula în care lucrezi, nu pe fiecare rând
+                    // the ▾ arrow only on the cell being edited, not on every row
                     cc.DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton;
                     cc.DisplayStyleForCurrentCellOnly = true;
                     cc.FlatStyle = FlatStyle.Flat;
@@ -37,7 +37,7 @@ namespace ModbusScanner
             grid.CellPainting += PaintStatusCell;
             grid.RowPostPaint += PaintRowBar;
 
-            // 4: acțiunea principală plină
+            // 4: the main action is solid
             Theme.MarkPrimary(btnPoll, Theme.Go);
             Theme.MarkPrimary(btnConnect, Theme.Blue);
             Theme.MarkPrimary(btnTOpen, Theme.Blue);
@@ -47,7 +47,7 @@ namespace ModbusScanner
             Theme.MarkPrimary(btnIpScan, Theme.Go);
             Theme.MarkPrimary(btnRsStart, Theme.Go);
 
-            // 6: grupuri de butoane în bara Citire / scriere: citire | rânduri | listă | import / export
+            // 6: button groups in the Read / write bar: reading | rows | list | import / export
             AddToolbarSeparator(btnReadOnce, true);
             AddToolbarSeparator(btnOpenList, false);
             foreach (Control c in btnOpenList.Parent.Controls)
@@ -55,7 +55,7 @@ namespace ModbusScanner
             btnAdd.Margin = new Padding(3, btnAdd.Margin.Top, 3, btnAdd.Margin.Bottom);
             btnOpenList.Margin = new Padding(3, btnOpenList.Margin.Top, 3, btnOpenList.Margin.Bottom);
 
-            // chenarul TabControl-ului (deschis la culoare, mai ales pe tema închisă) nu se mai vede: rămâne doar pagina
+            // the TabControl border (light, visible especially on the dark theme) is hidden: only the page remains
             tabs.Resize += (s, e) => ClipTabs();
             tabs.SelectedIndexChanged += (s, e) => ClipTabs();
             ClipTabs();
@@ -75,7 +75,7 @@ namespace ModbusScanner
             catch { }
         }
 
-        // o linie verticală subțire înainte sau după un buton din bară
+        // a thin vertical line before or after a button in the bar
         void AddToolbarSeparator(Control near, bool after)
         {
             var bar = near.Parent;
@@ -93,10 +93,11 @@ namespace ModbusScanner
         void SaveLookSettings(Dictionary<string, string> d)
         {
             if (Theme.DpiAwareOff) d["ui.dpi"] = "0";
+            d[Lang.Setting] = Lang.Chosen;
         }
 
-        // ---------- 3: starea fiecărui rând ----------
-        // în loc de tot rândul roz: o bară colorată în stânga și un punct în coloana Stare
+        // ---------- 3: the state of each row ----------
+        // instead of a whole pink row: a coloured bar on the left and a dot in the Status column
 
         Color RowStateColor(Tag t)
         {
@@ -116,7 +117,7 @@ namespace ModbusScanner
             int x = e.RowBounds.Left;
             bool on = t.Paused || t.Error || Limits.State(t) != 0;
             var col = on ? RowStateColor(t) : Color.Empty;
-            if (e.Graphics.ClipBounds.Left <= x + 1) t.BarShown = on ? col.ToArgb() : 0;   // desenată acum, nu doar o celulă din rând
+            if (e.Graphics.ClipBounds.Left <= x + 1) t.BarShown = on ? col.ToArgb() : 0;   // being drawn now, not just a cell of the row
             if (!on) return;
             using (var b = new SolidBrush(col)) e.Graphics.FillRectangle(b, x, e.RowBounds.Top, Theme.S(4), e.RowBounds.Height - 1);
         }

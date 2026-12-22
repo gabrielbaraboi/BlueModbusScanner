@@ -10,19 +10,19 @@ namespace ModbusScanner
 {
     public enum TermMode { TcpClient, TcpServer, Udp, Serial }
 
-    // legatura "bruta" pentru terminal (fara Modbus): primeste/trimite octeti
+    // "raw" link for the terminal (no Modbus): receives/sends bytes
     public abstract class TermLink
     {
-        public event Action<string, byte[]> Received;     // sursa, date
-        public event Action<string, byte[]> Sent;         // destinatie, date (ex: ecou automat)
-        public event Action<string, bool> Info;           // mesaj, eroare?
+        public event Action<string, byte[]> Received;     // source, data
+        public event Action<string, byte[]> Sent;         // destination, data (e.g. automatic echo)
+        public event Action<string, bool> Info;           // message, error?
         public event Action Closed;
         protected volatile bool running;
 
         public bool Running { get { return running; } }
         public abstract void Open();
         public abstract void Close();
-        // target: null = toti / destinatia implicita
+        // target: null = all / the default destination
         public abstract void Send(byte[] data, string target);
 
         protected void OnRx(string src, byte[] buf, int n)
@@ -68,11 +68,11 @@ namespace ModbusScanner
                 while (running)
                 {
                     int n = stream.Read(buf, 0, buf.Length);
-                    if (n <= 0) { if (running) OnInfo("Serverul " + remote + " a închis conexiunea", true); break; }
+                    if (n <= 0) { if (running) OnInfo(Lang.T("Server ") + remote + Lang.T(" closed the connection"), true); break; }
                     OnRx(remote, buf, n);
                 }
             }
-            catch (Exception ex) { if (running) OnInfo("Conexiune pierdută: " + ex.Message, true); }
+            catch (Exception ex) { if (running) OnInfo(Lang.T("Connection lost: ") + ex.Message, true); }
             bool was = running;
             running = false;
             try { client.Close(); } catch { }
@@ -87,7 +87,7 @@ namespace ModbusScanner
 
         public override void Send(byte[] data, string target)
         {
-            if (!running) throw new IOException("Nu ești conectat");
+            if (!running) throw new IOException(Lang.T("You are not connected"));
             stream.Write(data, 0, data.Length);
         }
     }
@@ -127,7 +127,7 @@ namespace ModbusScanner
                 string name;
                 try { name = c.Client.RemoteEndPoint.ToString(); } catch { name = "client"; }
                 lock (sync) clients[name] = c;
-                OnInfo("Client conectat: " + name, false);
+                OnInfo(Lang.T("Client connected: ") + name, false);
                 Changed();
                 var cc = c; var nn = name;
                 Start(() => ClientLoop(nn, cc), "TermTcpClient " + name);
@@ -151,7 +151,7 @@ namespace ModbusScanner
                         {
                             s.Write(buf, 0, n);
                             var e = new byte[n]; Buffer.BlockCopy(buf, 0, e, 0, n);
-                            OnTxAuto(name + " (ecou)", e);
+                            OnTxAuto(name + Lang.T(" (echo)"), e);
                         }
                         catch { }
                     }
@@ -160,7 +160,7 @@ namespace ModbusScanner
             catch { }
             lock (sync) clients.Remove(name);
             try { c.Close(); } catch { }
-            if (running) { OnInfo("Client deconectat: " + name, false); Changed(); }
+            if (running) { OnInfo(Lang.T("Client disconnected: ") + name, false); Changed(); }
         }
 
         void Changed() { var h = ClientsChanged; if (h != null) h(); }
@@ -184,16 +184,16 @@ namespace ModbusScanner
 
         public override void Send(byte[] data, string target)
         {
-            if (!running) throw new IOException("Serverul nu e pornit");
+            if (!running) throw new IOException(Lang.T("The server is not started"));
             var list = new List<KeyValuePair<string, TcpClient>>();
             lock (sync)
                 foreach (var kv in clients)
                     if (target == null || kv.Key == target) list.Add(kv);
-            if (list.Count == 0) throw new IOException(target == null ? "Niciun client conectat" : "Clientul " + target + " nu mai e conectat");
+            if (list.Count == 0) throw new IOException(target == null ? Lang.T("No client connected") : Lang.T("Client ") + target + Lang.T(" is no longer connected"));
             foreach (var kv in list)
             {
                 try { kv.Value.GetStream().Write(data, 0, data.Length); }
-                catch (Exception ex) { OnInfo("Trimitere eșuată către " + kv.Key + ": " + ex.Message, true); }
+                catch (Exception ex) { OnInfo(Lang.T("Sending failed to ") + kv.Key + ": " + ex.Message, true); }
             }
         }
     }
@@ -229,7 +229,7 @@ namespace ModbusScanner
                 }
                 catch (SocketException ex)
                 {
-                    // pe Windows, un ICMP "port unreachable" apare ca eroare la Receive: o ignoram
+                    // on Windows an ICMP "port unreachable" shows up as an error on Receive: ignored
                     if (!running) break;
                     if (ex.SocketErrorCode == SocketError.ConnectionReset) continue;
                     OnInfo("UDP: " + ex.Message, true);
@@ -246,10 +246,10 @@ namespace ModbusScanner
 
         public override void Send(byte[] data, string target)
         {
-            if (!running) throw new IOException("Portul UDP nu e deschis");
+            if (!running) throw new IOException(Lang.T("The UDP port is not open"));
             if (!string.IsNullOrEmpty(remoteHost) && remotePort > 0) udp.Send(data, data.Length, remoteHost, remotePort);
             else if (lastSender != null) udp.Send(data, data.Length, lastSender);
-            else throw new IOException("Completează IP-ul și portul destinației (sau așteaptă un mesaj de la cineva)");
+            else throw new IOException(Lang.T("Fill in the destination IP and port (or wait for a message from someone)"));
         }
 
         public string Destination
@@ -303,12 +303,12 @@ namespace ModbusScanner
 
         public override void Send(byte[] data, string target)
         {
-            if (!running) throw new IOException("Portul nu e deschis");
+            if (!running) throw new IOException(Lang.T("The port is not open"));
             port.Write(data, 0, data.Length);
         }
     }
 
-    // grupeaza octetii primiti in "pachete" dupa pauza dintre ei
+    // groups received bytes into "packets" by the pause between them
     public class PacketAssembler
     {
         class Buf { public List<byte> Data = new List<byte>(); public long Last; public DateTime Start; }
@@ -338,7 +338,7 @@ namespace ModbusScanner
             if (flush.HasValue) Emit(src, flush.Value.Value, flush.Value.Key);
         }
 
-        // apelat periodic: goleste ce a stat destul
+        // called periodically: flushes what has waited long enough
         public void Tick(bool force)
         {
             var outList = new List<KeyValuePair<string, KeyValuePair<DateTime, byte[]>>>();

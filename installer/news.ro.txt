@@ -1,0 +1,6 @@
+1.20.0
+23 decembrie 2026
+- Interfață în română și engleză: „?” (Despre) → Language / Limba, sau Ctrl+K. Dacă aveai deja programul, rămâne în română.
+- Installer-ul urmează și el limba Windows-ului.
+- Ctrl+1…9 deschide direct un tab, în ordinea de pe ecran.
+- Codul sursă și fișierele de pe GitHub sunt în engleză. Manualul PDF e deocamdată în română.

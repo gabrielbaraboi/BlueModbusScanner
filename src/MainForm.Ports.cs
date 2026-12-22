@@ -7,8 +7,8 @@ using Microsoft.Win32;
 
 namespace ModbusScanner
 {
-    // Porturi COM: numele adaptorului lângă COM (ex. „COM5 – USB-SERIAL CH340”) și alegere automată
-    // a adaptorului abia conectat la USB.
+    // COM ports: the adapter's name next to COM (e.g. “COM5 – USB-SERIAL CH340”) and automatic selection
+    // of the adapter that was just plugged into USB.
     public partial class MainForm
     {
         System.Windows.Forms.Timer portTimer;
@@ -16,7 +16,7 @@ namespace ModbusScanner
         readonly Dictionary<string, string> portNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int namesBusy;
 
-        // „COM5  –  USB-SERIAL CH340” → „COM5”
+        // “COM5  –  USB-SERIAL CH340” → “COM5”
         static string PortName(string text)
         {
             text = (text ?? "").Trim();
@@ -36,7 +36,7 @@ namespace ModbusScanner
             string[] p;
             try { p = SerialPort.GetPortNames(); } catch { p = new string[0]; }
             var l = new List<string>();
-            foreach (var x in p) if (!l.Contains(x)) l.Add(x);   // pe unele PC-uri același port apare de două ori
+            foreach (var x in p) if (!l.Contains(x)) l.Add(x);   // on some PCs the same port appears twice
             l.Sort((a, b) => PortNum(a).CompareTo(PortNum(b)));
             return l.ToArray();
         }
@@ -62,7 +62,7 @@ namespace ModbusScanner
             LoadPortNamesAsync(added.Count > 0 ? added[added.Count - 1] : null);
         }
 
-        // numele adaptoarelor din registrul Windows (fără WMI): HKLM\SYSTEM\CurrentControlSet\Enum\…\Device Parameters\PortName
+        // adapter names from the Windows registry (without WMI): HKLM\SYSTEM\CurrentControlSet\Enum\…\Device Parameters\PortName
         void LoadPortNamesAsync(string selectNew = null)
         {
             if (Interlocked.Exchange(ref namesBusy, 1) == 1) { if (selectNew != null) BeginInvoke((Action)(() => AfterPortsChanged(selectNew))); return; }
@@ -78,14 +78,14 @@ namespace ModbusScanner
 
         void AfterPortsChanged(string selectNew)
         {
-            // A10: Terminal și Slave au aceeași listă (cu numele adaptorului) și aleg și ele adaptorul nou, dacă nu sunt pornite
+            // A10: Terminal and Slave have the same list (with the adapter's name) and also select the new adapter, if not started
             if (cbTPort != null) { FillPorts(cbTPort); if (selectNew != null && termLink == null) cbTPort.Text = PortLabel(selectNew); }
             if (cbSPort != null) { FillPorts(cbSPort); if (selectNew != null && slave == null) cbSPort.Text = PortLabel(selectNew); }
             if (cbPort.DroppedDown) return;
             RefreshPorts();
             if (selectNew == null || Connected || ConnType != Conn.Rtu) return;
             cbPort.Text = PortLabel(selectNew);
-            SetConnStatus("Adaptor nou: " + PortLabel(selectNew) + " – l-am ales", false);
+            SetConnStatus(Lang.T("New adapter: ") + PortLabel(selectNew) + Lang.T(" – selected"), false);
         }
 
         static void ReadPortNames(Dictionary<string, string> d)
@@ -116,7 +116,7 @@ namespace ModbusScanner
                                             var port = dp == null ? null : dp.GetValue("PortName") as string;
                                             if (port == null || !port.StartsWith("COM", StringComparison.OrdinalIgnoreCase)) continue;
                                             var name = (ik.GetValue("FriendlyName") as string) ?? (ik.GetValue("DeviceDesc") as string) ?? "";
-                                            int semi = name.LastIndexOf(';');           // „@oem12.inf,%desc%;USB Serial Port”
+                                            int semi = name.LastIndexOf(';');           // “@oem12.inf,%desc%;USB Serial Port”
                                             if (semi >= 0) name = name.Substring(semi + 1);
                                             name = name.Replace("(" + port + ")", "").Trim();
                                             if (name.Length > 0) d[port] = name;

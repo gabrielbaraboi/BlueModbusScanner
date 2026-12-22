@@ -9,18 +9,18 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // U2 (1.15): asistentul de conectare – cum e legat aparatul → îl caută → primul registru citit.
-    // Apare singur la prima pornire; apoi din lista goală și din Recente ▾.
+    // U2 (1.15): connection assistant – how the device is connected → finds it → the first register read.
+    // Appears by itself at the first start; then from the empty list and from Recent ▾.
     public partial class MainForm
     {
         bool firstRun;
-        internal static bool AutoWizard = true;   // testele îl opresc
+        internal static bool AutoWizard = true;   // tests turn it off
 
         void ShowWizard() { using (var f = new WizardForm(this)) f.ShowDialog(this); }
 
         internal class WizHit { public ConnSettings S; public int Id; public int Ms; public string Note; }
 
-        // cele mai întâlnite setări seriale întâi
+        // the most common serial settings first
         internal static List<ConnSettings> SerialCombos(string port, bool all)
         {
             var l = new List<ConnSettings>();
@@ -34,7 +34,7 @@ namespace ModbusScanner
             return l;
         }
 
-        // încearcă setările pe rând; la prima care răspunde, verifică toate ID-urile și se oprește
+        // tries the settings one by one; at the first that responds, checks all IDs and stops
         internal static List<WizHit> WizardSearch(List<ConnSettings> combos, List<int> ids, Func<bool> stop, Action<int, int, string> progress, TrafficHandler traffic, out string problem)
         {
             var hits = new List<WizHit>(); problem = null;
@@ -53,30 +53,30 @@ namespace ModbusScanner
                         if (progress != null) progress(done, total, cs.Describe() + ", ID " + id);
                         done++;
                         var sw = System.Diagnostics.Stopwatch.StartNew();
-                        try { c.ReadRegs((byte)id, Area.HoldingRegister, 0, 1); hits.Add(new WizHit { S = cs, Id = id, Ms = (int)sw.ElapsedMilliseconds, Note = "răspunde" }); }
-                        catch (ModbusException ex) { if (ex.Code != 10 && ex.Code != 11) hits.Add(new WizHit { S = cs, Id = id, Ms = (int)sw.ElapsedMilliseconds, Note = "răspunde" }); }
+                        try { c.ReadRegs((byte)id, Area.HoldingRegister, 0, 1); hits.Add(new WizHit { S = cs, Id = id, Ms = (int)sw.ElapsedMilliseconds, Note = Lang.T("responds") }); }
+                        catch (ModbusException ex) { if (ex.Code != 10 && ex.Code != 11) hits.Add(new WizHit { S = cs, Id = id, Ms = (int)sw.ElapsedMilliseconds, Note = Lang.T("responds") }); }
                         catch (CrcException) { corrupt++; }
                         catch (TimeoutException ex) { if (ex.Message.IndexOf("incomplet", StringComparison.Ordinal) >= 0) corrupt++; }
                         catch (IOException) { if (!tr.IsOpen) try { tr.Open(); } catch (Exception ex) { problem = ex.Message; return hits; } }
                     }
                 }
                 finally { tr.Close(); }
-                if (hits.Count > 1) hits.RemoveAll(h => h.Id == 255);   // 255 e doar rezerva pentru aparatele TCP directe
+                if (hits.Count > 1) hits.RemoveAll(h => h.Id == 255);   // 255 is only the fallback for direct TCP devices
                 if (hits.Count > 0) return hits;
             }
-            if (corrupt > 0) problem = "Vine ceva de la aparat, dar stricat: probabil altă viteză sau paritate. Bifează „Încearcă toate vitezele”.";
+            if (corrupt > 0) problem = Lang.T("Something arrives from the device, but damaged: probably another speed or parity. Check “Try all speeds”.");
             return hits;
         }
 
-        // „40013” / „4x0013” = Modicon; „12” sau „0x0C” = adresa 0-based, în zona aleasă
+        // “40013” / “4x0013” = Modicon; “12” or “0x0C” = 0-based address, in the chosen area
         internal static bool ParseManualAddress(string s, Area chosen, out Area area, out int addr, out string how)
         {
             how = null; area = chosen;
             s = (s ?? "").Trim();
             bool modicon = (s.Length == 5 || s.Length == 6) && (s[0] == '3' || s[0] == '4') && s.IndexOf('x') < 0 || (s.Length > 2 && (s[1] == 'x' || s[1] == 'X') && s[0] != '0');
-            if (modicon && Ui.TryParseModicon(s, out area, out addr)) { how = s + " în notația clasică = " + AreaInfo.Short(area) + " " + addr; return true; }
+            if (modicon && Ui.TryParseModicon(s, out area, out addr)) { how = s + Lang.T(" in classic notation = ") + AreaInfo.Short(area) + " " + addr; return true; }
             area = chosen;
-            if (Ui.ParseAddr(s, out addr)) { how = AreaInfo.Short(area) + " " + addr + " (în notația clasică " + Ui.Modicon(area, addr) + ")"; return true; }
+            if (Ui.ParseAddr(s, out addr)) { how = AreaInfo.Short(area) + " " + addr + Lang.T(" (in classic notation ") + Ui.Modicon(area, addr) + ")"; return true; }
             return false;
         }
 
@@ -94,18 +94,18 @@ namespace ModbusScanner
             public WizardForm(MainForm main)
             {
                 this.main = main;
-                Text = "Asistent de conectare"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
+                Text = Lang.T("Connection assistant"); Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
                 FormBorderStyle = FormBorderStyle.FixedDialog; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; MinimizeBox = MaximizeBox = false;
                 ClientSize = new Size(600, 420);
-                // totul în panouri care se așază singure: la 125–150 % pozițiile fixe s-ar suprapune
+                // everything in panels that lay themselves out: at 125–150 % fixed positions would overlap
                 var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(18, 12, 18, 12) };
                 root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 lStep = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(2, 0, 0, 0) };
                 lTitle = new Label { AutoSize = true, Font = new Font("Segoe UI", 13f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 8) };
                 host = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
-                bNext = new Button { AutoSize = true, MinimumSize = new Size(110, 0), Text = "Conectează" };
-                bBack = new Button { AutoSize = true, Text = "Înapoi" };
-                var bClose = new Button { AutoSize = true, Text = "Închide", DialogResult = DialogResult.Cancel };
+                bNext = new Button { AutoSize = true, MinimumSize = new Size(110, 0), Text = Lang.T("Connect") };
+                bBack = new Button { AutoSize = true, Text = Lang.T("Back") };
+                var bClose = new Button { AutoSize = true, Text = Lang.T("Close"), DialogResult = DialogResult.Cancel };
                 var foot = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 6, 0, 0) };
                 foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 foot.Controls.Add(bClose, 0, 0); foot.Controls.Add(bBack, 2, 0); foot.Controls.Add(bNext, 3, 0);
@@ -127,8 +127,8 @@ namespace ModbusScanner
             Control PageKind()
             {
                 var p = Col();
-                var d = new[] { "Direct la PC, pe RS485 sau RS232, printr-un adaptor USB", "În rețea, prin cablu Ethernet (Modbus TCP)", "Printr-un convertor serial-Ethernet care trimite cadre RTU" };
-                var x = new[] { "Două fire, A și B (uneori D+ / D−), și un adaptor care apare ca port COM.", "Aparatul sau gateway-ul are un IP. Modbus TCP folosește de obicei portul 502.", "Moxa, USR, Waveshare și altele, în mod „transparent”. Dacă nu ești sigur, încearcă întâi varianta de mai sus." };
+                var d = new[] { Lang.T("Directly to the PC, over RS485 or RS232, through a USB adapter"), Lang.T("On the network, through an Ethernet cable (Modbus TCP)"), Lang.T("Through a serial-to-Ethernet converter that sends RTU frames") };
+                var x = new[] { Lang.T("Two wires, A and B (sometimes D+ / D−), and an adapter that appears as a COM port."), Lang.T("The device or gateway has an IP. Modbus TCP usually uses port 502."), Lang.T("Moxa, USR, Waveshare and others, in “transparent” mode. If you are not sure, try the option above first.") };
                 var kk = new[] { Conn.Rtu, Conn.Tcp, Conn.RtuOverTcp };
                 for (int i = 0; i < 3; i++)
                 {
@@ -145,12 +145,12 @@ namespace ModbusScanner
             {
                 var p = Col();
                 cbPort = new ComboBox { Width = 260 };
-                rowPort = Line(L("Portul adaptorului:"), cbPort); p.Controls.Add(rowPort);
-                tbHost = new TextBox { Width = 160 }; rowHost = Line(L("IP-ul:"), tbHost); p.Controls.Add(rowHost);
-                nPort = new NumericUpDown { Minimum = 1, Maximum = 65535, Width = 80, Value = 502 }; rowTcpPort = Line(L("Portul TCP:"), nPort); p.Controls.Add(rowTcpPort);
+                rowPort = Line(L(Lang.T("The adapter's port:")), cbPort); p.Controls.Add(rowPort);
+                tbHost = new TextBox { Width = 160 }; rowHost = Line(L(Lang.T("The IP:")), tbHost); p.Controls.Add(rowHost);
+                nPort = new NumericUpDown { Minimum = 1, Maximum = 65535, Width = 80, Value = 502 }; rowTcpPort = Line(L(Lang.T("The TCP port:")), nPort); p.Controls.Add(rowTcpPort);
                 tbIds = new TextBox { Width = 160, Text = "1-10" }; p.Controls.Add(Line(L("Slave ID:"), tbIds));
-                p.Controls.Add(Txt("ID-ul (adresa) aparatului, din meniul lui. Dacă îl știi, scrie-l doar pe el; altfel lasă un interval.", true));
-                chkAll = new CheckBox { Text = "Încearcă toate vitezele și paritățile (durează mai mult)", AutoSize = true }; p.Controls.Add(chkAll);
+                p.Controls.Add(Txt(Lang.T("The device's ID (address), from its menu. If you know it, enter just that; otherwise leave a range."), true));
+                chkAll = new CheckBox { Text = Lang.T("Try all speeds and parities (takes longer)"), AutoSize = true }; p.Controls.Add(chkAll);
                 return p;
             }
 
@@ -160,7 +160,7 @@ namespace ModbusScanner
                 lProg = new Label { AutoSize = false, Size = new Size(550, 40) }; p.Controls.Add(lProg);
                 pb = new ProgressBar { Width = 550, Height = 12, Margin = new Padding(3, 0, 3, 8) }; p.Controls.Add(pb);
                 lvHits = new ListView { Size = new Size(550, 190), View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, GridLines = true };
-                lvHits.Columns.Add("Setări", 300); lvHits.Columns.Add("ID", 60); lvHits.Columns.Add("Răspuns", 100);
+                lvHits.Columns.Add(Lang.T("Settings"), 300); lvHits.Columns.Add("ID", 60); lvHits.Columns.Add(Lang.T("Response"), 100);
                 lvHits.SelectedIndexChanged += (s, e) => UpdateButtons(); lvHits.DoubleClick += (s, e) => Next();
                 p.Controls.Add(lvHits);
                 return p;
@@ -169,15 +169,15 @@ namespace ModbusScanner
             Control PageRegister()
             {
                 var p = Col();
-                p.Controls.Add(Txt("Ia din manualul aparatului un registru ușor de verificat, de exemplu tensiunea sau temperatura.", false));
+                p.Controls.Add(Txt(Lang.T("Take from the device's manual a register that is easy to check, for example the voltage or the temperature."), false));
                 tbAddr = new TextBox { Width = 100 }; cbArea = Ui.AreaCombo(false); cbArea.Width = 200;
-                p.Controls.Add(Line(L("Adresa din manual:"), tbAddr, cbArea));
-                cbType = Ui.Combo(200); cbType.Items.Add(new Item<int>(-1, "Nu știu"));
+                p.Controls.Add(Line(L(Lang.T("Address in the manual:")), tbAddr, cbArea));
+                cbType = Ui.Combo(200); cbType.Items.Add(new Item<int>(-1, Lang.T("I don't know")));
                 foreach (var x in Codec.RegisterTypes) if (x != DataType.Bin16 && x != DataType.Hex16) cbType.Items.Add(new Item<int>((int)x, Codec.Name(x)));
-                cbType.SelectedIndex = 0; p.Controls.Add(Line(L("Tipul valorii:"), cbType));
-                tbExpect = new TextBox { Width = 100 }; var hint = new Label { Text = "(opțional; din ea aflu singur tipul)", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(3, 6, 3, 0) };
-                p.Controls.Add(Line(L("Ce arată aparatul:"), tbExpect, hint));
-                bRead = new Button { Text = "Citește", AutoSize = true }; bRead.Click += (s, e) => ReadFirst(); p.Controls.Add(bRead);
+                cbType.SelectedIndex = 0; p.Controls.Add(Line(L(Lang.T("Value type:")), cbType));
+                tbExpect = new TextBox { Width = 100 }; var hint = new Label { Text = Lang.T("(optional; the type is worked out from it)"), AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(3, 6, 3, 0) };
+                p.Controls.Add(Line(L(Lang.T("What the device shows:")), tbExpect, hint));
+                bRead = new Button { Text = Lang.T("Read"), AutoSize = true }; bRead.Click += (s, e) => ReadFirst(); p.Controls.Add(bRead);
                 lRead = new Label { AutoSize = false, Size = new Size(550, 90), Margin = new Padding(3, 8, 3, 0) }; p.Controls.Add(lRead);
                 return p;
             }
@@ -186,8 +186,8 @@ namespace ModbusScanner
             {
                 Step = Math.Max(0, Math.Min(3, step));
                 for (int i = 0; i < 4; i++) pages[i].Visible = i == Step;
-                lStep.Text = "Pasul " + (Step + 1) + " din 4";
-                lTitle.Text = new[] { "Cum e legat aparatul?", "Unde îl caut?", "Caut aparatul", "Primul registru" }[Step];
+                lStep.Text = Lang.T("Step ") + (Step + 1) + Lang.T(" of 4");
+                lTitle.Text = new[] { Lang.T("How is the device connected?"), Lang.T("Where should it be searched?"), Lang.T("Searching for the device"), Lang.T("The first register") }[Step];
                 if (Step == 1)
                 {
                     bool rtu = Kind == Conn.Rtu;
@@ -203,7 +203,7 @@ namespace ModbusScanner
             void UpdateButtons()
             {
                 bBack.Visible = Step > 0 && Step < 3;
-                bNext.Text = Step == 0 ? "Mai departe" : Step == 1 ? "Caută" : Step == 2 ? (Searching ? "Oprește" : "Folosește") : "Gata";
+                bNext.Text = Step == 0 ? Lang.T("Next") : Step == 1 ? Lang.T("Find") : Step == 2 ? (Searching ? Lang.T("Stop") : Lang.T("Use")) : Lang.T("Done");
                 bNext.Enabled = Step != 2 || Searching || Hit != null;
             }
 
@@ -219,16 +219,16 @@ namespace ModbusScanner
             {
                 ids = new List<int>(); err = null;
                 var u = new bool[256]; bool any;
-                if (!ModbusSlave.ParseUnits(tbIds.Text, u, out any, out err) || any) { err = err ?? "Scrie ID-uri concrete, ex. 1-10."; return null; }
+                if (!ModbusSlave.ParseUnits(tbIds.Text, u, out any, out err) || any) { err = err ?? Lang.T("Enter actual IDs, e.g. 1-10."); return null; }
                 for (int i = 1; i <= 247; i++) if (u[i]) ids.Add(i);
                 if (Kind == Conn.Rtu)
                 {
                     var port = PortName(cbPort.Text);
-                    if (port.Length == 0) { err = "Nu văd niciun port COM. Bagă adaptorul în USB și revino la pasul acesta."; return null; }
+                    if (port.Length == 0) { err = Lang.T("There is no COM port. Plug the adapter into USB and come back to this step."); return null; }
                     return SerialCombos(port, chkAll.Checked);
                 }
-                if (tbHost.Text.Trim().Length == 0) { err = "Scrie IP-ul aparatului."; return null; }
-                if (Kind == Conn.Tcp) { ids.Add(255); }   // aparatele TCP directe răspund des la 255
+                if (tbHost.Text.Trim().Length == 0) { err = Lang.T("Enter the device's IP."); return null; }
+                if (Kind == Conn.Tcp) { ids.Add(255); }   // direct TCP devices often respond at 255
                 return new List<ConnSettings> { new ConnSettings { Type = Kind, Host = tbHost.Text.Trim(), TcpPort = (int)nPort.Value, Timeout = 600 } };
             }
 
@@ -238,14 +238,14 @@ namespace ModbusScanner
                 List<int> ids; string err;
                 var combos = Settings(out ids, out err);
                 if (combos == null) { MessageBox.Show(this, err, Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-                if (main.scanning || main.scan != null) { MessageBox.Show(this, "Merge deja o căutare în fereastra principală. Oprește-o întâi.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+                if (main.scanning || main.scan != null) { MessageBox.Show(this, Lang.T("A search is already running in the main window. Stop it first."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
                 if (main.Connected) main.Disconnect();
                 Go(2); lvHits.Items.Clear(); stop = false; Searching = true; UpdateButtons();
-                pb.Maximum = Math.Max(1, combos.Count * ids.Count); pb.Value = 0; lProg.ForeColor = Theme.Text; lProg.Text = "Caut…";
+                pb.Maximum = Math.Max(1, combos.Count * ids.Count); pb.Value = 0; lProg.ForeColor = Theme.Text; lProg.Text = Lang.T("Searching…");
                 var th = new Thread(() =>
                 {
                     string problem;
-                    var hits = WizardSearch(combos, ids, () => stop, (d, n, s) => { try { BeginInvoke((Action)(() => { pb.Value = Math.Min(pb.Maximum, d); lProg.Text = "Încerc " + s; })); } catch { } }, main.OnTraffic, out problem);
+                    var hits = WizardSearch(combos, ids, () => stop, (d, n, s) => { try { BeginInvoke((Action)(() => { pb.Value = Math.Min(pb.Maximum, d); lProg.Text = Lang.T("Trying ") + s; })); } catch { } }, main.OnTraffic, out problem);
                     Searching = false;
                     try { BeginInvoke((Action)(() => SearchDone(hits, problem))); } catch { }
                 }) { IsBackground = true, Name = "Wizard" };
@@ -256,12 +256,12 @@ namespace ModbusScanner
             {
                 pb.Value = pb.Maximum;
                 foreach (var h in hits) lvHits.Items.Add(new ListViewItem(new[] { h.S.Describe(), h.Id.ToString(CultureInfo.InvariantCulture), h.Ms + " ms" }) { Tag = h });
-                if (hits.Count > 0) { lvHits.Items[0].Selected = true; lProg.ForeColor = Ui.Ok; lProg.Text = hits.Count == 1 ? "Am găsit aparatul." : hits.Count > 5 ? "Răspunde la mai multe ID-uri. Unele aparate TCP răspund la orice ID: alege-l pe cel din meniul lor." : "Am găsit " + hits.Count + " aparate. Alege unul."; }
+                if (hits.Count > 0) { lvHits.Items[0].Selected = true; lProg.ForeColor = Ui.Ok; lProg.Text = hits.Count == 1 ? Lang.T("The device was found.") : hits.Count > 5 ? Lang.T("It responds at several IDs. Some TCP devices answer on any ID: choose the one in their menu.") : Lang.T("Found ") + hits.Count + Lang.T(" devices. Choose one."); }
                 else
                 {
                     lProg.ForeColor = Ui.Err;
-                    lProg.Text = problem ?? (stop ? "Oprit." : Kind == Conn.Rtu ? "Nu a răspuns nimeni. Inversează firele A și B, verifică alimentarea și ID-ul, apoi caută din nou, eventual cu toate vitezele."
-                        : "Conexiunea s-a făcut, dar nu a răspuns niciun ID. Verifică ID-ul sau încearcă " + (Kind == Conn.Tcp ? "a treia variantă de la pasul 1." : "a doua variantă de la pasul 1."));
+                    lProg.Text = problem ?? (stop ? Lang.T("Stopped.") : Kind == Conn.Rtu ? Lang.T("Nobody responded. Swap the A and B wires, check the power supply and the ID, then search again, possibly with all speeds.")
+                        : Lang.T("The connection was made, but no ID responded. Check the ID or try ") + (Kind == Conn.Tcp ? Lang.T("the third option in step 1.") : Lang.T("the second option in step 1.")));
                 }
                 UpdateButtons();
             }
@@ -271,7 +271,7 @@ namespace ModbusScanner
                 var h = Hit; if (h == null) return;
                 var s = h.S.Clone(); s.Timeout = Math.Max(500, s.Timeout);
                 main.ApplyConnSettings(s); main.nTimeout.Value = s.Timeout; main.lastSlave = h.Id;
-                bNext.Enabled = false; lProg.ForeColor = Theme.Text; lProg.Text = "Mă conectez…";
+                bNext.Enabled = false; lProg.ForeColor = Theme.Text; lProg.Text = Lang.T("Connecting…##2");
                 main.afterConnect = () => { if (!IsDisposed && Visible) Go(3); };
                 main.ToggleConnect();
             }
@@ -280,14 +280,14 @@ namespace ModbusScanner
             {
                 var c = main.client; if (Reading) return;
                 Area area; int addr; string how;
-                if (c == null) { Say("Conexiunea s-a închis. Întoarce-te și caută din nou.", Ui.Err); return; }
-                if (!ParseManualAddress(tbAddr.Text, Ui.Get<Area>(cbArea), out area, out addr, out how)) { Say("Scrie adresa: un număr, ex. 40013, 12 sau 0x0C.", Ui.Err); return; }
+                if (c == null) { Say(Lang.T("The connection was closed. Go back and search again."), Ui.Err); return; }
+                if (!ParseManualAddress(tbAddr.Text, Ui.Get<Area>(cbArea), out area, out addr, out how)) { Say(Lang.T("Enter the address: a number, e.g. 40013, 12 or 0x0C."), Ui.Err); return; }
                 Ui.Select(cbArea, area);
                 double expect = 0; bool hasExpect = tbExpect.Text.Trim().Length > 0;
-                if (hasExpect && (!Codec.TryParseNumber(tbExpect.Text.Trim(), out expect) || expect == 0)) { Say("„Ce arată aparatul”: un număr diferit de 0, ex. 230,4. Sau lasă gol.", Ui.Err); return; }
+                if (hasExpect && (!Codec.TryParseNumber(tbExpect.Text.Trim(), out expect) || expect == 0)) { Say(Lang.T("“What the device shows”: a number other than 0, e.g. 230.4. Or leave it empty."), Ui.Err); return; }
                 int ty = Ui.Get<int>(cbType);
                 var t = new Tag { Name = "", Slave = (byte)main.lastSlave, Area = area, Address = addr, Type = AreaInfo.IsBit(area) ? DataType.Bool : ty >= 0 ? (DataType)ty : DataType.UInt16 };
-                Read = null; Reading = true; bRead.Enabled = false; Say("Citesc " + how + "…", Ui.Muted);
+                Read = null; Reading = true; bRead.Enabled = false; Say(Lang.T("Reading ") + how + "…", Ui.Muted);
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     string msg; Color col = Ui.Ok; bool ok = false;
@@ -299,13 +299,13 @@ namespace ModbusScanner
                             int first; var regs = ReadAround(c, t, out first);
                             var g = GuessTypes(regs, first, addr, expect, 0.02, t.Type);
                             if (ty >= 0) g.RemoveAll(x => (int)x.Type != ty);
-                            if (g.Count == 0) { msg = "Citit, dar nicio interpretare nu dă " + Codec.Fmt(expect) + ". Verifică adresa sau zona (3x / 4x)."; col = Ui.Warn; }
-                            else { var b = g[0]; t.Address = b.Address; t.Type = b.Type; t.Order = b.Order; t.Scale = b.Scale; msg = AreaInfo.Short(area) + " " + b.Address + " = " + b.Text + "\n" + Codec.Name(b.Type) + " " + Codec.OrderLabel(b.Type, b.Order) + (b.Scale != 1 ? ", scala " + Codec.Fmt(b.Scale) : "") + (b.Address != addr ? ".  Adresa din manual e decalată cu 1 față de cea reală." : ""); }
+                            if (g.Count == 0) { msg = Lang.T("Read, but no interpretation gives ") + Codec.Fmt(expect) + Lang.T(". Check the address or the area (3x / 4x)."); col = Ui.Warn; }
+                            else { var b = g[0]; t.Address = b.Address; t.Type = b.Type; t.Order = b.Order; t.Scale = b.Scale; msg = AreaInfo.Short(area) + " " + b.Address + " = " + b.Text + "\n" + Codec.Name(b.Type) + " " + Codec.OrderLabel(b.Type, b.Order) + (b.Scale != 1 ? Lang.T(", scale ") + Codec.Fmt(b.Scale) : "") + (b.Address != addr ? Lang.T(".  The address in the manual is shifted by 1 from the real one.") : ""); }
                         }
-                        else { var r = c.ReadRegs(t.Slave, area, addr, t.Words); string txt; Codec.Decode(r, 0, t.Type, t.Order, 1, out txt); msg = how + " = " + txt + (ty < 0 ? "\nCitit ca UINT16. Dacă valoarea pare greșită, scrie ce arată aparatul și citește din nou." : ""); }
+                        else { var r = c.ReadRegs(t.Slave, area, addr, t.Words); string txt; Codec.Decode(r, 0, t.Type, t.Order, 1, out txt); msg = how + " = " + txt + (ty < 0 ? Lang.T("\nRead as UINT16. If the value looks wrong, enter what the device shows and read again.") : ""); }
                         ok = true;
                     }
-                    catch (ModbusException ex) { msg = ex.Message + ". Aparatul răspunde, dar nu are registrul acesta: încearcă altă zonă (3x / 4x) sau adresa cu 1 mai mică."; col = Ui.Err; }
+                    catch (ModbusException ex) { msg = ex.Message + Lang.T(". The device responds, but does not have this register: try another area (3x / 4x) or the address lower by 1."); col = Ui.Err; }
                     catch (Exception ex) { msg = ex.Message; col = Ui.Err; }
                     try { BeginInvoke((Action)(() => { Reading = false; bRead.Enabled = true; if (ok) Read = t; Say(msg, col); })); } catch { }
                 });
@@ -317,7 +317,7 @@ namespace ModbusScanner
             {
                 if (Read != null)
                 {
-                    main.PushUndo("Registru din asistent");
+                    main.PushUndo(Lang.T("Register from the assistant"));
                     lock (main.tagsLock) main.tags.Add(Read);
                     main.RebuildKeepSelection(new List<Tag> { Read });
                     main.StartPolling();

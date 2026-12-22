@@ -5,13 +5,13 @@ using System.Drawing.Drawing2D;
 
 namespace ModbusScanner
 {
-    // 1.17.1: linia graficului, rotunjită. Interpolare cubică monotonă (Fritsch–Carlson): trece prin fiecare valoare citită
-    // și nu iese niciodată peste maxim sau sub minim, deci nu inventează vârfuri care nu au fost măsurate.
+    // 1.17.1: the chart line, rounded. Monotone cubic interpolation (Fritsch–Carlson): it passes through every value read
+    // and never goes above the maximum or below the minimum, so it does not invent peaks that were not measured.
     static class Curve
     {
-        const float MinSpacing = 3f;   // sub atâția pixeli între puncte rotunjirea nu se mai vede: linii drepte, mai repede
+        const float MinSpacing = 3f;   // below this many pixels between points the rounding is not visible: straight lines, faster
 
-        // panta în fiecare punct, din primele n puncte
+        // the slope at each point, from the first n points
         static float[] Slopes(IList<PointF> p, int n)
         {
             var m = new float[n]; if (n < 2) return m;
@@ -20,14 +20,14 @@ namespace ModbusScanner
             m[0] = d[0]; m[n - 1] = d[n - 2];
             for (int i = 1; i < n - 1; i++)
             {
-                if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; }   // vârf sau palier: tangentă orizontală
+                if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; }   // peak or plateau: horizontal tangent
                 float h0 = p[i].X - p[i - 1].X, h1 = p[i + 1].X - p[i].X, w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
                 m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
             }
             return m;
         }
 
-        // punctele Bézier (3·(n−1) + 1); grow < 1: ultimul segment se vede doar în parte, iar cel dinainte trece lin la forma lui nouă
+        // the Bézier points (3·(n−1) + 1); grow < 1: the last segment is only partly visible and the previous one moves smoothly to its new shape
         internal static PointF[] Bezier(IList<PointF> p, double grow)
         {
             int n = p.Count; var m = Slopes(p, n); float g = (float)Math.Max(0, Math.Min(1, grow));
@@ -42,7 +42,7 @@ namespace ModbusScanner
             }
             if (g < 1)
             {
-                int k = b.Length - 4;   // de Casteljau: păstrez doar partea 0…g din ultimul segment
+                int k = b.Length - 4;   // de Casteljau: keep only the 0…g part of the last segment
                 var a01 = Mid(b[k], b[k + 1], g); var a12 = Mid(b[k + 1], b[k + 2], g); var a23 = Mid(b[k + 2], b[k + 3], g);
                 var c0 = Mid(a01, a12, g); var c1 = Mid(a12, a23, g);
                 b[k + 1] = a01; b[k + 2] = c0; b[k + 3] = Mid(c0, c1, g);
@@ -52,7 +52,7 @@ namespace ModbusScanner
 
         static PointF Mid(PointF a, PointF b, float t) { return new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t); }
 
-        // smooth = false: linii drepte (biți). Întoarce capătul liniei; fill = umplere sub linie, până la bottom (1.18)
+        // smooth = false: straight lines (bits). Returns the end of the line; fill = fill under the line, down to bottom (1.18)
         public static PointF Draw(Graphics g, Pen pen, IList<PointF> p, double grow, bool smooth, Brush fill = null, float bottom = 0)
         {
             int n = p.Count; if (n < 2) return n == 1 ? p[0] : PointF.Empty;

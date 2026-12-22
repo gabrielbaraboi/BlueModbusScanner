@@ -6,21 +6,21 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // D3 (1.16): grupuri pliabile în tabel – după slave ID sau după numele dat de utilizator.
-    // Capetele de grup sunt rânduri doar de afișare (Row.Tag = GroupHead, nu Tag): lista de registre, citirea, exportul
-    // și fișierele nu știu de ele. Fără grupare (implicit), tabelul se construiește exact ca înainte.
+    // D3 (1.16): collapsible groups in the table – by slave ID or by the name given by the user.
+    // Group headers are display-only rows (Row.Tag = GroupHead, not Tag): the register list, reading, export
+    // and files do not know about them. Without grouping (default) the table is built exactly as before.
     public partial class MainForm
     {
         class GroupHead { public string Key, Title; public List<Tag> Tags = new List<Tag>(); }
 
-        int groupMode;   // 0 = fără, 1 = după slave ID, 2 = după nume
+        int groupMode;   // 0 = none, 1 = by slave ID, 2 = by name
         readonly Dictionary<string, bool> collapsed = new Dictionary<string, bool>();
 
         string GroupKey(Tag t) { return groupMode == 1 ? "#" + t.Slave.ToString(CultureInfo.InvariantCulture) : t.Group; }
-        static string GroupTitle(string key) { return key.Length == 0 ? "Fără grup" : key[0] == '#' && key.Length > 1 && char.IsDigit(key[1]) ? "ID " + key.Substring(1) : key; }
+        static string GroupTitle(string key) { return key.Length == 0 ? Lang.T("No group") : key[0] == '#' && key.Length > 1 && char.IsDigit(key[1]) ? "ID " + key.Substring(1) : key; }
         bool IsCollapsed(string key) { return groupMode > 0 && collapsed.ContainsKey(key); }
 
-        // grupurile, în ordinea în care apar în listă; „Fără grup” la sfârșit
+        // groups in the order they appear in the list; “No group” at the end
         List<GroupHead> BuildGroups(Tag[] arr)
         {
             var l = new List<GroupHead>(); var by = new Dictionary<string, GroupHead>();
@@ -37,7 +37,7 @@ namespace ModbusScanner
         DataGridViewRow[] BuildGridRows(Tag[] arr)
         {
             var rows = new List<DataGridViewRow>();
-            Func<DataGridViewRow> make = () => { var r = new DataGridViewRow(); r.CreateCells(grid); r.Height = grid.RowTemplate.Height; return r; };   // înălțimea ține cont de mărirea textului
+            Func<DataGridViewRow> make = () => { var r = new DataGridViewRow(); r.CreateCells(grid); r.Height = grid.RowTemplate.Height; return r; };   // the height follows the text size
             if (groupMode == 0) { foreach (var t in arr) { var r = make(); FillRow(r, t); rows.Add(r); } return rows.ToArray(); }
             foreach (var g in BuildGroups(arr))
             {
@@ -54,10 +54,10 @@ namespace ModbusScanner
         {
             int err = 0, lim = 0, paused = 0;
             foreach (var t in g.Tags) { if (t.Paused) paused++; else if (t.Error) err++; else if (Limits.State(t) != 0) lim++; }
-            var s = Ui.Count(g.Tags.Count, "rând", "rânduri");
-            if (err > 0) s += "  ·  " + Ui.Count(err, "eroare", "erori");
-            if (lim > 0) s += "  ·  " + lim + " în afara pragurilor";
-            if (paused > 0) s += "  ·  " + paused + " pe pauză";
+            var s = Ui.Count(g.Tags.Count, Lang.T("row"), Lang.T("rows"));
+            if (err > 0) s += "  ·  " + Ui.Count(err, Lang.T("error"), Lang.T("errors"));
+            if (lim > 0) s += "  ·  " + lim + Lang.T(" outside the limits");
+            if (paused > 0) s += "  ·  " + paused + Lang.T(" paused");
             return s;
         }
 
@@ -78,21 +78,21 @@ namespace ModbusScanner
 
         ToolStripMenuItem BuildGroupMenu()
         {
-            var root = new ToolStripMenuItem("Grupează tabelul");
-            root.DropDownItems.Add("—");   // altfel săgeata nu apare
+            var root = new ToolStripMenuItem(Lang.T("Group the table"));
+            root.DropDownItems.Add("—");   // otherwise the arrow does not appear
             root.DropDownOpening += (s, e) =>
             {
                 root.DropDownItems.Clear();
-                var txt = new[] { "Fără grupuri", "După slave ID", "După numele grupului" };
+                var txt = new[] { Lang.T("No groups"), Lang.T("By slave ID"), Lang.T("By group name") };
                 for (int i = 0; i < 3; i++) { int m = i; root.DropDownItems.Add(new ToolStripMenuItem(txt[i], null, (s2, e2) => SetGroupMode(m)) { Checked = groupMode == i }); }
                 root.DropDownItems.Add(new ToolStripSeparator());
-                root.DropDownItems.Add(new ToolStripMenuItem("Strânge toate grupurile", null, (s2, e2) => CollapseAll(true)) { Enabled = groupMode > 0 });
-                root.DropDownItems.Add(new ToolStripMenuItem("Desfă toate grupurile", null, (s2, e2) => CollapseAll(false)) { Enabled = groupMode > 0 });
+                root.DropDownItems.Add(new ToolStripMenuItem(Lang.T("Collapse all groups"), null, (s2, e2) => CollapseAll(true)) { Enabled = groupMode > 0 });
+                root.DropDownItems.Add(new ToolStripMenuItem(Lang.T("Expand all groups"), null, (s2, e2) => CollapseAll(false)) { Enabled = groupMode > 0 });
                 var h = grid.CurrentRow != null ? HeadAt(grid.CurrentRow.Index) : null;
                 if (h == null) return;
                 root.DropDownItems.Add(new ToolStripSeparator());
-                root.DropDownItems.Add("Selectează rândurile din „" + h.Title.Replace("&", "&&") + "”", null, (s2, e2) => SelectGroup(h));
-                if (groupMode == 2) root.DropDownItems.Add("Redenumește grupul…", null, (s2, e2) => RenameGroup(h));
+                root.DropDownItems.Add(Lang.T("Select the rows of “") + h.Title.Replace("&", "&&") + "”", null, (s2, e2) => SelectGroup(h));
+                if (groupMode == 2) root.DropDownItems.Add(Lang.T("Rename the group…"), null, (s2, e2) => RenameGroup(h));
             };
             return root;
         }
@@ -104,8 +104,8 @@ namespace ModbusScanner
             groupMode = m; collapsed.Clear();
             RebuildKeepSelection(sel);
             bool named = false; lock (tagsLock) foreach (var t in tags) if (t.Group.Length > 0) named = true;
-            if (m == 2 && !named) Notify("Niciun rând nu are grup încă. Selectează rândurile → click dreapta → Setează → Grup…", Lv.Info, false);
-            else if (m > 0) Notify("Click pe capul unui grup îl strânge sau îl desface.", Lv.Info, false);
+            if (m == 2 && !named) Notify(Lang.T("No row has a group yet. Select the rows → right-click → Set → Group…"), Lv.Info, false);
+            else if (m > 0) Notify(Lang.T("Click a group header to collapse or expand it."), Lv.Info, false);
         }
 
         void SetGroupOnSelection(string g)
@@ -137,14 +137,14 @@ namespace ModbusScanner
 
         void RenameGroup(GroupHead h)
         {
-            var v = Ui.Prompt(this, "Redenumește grupul", "Numele nou pentru „" + h.Title + "” (gol = fără grup):", h.Key);
+            var v = Ui.Prompt(this, Lang.T("Rename the group"), Lang.T("New name for “") + h.Title + Lang.T("” (empty = no group):"), h.Key);
             if (v == null) return;
-            PushUndo("Redenumește grupul " + h.Title);
+            PushUndo(Lang.T("Rename group ") + h.Title);
             foreach (var t in h.Tags) t.Group = TagIO.Clean(v).Trim();
             RebuildKeepSelection(new List<Tag>());
         }
 
-        // un rând pe care tocmai lucrezi nu rămâne ascuns într-un grup strâns
+        // a row being worked on does not stay hidden in a collapsed group
         void ExpandFor(IList<Tag> l) { if (groupMode > 0) foreach (var t in l) collapsed.Remove(GroupKey(t)); }
 
         void PaintGroupHead(object sender, DataGridViewRowPrePaintEventArgs e)

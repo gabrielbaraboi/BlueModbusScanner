@@ -4,14 +4,14 @@ using System.Text.RegularExpressions;
 
 namespace ModbusScanner
 {
-    // F2 (1.13): pragurile unui rând – domeniul în care valoarea e normală. NaN = fără limită pe partea aceea.
-    // Se scriu „210…240”, „210-240”, „210;240”, „min 210” / „>210”, „max 50” / „<50”; gol = fără praguri.
+    // F2 (1.13): limits of a row – the range in which the value is normal. NaN = no limit on that side.
+    // Written as “210…240”, “210-240”, “210;240”, “min 210” / “>210”, “max 50” / “<50”; empty = no limits.
     static class Limits
     {
         const string Num = @"[-+]?\d+(?:[.,]\d+)?";
         static readonly Regex Two = new Regex("^(" + Num + @")\s*(?:…|\.\.+|;|÷|–|-|la)\s*(" + Num + ")$", RegexOptions.IgnoreCase);
         static readonly Regex One = new Regex(@"^(min|max|>=|<=|≥|≤|>|<)\s*(" + Num + ")$", RegexOptions.IgnoreCase);
-        public const string Help = "Praguri: domeniul normal, ex. 210…240, „min 210” sau „max 50”. Gol = fără praguri.";
+        public static readonly string Help = Lang.T("Limits: the normal range, e.g. 210…240, “min 210” or “max 50”. Empty = no limits.");
 
         public static bool TryParse(string s, out double lo, out double hi)
         {
@@ -46,7 +46,7 @@ namespace ModbusScanner
 
         public static string Show(Tag t) { return Show(t.LimLo, t.LimHi); }
 
-        // −1 = sub limită, 1 = peste, 0 = normal sau fără valoare bună
+        // −1 = below, 1 = above, 0 = normal or no good value
         public static int State(Tag t)
         {
             if (!t.HasValue || t.Error || t.Paused || double.IsNaN(t.Value)) return 0;
@@ -58,10 +58,10 @@ namespace ModbusScanner
         public static string StateText(Tag t)
         {
             int s = State(t);
-            return s == 0 ? "" : s < 0 ? "sub " + Codec.Fmt(t.LimLo) : "peste " + Codec.Fmt(t.LimHi);
+            return s == 0 ? "" : s < 0 ? Lang.T("below ") + Codec.Fmt(t.LimLo) : Lang.T("above ") + Codec.Fmt(t.LimHi);
         }
 
-        // revenirea se anunță abia când valoarea a intrat cu 0,5 % în domeniu, ca o valoare care tremură pe prag să nu umple istoricul
+        // the return is announced only when the value is 0.5 % inside the range, so a value trembling at the limit does not fill the history
         public static bool ClearlyInside(Tag t)
         {
             if (State(t) != 0) return false;

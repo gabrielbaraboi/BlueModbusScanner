@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // B5 (1.17): cadrane pe Afișajul mare (F11), la rândurile care au praguri sau scală pe domeniu; restul rămân cifre.
+    // B5 (1.17): gauges on the Large display (F11), for rows with limits or a range scale; the rest stay as digits.
     public partial class MainForm
     {
         bool bigDials;
@@ -24,10 +24,10 @@ namespace ModbusScanner
                 main.bigDials = on; needle.Clear(); lastSig = ""; Invalidate();
                 if (!on) return;
                 int n = 0; foreach (var t in list) if (HasDial(t)) n++;
-                if (n < list.Count) main.Notify((n == 0 ? "Niciun rând de pe afișaj nu are praguri" : Ui.Count(list.Count - n, "rând nu are", "rânduri nu au") + " praguri") + " sau scală pe domeniu, deci rămâne cu cifre. Pragurile: click dreapta în tabel → Setează → Praguri…", Lv.Info, false);
+                if (n < list.Count) main.Notify((n == 0 ? Lang.T("No row on the display has limits") : Ui.Count(list.Count - n, Lang.T("row does not have"), Lang.T("rows do not have")) + Lang.T(" limits")) + Lang.T(" or a range scale, so it stays with digits. Limits: right-click in the table → Set → Limits…"), Lv.Info, false);
             }
 
-            // acul merge lin spre valoare; fără animații, direct
+            // the needle moves smoothly to the value; without animations, directly
             void StepNeedles()
             {
                 bool busy = false;
@@ -51,13 +51,13 @@ namespace ModbusScanner
                 FormClosed += (s, e) => needleTimer.Dispose();
             }
 
-            // valoarea și unitatea stau în mijlocul cadranului
+            // the value and unit sit in the middle of the gauge
             void DrawDial(Graphics g, Rectangle r, Tag t, string v, string u, bool err, Color ink, Color muted)
             {
                 double min, max, lo, hi; Domain(t, true, out min, out max, out lo, out hi);
                 var area = ValueArea(r); area.Height += r.Height * 0.06f;
                 float th = Math.Max(4f, Math.Min(area.Width, area.Height) * 0.075f);
-                // 240°: înălțimea folosită e 3/4 din diametru
+                // 240°: the height used is 3/4 of the diameter
                 float dia = Math.Max(20f, Math.Min(area.Width, area.Height / 0.78f) - th - 2);
                 var box = new RectangleF(area.X + (area.Width - dia) / 2, area.Y + th / 2 + 1, dia, dia);
                 Func<double, float> A = x => (float)(DSweep * Math.Max(0, Math.Min(1, (x - min) / (max - min))));
@@ -86,7 +86,7 @@ namespace ModbusScanner
                 using (var f = new Font("Segoe UI", Math.Max(9f, dia * 0.085f), GraphicsUnit.Pixel)) using (var b = new SolidBrush(muted))
                 {
                     if (u.Length > 0) { var m = g.MeasureString(u, f); g.DrawString(u, f, b, box.X + (dia - m.Width) / 2, box.Y + dia * 0.63f); }
-                    // capetele scării, sub cele două margini ale arcului
+                    // ends of the scale, under the two ends of the arc
                     string s0 = Codec.Fmt(Math.Round(min, 3)), s1 = Codec.Fmt(Math.Round(max, 3)); float ey = box.Y + dia * 0.77f, ex = dia * 0.09f; var m1 = g.MeasureString(s1, f);
                     g.DrawString(s0, f, b, box.X + ex, ey); g.DrawString(s1, f, b, box.Right - ex - m1.Width, ey);
                 }

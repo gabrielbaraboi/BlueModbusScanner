@@ -6,37 +6,37 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // B10: un set mic de pictograme din fontul Windows (Segoe Fluent Icons pe Windows 11, Segoe MDL2 Assets pe 10),
-    // aceleași pentru aceleași acțiuni în toate taburile și meniurile. Textul butonului rămâne.
-    // Pe un Windows fără aceste fonturi (sau în alt sistem) nu se schimbă nimic: rămân simbolurile din text (▶ ✎ ⟳…).
+    // B10: a small set of icons from the Windows font (Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on 10),
+    // the same for the same actions in all tabs and menus. The button text stays.
+    // On a Windows without these fonts (or another system) nothing changes: the symbols in the text stay (▶ ✎ ⟳…).
     static class Glyphs
     {
         static Font iconFont;
         static bool tried;
         static string forceFont;
-        public static string ForceFont { get { return forceFont; } set { forceFont = value; tried = false; iconFont = null; } }   // doar pentru teste
+        public static string ForceFont { get { return forceFont; } set { forceFont = value; tried = false; iconFont = null; } }   // only for tests
 
-        // acțiune → glif; regula se aplică după textul butonului / meniului, fără simbolurile de la început
+        // action → glyph; the rule applies to the button / menu text, without the leading symbols
         static readonly KeyValuePair<string, char>[] Rules =
         {
-            R("Pornește", '\uE768'), R("Reia", '\uE768'), R("Oprește", '\uE71A'), R("Stop", '\uE71A'),
-            R("O dată", '\uE72C'), R("Citește acum", '\uE72C'), R("Recitește", '\uE72C'), R("⟳", '\uE72C'),
-            R("Adaugă", '\uE710'), R("Duplică", '\uE8C8'),
-            R("Șterge", '\uE74D'), R("Golește", '\uE894'), R("✕", '\uE894'),
-            R("Scriere", '\uE70F'), R("Scrie", '\uE70F'), R("Comută", '\uE8AB'),
-            R("Deschide", '\uE8E5'), R("Din șablon", '\uE8E5'), R("Alege fișierul", '\uE8E5'),
-            R("Salvează", '\uE74E'), R("Import / Export", '\uE8A5'), R("Exportă", '\uE8A5'), R("Export", '\uE8A5'), R("Importă", '\uE8A5'),
-            R("Copiază", '\uE8C8'), R("Lipește", '\uE77F'),
-            R("Caută", '\uE721'), R("Despre", '\uE946'), R("Citire ▾", '\uE713'),
-            R("Rânduri", '\uE8FD'), R("Afișaj mare", '\uE7F4'), R("Coloane", '\uE8FD'),
-            R("Folosește și conectează", '\uE71B'), R("Conectează", '\uE71B'), R("Deconectează", '\uE71B'),
-            R("Din conexiunea principală", '\uE896'), R("Parser", '\uE72A'), R("Terminal", '\uE72A'),
-            R("Anulează", '\uE7A7'), R("Pune pe pauză", '\uE769'), R("Refă", '\uE7A6'), R("Jurnalul", '\uE81C'), R("Istoric", '\uE81C'),
+            R(Lang.T("Start"), '\uE768'), R(Lang.T("Resume"), '\uE768'), R(Lang.T("Stop"), '\uE71A'), R("Stop", '\uE71A'),
+            R(Lang.T("Once"), '\uE72C'), R(Lang.T("Read the"), '\uE72C'), R(Lang.T("Reread"), '\uE72C'), R("⟳", '\uE72C'),
+            R(Lang.T("Add"), '\uE710'), R(Lang.T("Duplicate"), '\uE8C8'),
+            R(Lang.T("Delete"), '\uE74D'), R(Lang.T("Clear"), '\uE894'), R("✕", '\uE894'),
+            R(Lang.T("Write"), '\uE70F'), R(Lang.T("Write##2"), '\uE70F'), R(Lang.T("Toggle"), '\uE8AB'),
+            R(Lang.T("Open"), '\uE8E5'), R(Lang.T("From template"), '\uE8E5'), R(Lang.T("Choose file"), '\uE8E5'),
+            R(Lang.T("Save"), '\uE74E'), R("Import / Export", '\uE8A5'), R(Lang.T("Export"), '\uE8A5'), R("Export", '\uE8A5'), R(Lang.T("Import"), '\uE8A5'),
+            R(Lang.T("Copy"), '\uE8C8'), R(Lang.T("Paste"), '\uE77F'),
+            R(Lang.T("Find"), '\uE721'), R(Lang.T("About"), '\uE946'), R(Lang.T("Reading ▾"), '\uE713'),
+            R(Lang.T("Rows"), '\uE8FD'), R(Lang.T("Large display"), '\uE7F4'), R(Lang.T("Columns"), '\uE8FD'),
+            R(Lang.T("Use and connect"), '\uE71B'), R(Lang.T("Connect"), '\uE71B'), R(Lang.T("Disconnect"), '\uE71B'),
+            R(Lang.T("From the main connection"), '\uE896'), R("Parser", '\uE72A'), R("Terminal", '\uE72A'),
+            R(Lang.T("Undo"), '\uE7A7'), R(Lang.T("Pause##2"), '\uE769'), R(Lang.T("Redo"), '\uE7A6'), R(Lang.T("Write log"), '\uE81C'), R(Lang.T("History"), '\uE81C'),
         };
 
         static KeyValuePair<string, char> R(string k, char g) { return new KeyValuePair<string, char>(k, g); }
 
-        // simbolurile vechi din text, înlocuite de pictogramă
+        // old symbols in the text, replaced by the icon
         const string Lead = "▶■●✎⟳⚙ⓘ+↓→ ";
 
         public static Font IconFont
@@ -79,7 +79,7 @@ namespace ModbusScanner
             var f = IconFont;
             if (f == null || glyph == '\0') return null;
             var bmp = new Bitmap(px, px);
-            if (glyph == '\uE71A')   // 1.18: Oprește = pătrat plin roșu; cel gol din font părea o bifă nebifată
+            if (glyph == '\uE71A')   // 1.18: Stop = solid red square; the hollow one in the font looked like an unchecked box
             {
                 using (var g = Graphics.FromImage(bmp)) using (var b = new SolidBrush(Theme.BrandRed)) { int d = Math.Max(8, (int)(px * 0.6)); g.FillRectangle(b, (px - d) / 2, (px - d) / 2, d, d); }
                 return bmp;
@@ -95,7 +95,7 @@ namespace ModbusScanner
             return bmp;
         }
 
-        // toate butoanele din fereastră (și cele create mai târziu prin ApplyTo)
+        // all buttons in the window (and those created later, through ApplyTo)
         public static void ApplyAll(Control root)
         {
             if (!Available) return;
@@ -120,13 +120,13 @@ namespace ModbusScanner
 
         static void Set(Button b)
         {
-            if (b.Text.Length == 0 && b.Image != null) return;   // buton doar cu pictogramă, deja pus
+            if (b.Text.Length == 0 && b.Image != null) return;   // icon-only button, already set
             char g = Find(b.Text);
             if (g == '\0') { if (b.Image != null && b.ImageAlign == ContentAlignment.MiddleLeft) b.Image = null; return; }
             int px = Math.Max(14, (int)Math.Round(b.Font.Height * 1.05));
             b.Image = Make(g, px, Theme.IconColorFor(b));
             var stripped = Strip(b.Text).Trim();
-            if (stripped == "✕") stripped = "";   // doar pictograma, altfel apăreau două ✕ suprapuse
+            if (stripped == "✕") stripped = "";   // only the icon, otherwise two overlapping ✕ appeared
             if (stripped != b.Text) b.Text = stripped;
             if (b.Text.Length == 0) { b.ImageAlign = ContentAlignment.MiddleCenter; return; }
             b.ImageAlign = ContentAlignment.MiddleLeft;
@@ -134,7 +134,7 @@ namespace ModbusScanner
             b.Padding = new Padding(4, 0, 4, 0);
         }
 
-        // tema s-a schimbat sau butonul a devenit plin (alb pe verde): pictograma în culoarea potrivită
+        // the theme changed or the button became solid (white on green): the icon in the right colour
         public static void Recolor(Button b, Color? unused)
         {
             if (!Available || !done.ContainsKey(b)) return;
@@ -149,7 +149,7 @@ namespace ModbusScanner
             foreach (var b in new List<Button>(done.Keys)) if (!b.IsDisposed) Recolor(b, null);
         }
 
-        // meniuri: aceeași pictogramă pentru aceeași acțiune
+        // menus: the same icon for the same action
         public static void ApplyTo(ToolStripItemCollection items)
         {
             if (!Available) return;

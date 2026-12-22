@@ -11,9 +11,9 @@ namespace ModbusScanner
     {
         public string Name;
         public string Unit = "";
-        public bool Right;      // 1.14: pe axa din dreapta
-        public object Owner;    // rândul din tabel
-        public bool Bit;        // 1.17.1: 0 / 1, desenat cu linii drepte
+        public bool Right;      // 1.14: on the right axis
+        public object Owner;    // the table row
+        public bool Bit;        // 1.17.1: 0 / 1, drawn with straight lines
         public Color Color;
         public readonly List<long> T = new List<long>();     // DateTime.Ticks
         public readonly List<double> V = new List<double>();
@@ -39,7 +39,7 @@ namespace ModbusScanner
         }
     }
 
-    // grafic simplu, desenat manual (nu depinde de biblioteci externe)
+    // simple hand-drawn chart (does not depend on external libraries)
     public class ChartPanel : Control
     {
         public readonly List<Series> Series = new List<Series>();
@@ -50,7 +50,7 @@ namespace ModbusScanner
 
         static readonly Color[] Palette =
         {
-            // primele patru: culorile BlueNote
+            // the first four: BlueNote colours
             Color.FromArgb(0, 182, 237), Color.FromArgb(227, 4, 19), Color.FromArgb(149, 193, 30), Color.FromArgb(0, 0, 0),
             Color.FromArgb(214, 96, 0), Color.FromArgb(120, 70, 170), Color.FromArgb(140, 90, 60), Color.FromArgb(220, 60, 150),
             Color.FromArgb(0, 123, 163), Color.FromArgb(120, 120, 120)
@@ -62,7 +62,7 @@ namespace ModbusScanner
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Work;
             Font = new Font("Segoe UI", 9f);
-            Theme.Skip(this);   // își desenează singur culorile temei
+            Theme.Skip(this);   // draws its own theme colours
         }
 
         public void SetPaused(bool p) { Paused = p; pausedAt = DateTime.Now; Invalidate(); }
@@ -78,22 +78,22 @@ namespace ModbusScanner
             return s * mag;
         }
 
-        // ---------- 1.14: zoom și derulare în timp ----------
-        long viewEnd;            // 0 = live (marginea din dreapta e „acum”)
-        TimeSpan zoomWindow;     // fereastra aleasă cu rotița; zero = cea din listă
+        // ---------- 1.14: zoom and scrolling in time ----------
+        long viewEnd;            // 0 = live (the right edge is “now”)
+        TimeSpan zoomWindow;     // the window chosen with the wheel; zero = the one from the list
         int dragX = -1; long dragEnd;
         readonly List<KeyValuePair<Rectangle, Series>> legendHits = new List<KeyValuePair<Rectangle, Series>>();
         Rectangle lastPlot;
         public event Action ViewChanged;
-        public event Action<Series> AxisToggled;   // click pe o serie din legendă
+        public event Action<Series> AxisToggled;   // click on a series in the legend
 
         public bool Live { get { return viewEnd == 0 && zoomWindow == TimeSpan.Zero; } }
         long NowTicks { get { return (Paused ? pausedAt : DateTime.Now).Ticks; } }
         internal TimeSpan ViewWindow { get { return zoomWindow > TimeSpan.Zero ? zoomWindow : Window; } }
         internal long ViewEnd { get { return viewEnd > 0 ? viewEnd : NowTicks; } }
 
-        // 1.17: curgere lină – cât merge citirea, graficul live se redesenează când s-a mutat cu cel puțin jumătate de pixel,
-        // iar segmentul nou crește până la ultima valoare. La ferestre lungi asta înseamnă rar; la desen lent, și mai rar.
+        // 1.17: smooth flow – while reading, the live chart is redrawn once it has moved by at least half a pixel,
+        // and the new segment grows up to the last value. For long windows this means rarely; if drawing is slow, even less often.
         public bool Smooth;
         const int GrowMs = 280;
         DateTime grownAt = DateTime.MinValue; long drawnEnd; double drawMs; DateTime drawnAt;
@@ -120,12 +120,12 @@ namespace ModbusScanner
             zoomWindow = w == Window ? TimeSpan.Zero : w;
             long oldest = long.MaxValue;
             foreach (var s in Series) if (s.T.Count > 0) oldest = Math.Min(oldest, s.T[0]);
-            if (oldest != long.MaxValue) end = Math.Max(end, Math.Min(NowTicks, oldest + w.Ticks / 4));   // nu te pierzi în gol, în stânga primelor valori
+            if (oldest != long.MaxValue) end = Math.Max(end, Math.Min(NowTicks, oldest + w.Ticks / 4));   // do not get lost in the empty area, left of the first values
             viewEnd = end >= NowTicks ? 0 : end;
             Changed();
         }
 
-        // momentul de sub mouse rămâne pe loc
+        // the moment under the mouse stays in place
         internal void ZoomAt(int x, double factor)
         {
             long w = ViewWindow.Ticks, nw = Math.Max(TimeSpan.TicksPerSecond * 2, Math.Min(TimeSpan.TicksPerHour * 12, (long)(w * factor)));
@@ -138,7 +138,7 @@ namespace ModbusScanner
 
         internal void PanTo(long end) { SetView(end, ViewWindow); }
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); var f = FindForm(); if (f != null && Form.ActiveForm == f) Focus(); }   // rotița ajunge la controlul cu focus
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); var f = FindForm(); if (f != null && Form.ActiveForm == f) Focus(); }   // the wheel goes to the focused control
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
@@ -169,7 +169,7 @@ namespace ModbusScanner
         }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); mouseX = -1; Invalidate(); }
 
-        // o axă: domeniul Y al seriilor ei, din punctele vizibile
+        // one axis: the Y range of its series, from the visible points
         class Axis { public double Min, Max, Step; public string Unit = ""; }
 
         Axis MakeAxis(bool right, bool two, long t0, long t1, int height)
@@ -198,7 +198,7 @@ namespace ModbusScanner
             return ax;
         }
 
-        // ---------- M1 (1.18): scara se reașază lin ----------
+        // ---------- M1 (1.18): the scale settles smoothly ----------
         Axis easeL, easeR; DateTime easedAt; bool easing, still;
         TimeSpan easedWindow; int easedSeries;
 
@@ -206,21 +206,21 @@ namespace ModbusScanner
 
         Axis Ease(Axis to, ref Axis shown)
         {
-            // direct: fără animații, la imagine, în istoric, la altă fereastră de timp sau alte serii
+            // directly: without animations, for images, in history, for another time window or other series
             if (still || !Smooth || viewEnd != 0 || shown == null || easedWindow != ViewWindow || easedSeries != Series.Count) { if (!still) { shown = to; easedWindow = ViewWindow; easedSeries = Series.Count; } return to; }
             double k = 1 - Math.Exp(-Math.Max(1, Math.Min(200, (DateTime.Now - easedAt).TotalMilliseconds)) / 90), span = to.Max - to.Min;
             double lo = shown.Min + (to.Min - shown.Min) * k, hi = shown.Max + (to.Max - shown.Max) * k;
             if (Math.Abs(lo - to.Min) + Math.Abs(hi - to.Max) < span * 0.004 || hi - lo > span * 40) { shown = to; return to; }
             easing = true;
-            // pasul grilei e al scării noi; cât scara veche e mult mai mare, îl rărim ca etichetele să nu se suprapună
+            // the grid step belongs to the new scale; while the old scale is much larger, thin it out so labels do not overlap
             double step = to.Step; while ((hi - lo) / step > 30) step *= 5;
             return shown = new Axis { Min = lo, Max = hi, Step = step, Unit = to.Unit };
         }
 
-        // ---------- S1 (1.18): pragurile pe grafic ----------
+        // ---------- S1 (1.18): limits on the chart ----------
         public bool Zones = true;
 
-        // o singură pereche de praguri pe axă: bandă verde; mai multe: linii întrerupte în culoarea fiecărei serii
+        // a single pair of limits per axis: green band; several: dashed lines in each series' colour
         void DrawZones(Graphics g, Rectangle plot, Axis axL, Axis axR, bool two)
         {
             if (!Zones) return;
@@ -236,7 +236,7 @@ namespace ModbusScanner
                 }
                 if (first == null) continue;
                 Func<double, float> Y = v => Math.Max(plot.Top, Math.Min(plot.Bottom, plot.Bottom - (float)((v - ax.Min) / (ax.Max - ax.Min) * plot.Height)));
-                if (same && !(two && side == 1))   // pe a doua axă, a doua bandă s-ar amesteca cu prima: doar linii
+                if (same && !(two && side == 1))   // on the second axis, a second band would mix with the first: lines only
                 {
                     float top = double.IsNaN(first.LimHi) ? plot.Top : Y(first.LimHi), bot = double.IsNaN(first.LimLo) ? plot.Bottom : Y(first.LimLo);
                     if (bot > top) using (var b = new SolidBrush(Color.FromArgb(38, Theme.BrandGreen))) g.FillRectangle(b, plot.Left, top, plot.Width, bot - top);
@@ -265,9 +265,9 @@ namespace ModbusScanner
             Draw(e.Graphics, Width, Height, mouseX);
             growNow = 1; drawnEnd = ViewEnd; drawnAt = DateTime.Now; drawMs = sw.Elapsed.TotalMilliseconds;
         }
-        double growNow = 1;   // cât din ultimul segment se vede (imaginea salvată îl are mereu întreg)
+        double growNow = 1;   // how much of the last segment is visible (a saved image always has it whole)
 
-        // F7: graficul ca imagine, cu un titlu sus
+        // F7: the chart as an image, with a title on top
         public Bitmap ToImage(string title)
         {
             int w = Math.Max(900, Width), h = Math.Max(420, Height), top = (int)(30 * Theme.Dpi);
@@ -284,8 +284,8 @@ namespace ModbusScanner
             return bmp;
         }
 
-        // 1.10: grilă discretă, legenda în dreapta (nume + valoare), linie verticală care urmează mouse-ul,
-        // cu un punct pe fiecare serie și ora jos; 1.14: a doua axă în dreapta, zoom și derulare
+        // 1.10: subtle grid, legend on the right (name + value), vertical line that follows the mouse,
+        // with a dot on each series and the time below; 1.14: second axis on the right, zoom and scrolling
         void Draw(Graphics g, int Width, int Height, int mouseX)
         {
             var back = Theme.Work;
@@ -305,16 +305,16 @@ namespace ModbusScanner
             easedAt = DateTime.Now;
             double min = axL.Min, max = axL.Max, step = axL.Step;
 
-            // cursorul: ora de sub mouse și indicele fiecărei serii
+            // cursor: the time under the mouse and the index in each series
             int left = (int)(40 * k);
             for (double y = First(axL); y <= max + step * 0.01; y += step)
                 left = Math.Max(left, (int)g.MeasureString(Fmt(y, step), Font).Width + (int)(10 * k));
 
-            int rightW = 0;   // etichetele axei din dreapta
+            int rightW = 0;   // labels of the right axis
             if (two) for (double y = First(axR); y <= axR.Max + axR.Step * 0.01; y += axR.Step) rightW = Math.Max(rightW, (int)g.MeasureString(Fmt(y, axR.Step), Font).Width + (int)(8 * k));
             int unitH = two || axL.Unit.Length > 0 ? (int)(Font.Height + 2 * k) : 0;
 
-            // legenda din dreapta: lățimea după cel mai lung nume + valoare
+            // legend on the right: width by the longest name + value
             var nameFont = Font;
             var valFont = new Font(Font, FontStyle.Bold);
             int rowH = (int)(nameFont.Height * 1.25f + 4 * k);
@@ -324,11 +324,11 @@ namespace ModbusScanner
                 foreach (var s in Series)
                     legendW = Math.Max(legendW, (int)Math.Max(g.MeasureString(s.Name, nameFont).Width, g.MeasureString(LastValue(s), valFont).Width + (two ? 80 : 40) * k));
                 legendW = (int)Math.Min(Math.Max(legendW + 30 * k, 150 * k), 300 * k);
-                if (Width - left - legendW - rightW < 260 * k) legendW = 0;   // fereastră îngustă: legenda peste grafic, ca înainte
+                if (Width - left - legendW - rightW < 260 * k) legendW = 0;   // narrow window: legend over the chart, as before
             }
             var plot = new Rectangle(left, (int)(10 * k) + unitH, Math.Max(10, Width - left - (int)(14 * k) - legendW - rightW), Math.Max(10, Height - unitH - (int)(10 * k) - (int)(26 * k)));
             lastPlot = plot; legendHits.Clear();
-            // unitățile stau deasupra axelor
+            // units sit above the axes
             if (axL.Unit.Length > 0) g.DrawString(axL.Unit, Font, textBrush, Math.Max(0, plot.Left - g.MeasureString(axL.Unit, Font).Width / 2), 6 * k);
             if (two && axR.Unit.Length > 0) { float uw = g.MeasureString(axR.Unit, Font).Width; g.DrawString(axR.Unit, Font, textBrush, Math.Min(Width - uw, plot.Right - uw / 2), 6 * k); }
             if (two)
@@ -350,7 +350,7 @@ namespace ModbusScanner
                 g.DrawString(lbl, Font, textBrush, plot.Left - sz.Width - 4 * k, py - sz.Height / 2);
             }
 
-            // axa timpului
+            // time axis
             double secs = win.TotalSeconds;
             double[] steps = { 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200 };
             double xs = steps[steps.Length - 1];
@@ -367,12 +367,12 @@ namespace ModbusScanner
                 var sz = g.MeasureString(lbl, Font);
                 g.DrawString(lbl, Font, textBrush, px - sz.Width / 2, plot.Bottom + 4 * k);
             }
-            // doar axele din stânga și de jos, fără cadru
+            // only the left and bottom axes, no frame
             g.DrawLine(axis, plot.Left, plot.Top, plot.Left, plot.Bottom);
             g.DrawLine(axis, plot.Left, plot.Bottom, plot.Right, plot.Bottom);
             if (two) g.DrawLine(axis, plot.Right, plot.Top, plot.Right, plot.Bottom);
 
-            // serii
+            // series
             var tips = new List<KeyValuePair<PointF, Series>>();
             g.SetClip(plot);
             foreach (var s in Series)
@@ -387,19 +387,19 @@ namespace ModbusScanner
                     double v = s.V[i];
                     if (double.IsNaN(v) || double.IsInfinity(v)) { Flush(g, s, pts, 1, plot); continue; }
                     float px = plot.Left + (float)((s.T[i] - t0) / (double)(t1 - t0) * plot.Width);
-                    // decimare: maxim ~2 puncte pe pixel
+                    // decimation: at most ~2 points per pixel
                     if ((int)px == lastPx && pts.Count > 1 && i + 1 < s.T.Count) continue;
                     lastPx = (int)px;
                     AddPoint(pts, s, i, t0, t1, min, max, plot);
                 }
-                // ultimul punct abia a venit: segmentul lui crește
+                // the last point has just arrived: its segment grows
                 bool fresh = growNow < 1 && pts.Count > 1 && s.T.Count > 1 && s.T[s.T.Count - 1] <= t1 && !double.IsNaN(s.V[s.T.Count - 1]) && !double.IsNaN(s.V[s.T.Count - 2]);
                 bool live = !still && viewEnd == 0 && pts.Count > 0 && s.T.Count > 0 && s.T[s.T.Count - 1] <= t1 && !double.IsNaN(s.V[s.T.Count - 1]);
                 var end = Flush(g, s, pts, fresh ? growNow : 1, plot);
                 if (live) tips.Add(new KeyValuePair<PointF, Series>(end, s));
             }
             g.ResetClip();
-            // M2 (1.18): capătul live al fiecărei linii; la fiecare valoare nouă, un cerc care se lărgește și se stinge
+            // M2 (1.18): the live end of each line; at every new value, a circle that widens and fades
             double halo = Pulsing ? (DateTime.Now - grownAt).TotalMilliseconds / HaloMs : 1;
             foreach (var kv in tips)
             {
@@ -409,7 +409,7 @@ namespace ModbusScanner
                 using (var b = new SolidBrush(c)) g.FillEllipse(b, kv.Key.X - r, kv.Key.Y - r, 2 * r, 2 * r);
             }
 
-            // linia care urmează mouse-ul: punct pe fiecare serie + ora jos, pe axă
+            // the line that follows the mouse: dot on each series + time below, on the axis
             long cursorT = -1;
             if (mouseX >= plot.Left && mouseX <= plot.Right)
             {
@@ -438,9 +438,9 @@ namespace ModbusScanner
 
             if (legendW > 0)
             {
-                // legenda în dreapta: punct colorat, nume, valoarea (la mouse sau ultima) îngroșată
+                // legend on the right: coloured dot, name, value (at the mouse or the last one) in bold
                 int lx = plot.Right + rightW + (int)(16 * k), ly = (int)(10 * k);
-                var head = cursorT > 0 ? "la " + new DateTime(cursorT).ToString("HH:mm:ss", ci) : "ultima valoare";
+                var head = cursorT > 0 ? Lang.T("at ") + new DateTime(cursorT).ToString("HH:mm:ss", ci) : Lang.T("last value");
                 g.DrawString(head, nameFont, textBrush, lx, ly);
                 ly += rowH;
                 foreach (var s in Series)
@@ -455,14 +455,14 @@ namespace ModbusScanner
                         g.DrawString(s.Name, nameFont, tb, nr, sf);
                     legendHits.Add(new KeyValuePair<Rectangle, Series>(new Rectangle(lx, ly, legendW - (int)(18 * k), rowH + nameFont.Height), s));
                     string val = cursorT > 0 ? ValueAt(s, cursorT) : LastValue(s);
-                    if (two && s.Right) { float vw = g.MeasureString(val, valFont).Width; g.DrawString("(dreapta)", nameFont, textBrush, lx + 14 * k + vw + 4 * k, ly + nameFont.Height); }
-                    using (var vb = new SolidBrush(Theme.Text)) g.DrawString(val, valFont, vb, lx + 14 * k, ly + nameFont.Height);   // 1.11: valoarea neagră (cyan / verde deschis nu se citesc pe alb); culoarea e în punct
+                    if (two && s.Right) { float vw = g.MeasureString(val, valFont).Width; g.DrawString(Lang.T("(right)"), nameFont, textBrush, lx + 14 * k + vw + 4 * k, ly + nameFont.Height); }
+                    using (var vb = new SolidBrush(Theme.Text)) g.DrawString(val, valFont, vb, lx + 14 * k, ly + nameFont.Height);   // 1.11: the value in black (cyan / light green are not readable on white); the colour is in the dot
                     ly += rowH + nameFont.Height;
                 }
             }
             else
             {
-                // fereastră îngustă: legenda peste grafic, în colțul din stânga sus
+                // narrow window: legend over the chart, in the top left corner
                 float ly = plot.Top + 6 * k;
                 foreach (var s in Series)
                 {
@@ -477,16 +477,16 @@ namespace ModbusScanner
             }
             if (Series.Count == 0)
             {
-                var msg = "Bifează „Grafic” la registrele din tab-ul Citire / scriere și pornește citirea.";
+                var msg = Lang.T("Check “Chart” for the registers in the Read / write tab and start reading.");
                 var sz = g.MeasureString(msg, Font);
                 g.DrawString(msg, Font, textBrush, plot.Left + (plot.Width - sz.Width) / 2, plot.Top + (plot.Height - sz.Height) / 2);
             }
-            string mark = Paused ? "PAUZĂ" : viewEnd > 0 ? "ISTORIC" : null;
+            string mark = Paused ? Lang.T("PAUSED") : viewEnd > 0 ? Lang.T("HISTORY") : null;
             if (mark != null) using (var pb = new SolidBrush(Theme.BrandRed)) g.DrawString(mark, valFont, pb, plot.Right - g.MeasureString(mark, valFont).Width - 6 * k, plot.Top + 6 * k);
             grid.Dispose(); axis.Dispose(); textBrush.Dispose(); valFont.Dispose();
         }
 
-        // pe tema închisă, culorile seriilor puțin mai deschise
+        // on the dark theme, slightly lighter series colours
         static Color SeriesColor(Series s) { return Theme.Fore(s.Color); }
 
         static int IndexAt(Series s, long t)
@@ -520,7 +520,7 @@ namespace ModbusScanner
             var end = pts.Count > 0 ? pts[pts.Count - 1] : PointF.Empty; var col = SeriesColor(s);
             if (pts.Count >= 2)
                 using (var p = new Pen(col, 1.8f * Theme.Dpi))
-                using (var fill = Series.Count == 1 ? new LinearGradientBrush(new Rectangle(plot.X, plot.Y - 1, plot.Width, plot.Height + 2), Color.FromArgb(60, col), Color.FromArgb(4, col), LinearGradientMode.Vertical) : null)   // S2: o singură serie
+                using (var fill = Series.Count == 1 ? new LinearGradientBrush(new Rectangle(plot.X, plot.Y - 1, plot.Width, plot.Height + 2), Color.FromArgb(60, col), Color.FromArgb(4, col), LinearGradientMode.Vertical) : null)   // S2: a single series
                     end = Curve.Draw(g, p, pts, grow, !s.Bit, fill, plot.Bottom);
             else if (pts.Count == 1) using (var b = new SolidBrush(col)) g.FillEllipse(b, pts[0].X - 2, pts[0].Y - 2, 4, 4);
             pts.Clear();

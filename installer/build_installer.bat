@@ -1,12 +1,12 @@
-@echo off
-rem Creeaza BlueModbusScanner_Setup_1.19.2.exe. Trebuie NSIS 3 instalat (https://nsis.sourceforge.io).
-rem Inainte: ruleaza ..\src\build.bat ca sa existe ..\src\BlueModbusScanner.exe
+1.20.0echo off
+rem Creates BlueModbusScanner_Setup_1.20.0.exe. Needs NSIS 3 (https://nsis.sourceforge.io).
+rem First run ..\src\build.bat, so that ..\src\BlueModbusScanner.exe exists.
 cd /d "%~dp0"
 set "MAKENSIS=%ProgramFiles(x86)%\NSIS\makensis.exe"
 if not exist "%MAKENSIS%" set "MAKENSIS=%ProgramFiles%\NSIS\makensis.exe"
-if not exist "%MAKENSIS%" ( echo Nu am gasit makensis.exe - instaleaza NSIS 3. & pause & exit /b 1 )
-if not exist "..\src\BlueModbusScanner.exe" ( echo Lipseste ..\src\BlueModbusScanner.exe - ruleaza intai ..\src\build.bat & pause & exit /b 1 )
-"%MAKENSIS%" /V2 /DVERSION=1.19.2 BlueModbusScanner.nsi
-if errorlevel 1 ( echo CREAREA INSTALLER-ULUI A ESUAT. & pause & exit /b 1 )
-echo Gata: BlueModbusScanner_Setup_1.19.2.exe
+if not exist "%MAKENSIS%" ( echo makensis.exe not found - install NSIS 3. & pause & exit /b 1 )
+if not exist "..\src\BlueModbusScanner.exe" ( echo ..\src\BlueModbusScanner.exe is missing - run ..\src\build.bat first & pause & exit /b 1 )
+"%MAKENSIS%" /V2 BlueModbusScanner.nsi
+if errorlevel 1 ( echo BUILDING THE INSTALLER FAILED. & pause & exit /b 1 )
+echo Done: BlueModbusScanner_Setup_1.20.0.exe
 pause

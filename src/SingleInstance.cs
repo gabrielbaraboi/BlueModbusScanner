@@ -5,22 +5,22 @@ using System.Threading;
 
 namespace ModbusScanner
 {
-    // O singură fereastră principală.
-    // - Prima fereastră pornită e „fereastra 1”: ea folosește setari.txt și lista_curenta.mbl.
-    // - Un fișier deschis cu dublu-click când programul rulează deja merge în fereastra 1, care trece în față.
-    // - Programul pornit din nou fără fișier deschide o fereastră în plus (ca până acum, ex. pentru încă un COM);
-    //   aceasta își ține setările și lista în fișiere separate (setari_2.txt, lista_curenta_2.mbl), deci nu le mai
-    //   suprascrie pe ale ferestrei 1.
-    // La orice eroare (ex. Windows refuză mesajul între procese) programul pornește normal.
+    // A single main window.
+    // - The first window started is “window 1”: it uses setari.txt and lista_curenta.mbl.
+    // - A file opened by double-click while the application runs goes to window 1, which comes to the front.
+    // - Starting the application again without a file opens an extra window (e.g. for another COM port);
+    //   it keeps its settings and list in separate files (setari_2.txt, lista_curenta_2.mbl), so it no longer
+    //   overwrites those of window 1.
+    // On any error (e.g. Windows refuses the message between processes) the application starts normally.
     static class SingleInstance
     {
         const int MaxWindows = 9;
-        public const int Magic = 0x424D53;   // „BMS”
+        public const int Magic = 0x424D53;   // “BMS”
         const int WM_COPYDATA = 0x004A;
         const uint SMTO_ABORTIFHUNG = 0x0002;
 
 #pragma warning disable 414
-        static Mutex held;   // ținut cât rulează programul: fereastra 1 e „ocupată”
+        static Mutex held;   // held while the application runs: window 1 is “taken”
 #pragma warning restore 414
         static uint queryMsg;
 
@@ -44,7 +44,7 @@ namespace ModbusScanner
 
         static string MutexName(int n) { return "Local\\BlueModbusScanner.Fereastra" + n; }
 
-        // numărul ferestrei: 1 dacă nu mai rulează altă fereastră principală
+        // window number: 1 if no other main window is running
         public static bool TryClaim(int n)
         {
             try
@@ -56,7 +56,7 @@ namespace ModbusScanner
                 return false;
             }
             catch (AbandonedMutexException) { return true; }
-            catch { return n == 1; }   // fără mutex (sistem neobișnuit): ne purtăm ca o fereastră principală
+            catch { return n == 1; }   // without a mutex (unusual system): behave as a main window
         }
 
         public static int ClaimSecondary()
@@ -65,7 +65,7 @@ namespace ModbusScanner
             return MaxWindows;
         }
 
-        // trimite fișierul ferestrei 1; true dacă a primit-o
+        // sends the file to window 1; true if it was received
         public static bool HandOff(string file)
         {
             try
@@ -99,7 +99,7 @@ namespace ModbusScanner
             return false;
         }
 
-        // în fereastra 1: recunoaște mesajele de la o pornire nouă. Întoarce calea fișierului primit, sau null.
+        // in window 1: recognizes messages from a new start. Returns the path of the received file, or null.
         public static bool Handle(ref System.Windows.Forms.Message m, out string file)
         {
             file = null;

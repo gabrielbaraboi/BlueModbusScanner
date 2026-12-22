@@ -5,18 +5,18 @@ using System.Threading;
 
 namespace ModbusScanner
 {
-    // Jurnalul scrierilor: fiecare scriere trimisă unui echipament, cu ora, conexiunea, adresa, valoarea,
-    // registrele trimise și rezultatul. %APPDATA%\BlueModbusScanner\scrieri.log, text simplu (se deschide în Notepad,
-    // coloanele sunt separate cu „ | ”, deci intră și în Excel). Peste 5 MB, fișierul vechi devine scrieri_vechi.log.
+    // Write log: every write sent to a device, with the time, connection, address, value,
+    // registers sent and result. %APPDATA%\BlueModbusScanner\scrieri.log, plain text (opens in Notepad,
+    // columns are separated by “ | ”, so it goes into Excel too). Above 5 MB the old file becomes scrieri_vechi.log.
     static class WriteLog
     {
         static readonly object sync = new object();
         const long MaxBytes = 5L * 1024 * 1024;
-        const string Header = "Data și ora         | Conexiune | Slave | Adresă (Modicon) | Nume = valoare | Funcție și registre trimise | Rezultat";
+        static readonly string Header = Lang.T("Date and time       | Connection | Slave | Address (Modicon) | Name = value | Function and registers sent | Result");
 
         public static string FilePath { get { return Path.Combine(Program.DataDir, "scrieri.log"); } }
 
-        // words: registrele trimise (null la coil); on: starea coil-ului
+        // words: the registers sent (null for a coil); on: the state of the coil
         public static void Add(string conn, byte slave, Area area, int addr, string name, string value, bool multi, ushort[] words, bool on, string result)
         {
             var sb = new StringBuilder();
@@ -57,7 +57,7 @@ namespace ModbusScanner
                         File.AppendAllText(p, line + "\r\n", new UTF8Encoding(false));
                         return;
                     }
-                    catch (IOException) { Thread.Sleep(40); }   // o altă fereastră scrie chiar acum
+                    catch (IOException) { Thread.Sleep(40); }   // another window is writing right now
                     catch { return; }
                 }
         }

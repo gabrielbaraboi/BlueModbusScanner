@@ -6,8 +6,8 @@ using System.Text;
 
 namespace ModbusScanner
 {
-    // Scriitor XLSX minimal, același ca în aplicația „Xinje Modbus” (export „Harta registri”).
-    // ---------- scriitor XLSX minimal (fără biblioteci externe) ----------
+    // Minimal XLSX writer, the same as in the “Xinje Modbus” application (the “Harta registri” export).
+    // ---------- minimal XLSX writer (no external libraries) ----------
     public class XlsxSheet
     {
         public const int SDefault = 0, SHead = 1, SSec = 2, SSecLeft = 3, SSecRight = 4, SData = 5, SSpacer = 6, SLeft = 7, STitle = 8;
@@ -83,7 +83,7 @@ namespace ModbusScanner
             sh.Append("<pageSetup orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/>");
             sh.Append("</worksheet>");
 
-            // stiluri: Roboto 9, centrat; antet și secțiuni gri BFBFBF, bold
+            // styles: Roboto 9, centred; header and sections grey BFBFBF, bold
             const string font = "<font><sz val=\"9\"/><color rgb=\"FF000000\"/><name val=\"Roboto\"/><family val=\"2\"/></font>";
             const string fontB = "<font><b/><sz val=\"9\"/><color rgb=\"FF000000\"/><name val=\"Roboto\"/><family val=\"2\"/></font>";
             string styles =
@@ -100,15 +100,15 @@ namespace ModbusScanner
                 "</borders>" +
                 "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
                 "<cellXfs count=\"9\">" +
-                Xf(0, 0, 0) +   // 0 implicit
-                Xf(1, 2, 0) +   // 1 antet
-                Xf(1, 2, 1) +   // 2 secțiune
-                Xf(1, 2, 2) +   // 3 secțiune, margine stânga
-                Xf(1, 2, 3) +   // 4 secțiune, margine dreapta
-                Xf(0, 0, 0) +   // 5 date
-                Xf(1, 2, 0) +   // 6 coloană despărțitoare gri
-                XfLeft(0) +     // 7 date aliniate la stânga (nume)
-                XfLeft(1) +     // 8 titlu, bold, la stânga
+                Xf(0, 0, 0) +   // 0 default
+                Xf(1, 2, 0) +   // 1 header
+                Xf(1, 2, 1) +   // 2 section
+                Xf(1, 2, 2) +   // 3 section, left edge
+                Xf(1, 2, 3) +   // 4 section, right edge
+                Xf(0, 0, 0) +   // 5 data
+                Xf(1, 2, 0) +   // 6 grey separator column
+                XfLeft(0) +     // 7 data aligned to the left (name)
+                XfLeft(1) +     // 8 title, bold, left
                 "</cellXfs>" +
                 "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" +
                 "</styleSheet>";
@@ -159,7 +159,7 @@ namespace ModbusScanner
         }
     }
 
-    // arhivă ZIP simplă (fără compresie) – suficientă pentru XLSX; .NET 4.0 nu are ZipArchive
+    // plain ZIP archive (no compression) – enough for XLSX; .NET 4.0 has no ZipArchive
     class ZipWriter
     {
         readonly MemoryStream data = new MemoryStream();

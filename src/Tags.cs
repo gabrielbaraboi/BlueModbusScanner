@@ -17,33 +17,33 @@ namespace ModbusScanner
         public WordOrder Order = WordOrder.ABCD;
         public double Scale = 1;
         public bool Chart;
-        public string Unit = "";     // unitatea de măsură (V, A, kWh…), doar pentru afișare / export
-        public bool Paused;          // pe pauză: nu se citește
-        public int Decimals = -1;    // zecimale afișate în tabel: -1 = automat (după tip), 0…6
-        public double Offset;        // B7: valoare = brut × Scale + Offset
-        public string Range = "";    // B7: domeniul din care vin Scale și Offset, „brutMin;brutMax;valMin;valMax” (gol = doar factor)
-        public int IntervalMs;       // C1: cât de des se citește rândul; 0 = la fiecare ciclu (intervalul principal)
-        public double LimLo = double.NaN, LimHi = double.NaN;   // 1.13: praguri (domeniul normal)
-        public bool ChartRight;      // 1.14: pe grafic, pe axa din dreapta
-        public string Group = "";    // 1.16: grupul pliabil din tabel
-        public string Bits = "";     // 1.17: numele biților, „0=Pornit;3=Avarie”
-        public DateTime LastPoll = DateTime.MinValue;   // C1: ultima dată când a intrat într-un ciclu (nu se salvează)
+        public string Unit = "";     // unit of measure (V, A, kWh…), only for display / export
+        public bool Paused;          // paused: not read
+        public int Decimals = -1;    // decimals shown in the table: -1 = automatic (by type), 0…6
+        public double Offset;        // B7: value = raw × Scale + Offset
+        public string Range = "";    // B7: the range Scale and Offset come from, “rawMin;rawMax;valMin;valMax” (empty = factor only)
+        public int IntervalMs;       // C1: how often the row is read; 0 = every cycle (the main interval)
+        public double LimLo = double.NaN, LimHi = double.NaN;   // 1.13: limits (normal range)
+        public bool ChartRight;      // 1.14: on the right axis of the chart
+        public string Group = "";    // 1.16: collapsible group in the table
+        public string Bits = "";     // 1.17: bit names, “0=Running;3=Fault”
+        public DateTime LastPoll = DateTime.MinValue;   // C1: last time it was part of a cycle (not saved)
 
 
-        // stare la rulare (scrisa de firul de citire)
+        // runtime state (written by the reading thread)
         public string ValueText = "", RawText = "", Status = "";
         public double Value = double.NaN;
         public bool HasValue, Error;
         public DateTime Time;
-        public bool Solo;           // citit separat (blocul cu el a dat exceptie)
-        public ushort[] Raw;        // ultimele registre citite, în ordinea adreselor
-        public double Min = double.NaN, Max = double.NaN;   // de la pornire / ultima resetare
-        public DateTime Changed;    // când s-a schimbat ultima dată valoarea
-        public int RespMs = -1;     // cât a durat cererea care l-a citit
-        public int LimTold; public DateTime LimSince;       // 1.13: depășirea anunțată (−1 / 1) și de când
-        public readonly List<double> Spark = new List<double>();   // 1.14: ultimele valori, pentru mini-grafic
+        public bool Solo;           // read separately (the block with it returned an exception)
+        public ushort[] Raw;        // last registers read, in address order
+        public double Min = double.NaN, Max = double.NaN;   // since start / last reset
+        public DateTime Changed;    // when the value last changed
+        public int RespMs = -1;     // how long the request that read it took
+        public int LimTold; public DateTime LimSince;       // 1.13: the announced excursion (−1 / 1) and since when
+        public readonly List<double> Spark = new List<double>();   // 1.14: last values, for the mini chart
         public const int SparkMax = 60;
-        public DateTime ShownChange, PulseAt, FlashAt; public bool PulseLive, FlashLive, FlashOk; public int BarShown, BarNoted; public uint BitsSeen, BitsDiff; public bool BitsKnown, BitsLive; public DateTime BitsAt;   // 1.18: biții schimbați   // 1.17: animațiile rândului (doar firul interfeței)
+        public DateTime ShownChange, PulseAt, FlashAt; public bool PulseLive, FlashLive, FlashOk; public int BarShown, BarNoted; public uint BitsSeen, BitsDiff; public bool BitsKnown, BitsLive; public DateTime BitsAt;   // 1.18: changed bits   // 1.17: row animations (UI thread only)
 
         public int Words { get { return AreaInfo.IsBit(Area) ? 1 : Codec.Words(Type); } }
         public int End { get { return Address + Words - 1; } }
@@ -63,7 +63,7 @@ namespace ModbusScanner
 
         public void ResetMinMax() { Min = Max = HasValue && !Error ? Value : double.NaN; }
 
-        // doar definiția (fără valorile citite) – pentru Anulează / Refă
+        // only the definition (without the values read) – for Undo / Redo
         public void CopyDefFrom(Tag o)
         {
             Name = o.Name; Slave = o.Slave; Area = o.Area; Address = o.Address; Type = o.Type; Order = o.Order;
@@ -87,7 +87,7 @@ namespace ModbusScanner
 
         public const string ConnPrefix = "#Conexiune\t";
 
-        // B5: conn = conexiunea salvată odată cu lista (un rând de comentariu, ignorat de versiunile vechi); null = fără
+        // B5: conn = connection saved with the list (a comment line, ignored by older versions); null = none
         public static void Save(string path, IList<Tag> tags, string conn = null)
         {
             var text = Serialize(tags);
@@ -121,7 +121,7 @@ namespace ModbusScanner
             var ci = CultureInfo.InvariantCulture;
             foreach (var t in tags)
             {
-                sb.Append(t.Name.StartsWith("#") ? " " : "").Append(Clean(t.Name)).Append('\t').Append(t.Slave)   // un nume cu # în față nu e comentariu
+                sb.Append(t.Name.StartsWith("#") ? " " : "").Append(Clean(t.Name)).Append('\t').Append(t.Slave)   // a name that starts with # is not a comment
                  .Append('\t').Append((int)t.Area).Append('\t')
                   .Append(t.Address).Append('\t').Append(Codec.Name(t.Type)).Append('\t').Append(t.Order).Append('\t')
                   .Append(t.Scale.ToString("R", ci)).Append('\t').Append(t.Chart ? "1" : "0").Append('\t')
@@ -142,7 +142,7 @@ namespace ModbusScanner
             return list;
         }
 
-        // un rând din fișier; null = comentariu sau rând greșit
+        // one line of the file; null = comment or bad line
         internal static Tag ParseLine(string line)
         {
             var ci = CultureInfo.InvariantCulture;
@@ -180,7 +180,7 @@ namespace ModbusScanner
         }
     }
 
-    // ---------------- citire ciclica ----------------
+    // ---------------- cyclic reading ----------------
 
     public class Poller
     {
@@ -191,13 +191,13 @@ namespace ModbusScanner
         public volatile int MaxRegs = 100;
         public volatile int MaxGap = 10;
         public const int MaxBits = 1000;
-        // ID-urile care nu răspund se sar o vreme, ca un dispozitiv mort să nu încetinească tot ciclul
+        // IDs that do not respond are skipped for a while, so a dead device does not slow down the whole cycle
         public volatile bool SkipDead = true;
         public volatile int SkipSeconds = 10;
-        // B6: de câte ori se repetă o cerere care a dat timeout, doar în citirea ciclică (0 = ca înainte)
+        // B6: how many times a timed-out request is repeated, only in cyclic reading (0 = as before)
         public volatile int Retries = 0;
 
-        // B3: statistici pe slave ID, doar numărate (cererile nu se schimbă)
+        // B3: statistics per slave ID, only counted (the requests do not change)
         public class SlaveStat
         {
             public byte Id; public long Requests, Ok, Timeouts, Crc, Exceptions, Other, Retries, TotalMs; public int MaxMs;
@@ -226,7 +226,7 @@ namespace ModbusScanner
             }
         }
 
-        public event Action<Tag[], DateTime, long> CycleDone; // tag-uri, momentul, durata ms
+        public event Action<Tag[], DateTime, long> CycleDone; // tags, moment, duration in ms
         public long Cycles;
 
         Thread thread;
@@ -245,7 +245,7 @@ namespace ModbusScanner
             if (running) return;
             running = true;
             ResetHealth();
-            forceAll = true;   // C1: primul ciclu citește tot, inclusiv rândurile lente
+            forceAll = true;   // C1: the first cycle reads everything, including the slow rows
             thread = new Thread(Loop) { IsBackground = true, Name = "Poller" };
             thread.Start();
         }
@@ -259,10 +259,10 @@ namespace ModbusScanner
             thread = null;
         }
 
-        // un singur ciclu, fără citire continuă (butonul „Citește o dată”)
+        // a single cycle, without continuous reading (the “Read once” button)
         public bool ReadOnce()
         {
-            if (running) { forceAll = true; wake.Set(); return true; }   // „O dată” citește și rândurile lente
+            if (running) { forceAll = true; wake.Set(); return true; }   // “Once” reads the slow rows too
             if (oneShot || Client == null) return false;
             oneShot = true;
             ResetHealth();
@@ -274,7 +274,7 @@ namespace ModbusScanner
             return true;
         }
 
-        // citește imediat câteva registre (ex. după o scriere, ca să vezi valoarea nouă)
+        // reads a few registers right away (e.g. after a write, to show the new value)
         public void ReadTagsNow(IList<Tag> list)
         {
             var arr = new Tag[list.Count];
@@ -312,8 +312,8 @@ namespace ModbusScanner
 
         volatile bool forceAll;
 
-        // C1: rândurile cu interval propriu (ex. contoare la 60 s) intră doar când le vine rândul;
-        // „O dată” (F6) și primul ciclu le citesc pe toate. Toleranță: jumătate din ciclul principal.
+        // C1: rows with their own interval (e.g. meters every 60 s) join only when their turn comes;
+        // “Once” (F6) and the first cycle read them all. Tolerance: half of the main cycle.
         Tag[] Due(Tag[] tags)
         {
             bool all = forceAll || oneShot;
@@ -341,7 +341,7 @@ namespace ModbusScanner
             }
         }
 
-        // pentru bara de jos: ID-urile sărite acum
+        // for the status bar: IDs skipped now
         public string DeadText()
         {
             var parts = new List<string>();
@@ -351,17 +351,17 @@ namespace ModbusScanner
                     if (kv.Value.SkipUntil > now) parts.Add(kv.Key.ToString(CultureInfo.InvariantCulture));
             if (parts.Count == 0) return "";
             parts.Sort((a, b) => int.Parse(a).CompareTo(int.Parse(b)));
-            return (parts.Count == 1 ? "ID " : "ID-urile ") + string.Join(", ", parts.ToArray()) + (parts.Count == 1 ? " nu răspunde" : " nu răspund") + " – reîncerc la " + SkipSeconds + " s";
+            return (parts.Count == 1 ? "ID " : Lang.T("IDs ")) + string.Join(", ", parts.ToArray()) + (parts.Count == 1 ? Lang.T(" does not respond") : Lang.T(" do not respond")) + Lang.T(" – retry at ") + SkipSeconds + " s";
         }
 
-        // A13: „Reîncearcă acum” – ID-ul nu mai e sărit; se întreabă la ciclul următor, care pornește imediat
+        // A13: “Retry now” – the ID is no longer skipped; asked in the next cycle, which starts immediately
         public void RetryNow(byte slave)
         {
             lock (health) { SlaveState st; if (health.TryGetValue(slave, out st)) st.SkipUntil = DateTime.MinValue; }
             wake.Set();
         }
 
-        // ID-urile care au dat timeout de cel puțin 2 ori la rând și n-au mai răspuns de atunci (pentru istoric)
+        // IDs that timed out at least twice in a row and have not responded since (for the history)
         public List<byte> FailingIds()
         {
             var l = new List<byte>();
@@ -422,7 +422,7 @@ namespace ModbusScanner
                 var st = State(b.Slave);
                 if (SkipDead && st.SkipUntil > DateTime.Now)
                 {
-                    string msg = "Nu răspunde – reîncerc la " + st.SkipUntil.ToString("HH:mm:ss");
+                    string msg = Lang.T("No response – retry at ") + st.SkipUntil.ToString("HH:mm:ss");
                     foreach (var t in b.Tags) { t.Error = true; t.Status = msg; }
                     continue;
                 }
@@ -436,7 +436,7 @@ namespace ModbusScanner
             }
         }
 
-        // retries: B6 – la timeout cererea se repetă de atâtea ori înainte ca rândurile să fie marcate cu eroare
+        // retries: B6 – on timeout the request is repeated this many times before the rows are marked as failed
         Outcome ReadBlock(Block b, bool allowSplit, int retries)
         {
             int count = b.End - b.Start + 1;
@@ -468,7 +468,7 @@ namespace ModbusScanner
                             int off = t.Address - b.Start;
                             string txt;
                             double v = Codec.Decode(regs, off, t.Type, t.Order, t.Scale, out txt);
-                            // B7: scalare pe domeniu (brut 0…27648 → 0…10 bar) = factor + offset
+                            // B7: range scaling (raw 0…27648 → 0…10 bar) = factor + offset
                             if (t.Offset != 0 && t.Type != DataType.Hex16 && t.Type != DataType.Bin16) { v += t.Offset; txt = Codec.Fmt(v); }
                             var raw = new ushort[t.Words];
                             Array.Copy(regs, off, raw, 0, raw.Length);
@@ -482,7 +482,7 @@ namespace ModbusScanner
                 catch (ModbusException ex)
                 {
                     Count(b.Slave, st => { st.Requests++; st.Exceptions++; st.LastError = ex.Message; });
-                    // blocul a cuprins o adresa nemapata: citim fiecare tag separat de acum incolo
+                    // the block included an unmapped address: from now on each tag is read separately
                     if (allowSplit && b.Tags.Count > 1 && (ex.Code == 2 || ex.Code == 3 || ex.Code == 4))
                     {
                         foreach (var t in b.Tags)
@@ -493,7 +493,7 @@ namespace ModbusScanner
                         return Outcome.Ok;
                     }
                     MarkError(b, ex.Message);
-                    return Outcome.Ok;   // a răspuns, chiar dacă cu excepție
+                    return Outcome.Ok;   // it responded, even if with an exception
                 }
                 catch (TimeoutException ex)
                 {

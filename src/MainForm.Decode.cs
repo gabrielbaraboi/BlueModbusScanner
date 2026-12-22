@@ -6,28 +6,28 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // „Interpretează valoarea citită”: aceleași registre arătate în toate tipurile și ordinile posibile.
-    // Click pe varianta care arată plauzibil (ex. 230.4 V în loc de 1.2E-38) și rândul trece pe ea.
+    // “Interpret the value read”: the same registers shown in all possible types and orders.
+    // Click the variant that looks plausible (e.g. 230.4 V instead of 1.2E-38) and the row switches to it.
     public partial class MainForm
     {
         void FillDecodeMenu(ToolStripMenuItem mi, Tag t)
         {
             mi.DropDownItems.Clear();
-            if (t == null) { mi.Enabled = false; mi.Text = "Interpretează valoarea citită (alege un singur rând)"; return; }
+            if (t == null) { mi.Enabled = false; mi.Text = Lang.T("Interpret the value read (select a single row)"); return; }
             if (AreaInfo.IsBit(t.Area) || t.Raw == null || !t.HasValue || t.Error)
             {
                 mi.Enabled = false;
-                mi.Text = AreaInfo.IsBit(t.Area) ? "Interpretează valoarea citită (nu la biți)" : "Interpretează valoarea citită (citește întâi rândul)";
+                mi.Text = AreaInfo.IsBit(t.Area) ? Lang.T("Interpret the value read (not for bits)") : Lang.T("Interpret the value read (read the row first)");
                 return;
             }
             mi.Enabled = true;
-            mi.Text = "Interpretează valoarea citită  (" + t.RawText + ")";
+            mi.Text = Lang.T("Interpret the value read  (") + t.RawText + ")";
             var raw = (ushort[])t.Raw.Clone();
             int n = raw.Length;
             DataType[] types = n == 1 ? new[] { DataType.Int16, DataType.UInt16, DataType.Hex16, DataType.Bin16 }
                              : n == 2 ? new[] { DataType.Float32, DataType.Int32, DataType.UInt32 }
                              : new[] { DataType.Float64, DataType.Int64, DataType.UInt64 };
-            var head = new ToolStripMenuItem("Aceiași octeți, citiți altfel" + (t.Scale != 1 ? " (cu scala " + Codec.Fmt(t.Scale) + ")" : "") + " – click alege:") { Enabled = false };
+            var head = new ToolStripMenuItem(Lang.T("The same bytes, read differently") + (t.Scale != 1 ? Lang.T(" (with scale ") + Codec.Fmt(t.Scale) + ")" : "") + Lang.T(" – click to choose:")) { Enabled = false };
             mi.DropDownItems.Add(head);
             var bold = new Font(mi.Font, FontStyle.Bold);
             foreach (var type in types)
@@ -36,7 +36,7 @@ namespace ModbusScanner
                 {
                     string txt;
                     double v = Codec.Decode(raw, 0, type, order, t.Scale, out txt);
-                    // valoarea apare aliniată în dreapta (în locul scurtăturii de tastatură)
+                    // the value appears aligned to the right (in place of the keyboard shortcut)
                     var it = new ToolStripMenuItem(Codec.Name(type) + "  " + Codec.OrderLabel(type, order))
                     {
                         Checked = t.Type == type && Codec.Normalize(t.Type, t.Order) == order,
@@ -54,12 +54,12 @@ namespace ModbusScanner
             {
                 var parts = new List<string>();
                 for (int i = 0; i < n; i++) parts.Add(raw[i].ToString(CultureInfo.InvariantCulture) + " (" + (short)raw[i] + ")");
-                mi.DropDownItems.Add(new ToolStripMenuItem("Registre separat: " + string.Join("  /  ", parts.ToArray())) { Enabled = false });
+                mi.DropDownItems.Add(new ToolStripMenuItem(Lang.T("Registers separately: ") + string.Join("  /  ", parts.ToArray())) { Enabled = false });
             }
-            mi.DropDownItems.Add(new ToolStripMenuItem("Cu aldin: variantele float cu valori plauzibile") { Enabled = false });
+            mi.DropDownItems.Add(new ToolStripMenuItem(Lang.T("Bold: float variants with plausible values")) { Enabled = false });
         }
 
-        // float „normal”: nici zgomot de tip 1E-38, nici 1E+30
+        // a “normal” float: neither noise such as 1E-38, nor 1E+30
         static bool Plausible(double v)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return false;
@@ -69,7 +69,7 @@ namespace ModbusScanner
 
         void ApplyInterpretation(Tag t, DataType type, WordOrder order)
         {
-            PushUndo("Interpretare " + Codec.Name(type) + " " + Codec.OrderLabel(type, order) + " – " + t.DisplayName);
+            PushUndo(Lang.T("Interpretation ") + Codec.Name(type) + " " + Codec.OrderLabel(type, order) + " – " + t.DisplayName);
             t.Type = type;
             t.Order = order;
             if (t.Raw != null && t.Raw.Length == Codec.Words(type))
@@ -80,7 +80,7 @@ namespace ModbusScanner
                 t.ResetMinMax();
             }
             RebuildKeepSelection(new List<Tag> { t });
-            Notify(t.DisplayName + " citit acum ca " + Codec.Name(type) + " " + Codec.OrderLabel(type, order) + " = " + t.ValueText + "  (Ctrl+Z = anulează)");
+            Notify(t.DisplayName + Lang.T(" now read as ") + Codec.Name(type) + " " + Codec.OrderLabel(type, order) + " = " + t.ValueText + Lang.T("  (Ctrl+Z = undo)"));
         }
     }
 }

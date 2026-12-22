@@ -8,55 +8,55 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Etapa 5 – Modbus:
-    //  P7  „Scrie mereu cu FC16 / FC15” (implicit oprit)
-    //  B6  reîncercări la timeout în citirea ciclică (implicit 0)
-    //  B3  indicatorul de comunicație și statisticile pe slave ID
-    //  B4  conexiuni recente
-    //  B5  șablonul ține minte și conexiunea
+    // Stage 5 – Modbus:
+    //  P7  “Always write with FC16 / FC15” (off by default)
+    //  B6  retries on timeout in cyclic reading (0 by default)
+    //  B3  communication indicator and statistics per slave ID
+    //  B4  recent connections
+    //  B5  the template also remembers the connection
     public partial class MainForm
     {
         CheckBox chkWriteMulti;
         NumericUpDown nRetries;
 
-        // ---------- P7 + B6: în fereastra „⚙ Citire” ----------
+        // ---------- P7 + B6: in the “⚙ Reading” window ----------
 
         partial void ReadOptionsExtra(FlowLayoutPanel p)
         {
             var r = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(3, 8, 3, 2) };
             nRetries = new NumericUpDown { Minimum = 0, Maximum = 3, Value = 0, Width = 44 };
             nRetries.ValueChanged += (s, e) => { poller.Retries = (int)nRetries.Value; UpdateReadOptsSummary(); };
-            r.Controls.Add(Lbl("Reîncercări la timeout:")); r.Controls.Add(nRetries);
-            r.Controls.Add(new Label { Text = "(0 = ca înainte)", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(6, 6, 0, 0) });
+            r.Controls.Add(Lbl(Lang.T("Retries on timeout:"))); r.Controls.Add(nRetries);
+            r.Controls.Add(new Label { Text = Lang.T("(0 = as before)"), AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(6, 6, 0, 0) });
             p.Controls.Add(r);
             var sep = new Label { AutoSize = false, Height = 1, Width = 300, BorderStyle = BorderStyle.Fixed3D, Margin = new Padding(3, 8, 3, 6) };
             p.Controls.Add(sep);
-            p.Controls.Add(new Label { Text = "Scriere din tabel", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 0, 3, 2) });
-            chkWriteMulti = new CheckBox { Text = "Scrie mereu cu FC16 / FC15 (și pentru un singur registru / coil)", AutoSize = true, Margin = new Padding(3, 3, 3, 3) };
+            p.Controls.Add(new Label { Text = Lang.T("Writing from the table"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 0, 3, 2) });
+            chkWriteMulti = new CheckBox { Text = Lang.T("Always write with FC16 / FC15 (for a single register / coil too)"), AutoSize = true, Margin = new Padding(3, 3, 3, 3) };
             chkWriteMulti.CheckedChanged += (s, e) => UpdateReadOptsSummary();
             p.Controls.Add(chkWriteMulti);
             var tip = new ToolTip { AutoPopDelay = 15000 };
-            tip.SetToolTip(nRetries, "Pe RS485 lung sau zgomotos, un cadru pierdut nu mai apare ca eroare: cererea se repetă de atâtea ori.\nDoar citirea ciclică; un ID e sărit abia după ce s-au terminat reîncercările.");
-            tip.SetToolTip(chkWriteMulti, "Unele aparate acceptă doar FC16 (scriere mai multe registre) și răspund la FC06 cu excepția 01.\nCu bifa, scrierea din tabel trimite FC16 / FC15 și pentru un singur element.");
+            tip.SetToolTip(nRetries, Lang.T("On long or noisy RS485, a lost frame no longer shows as an error: the request is repeated this many times.\nOnly for cyclic reading; an ID is skipped only after the retries are used up."));
+            tip.SetToolTip(chkWriteMulti, Lang.T("Some devices accept only FC16 (write multiple registers) and answer FC06 with exception 01.\nWhen checked, writing from the table sends FC16 / FC15 for a single item too."));
         }
 
         partial void ReadOptionsSummaryExtra(List<string> parts)
         {
-            if (nRetries != null && nRetries.Value > 0) parts.Add(nRetries.Value == 1 ? "reîncearcă o dată" : "reîncearcă de " + nRetries.Value + " ori");
-            if (chkWriteMulti != null && chkWriteMulti.Checked) parts.Add("scrie cu FC16 / FC15");
+            if (nRetries != null && nRetries.Value > 0) parts.Add(nRetries.Value == 1 ? Lang.T("retries once") : Lang.T("retries ") + nRetries.Value + Lang.T(" times"));
+            if (chkWriteMulti != null && chkWriteMulti.Checked) parts.Add(Lang.T("writes with FC16 / FC15"));
         }
 
         bool WriteMulti { get { return chkWriteMulti != null && chkWriteMulti.Checked; } }
 
-        // P7: excepția 01 la FC06 / FC05 → spune direct ce să faci
+        // P7: exception 01 to FC06 / FC05 → tells directly what to do
         static string WriteHint(Exception ex, bool multi)
         {
             var me = ex as ModbusException;
             if (me == null || me.Code != 1 || multi) return "";
-            return " → aparatul nu acceptă FC06 / FC05: bifează „Scrie mereu cu FC16 / FC15” în ⚙ Citire.";
+            return Lang.T(" → the device does not accept FC06 / FC05: check “Always write with FC16 / FC15” in ⚙ Reading.");
         }
 
-        // ---------- B3: indicatorul de comunicație ----------
+        // ---------- B3: communication indicator ----------
 
         Label lblLinkStats;
         SlaveStatsForm statsForm;
@@ -65,7 +65,7 @@ namespace ModbusScanner
         {
             lblLinkStats = new Label { AutoSize = true, Margin = new Padding(10, 6, 0, 0), Visible = false, Cursor = Cursors.Hand };
             lblLinkStats.Click += (s, e) => ShowSlaveStats();
-            new ToolTip().SetToolTip(lblLinkStats, "Rânduri citite bine din cele active · timpul mediu de răspuns. Click: statistici pe fiecare slave ID.");
+            new ToolTip().SetToolTip(lblLinkStats, Lang.T("Rows read successfully out of the active ones · average response time. Click: statistics for each slave ID."));
             connFlow.Controls.Add(lblLinkStats);
         }
 
@@ -104,29 +104,29 @@ namespace ModbusScanner
             public SlaveStatsForm(MainForm main)
             {
                 this.main = main;
-                Text = "Statistici pe slave ID – citirea ciclică";
+                Text = Lang.T("Statistics by slave ID – cyclic reading");
                 Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
                 StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; MinimizeBox = false;
                 Size = new Size(1180, 380); MinimumSize = new Size(600, 220);
                 var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(8) };
                 t.RowStyles.Add(new RowStyle(SizeType.AutoSize)); t.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 t.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6), MaximumSize = new Size(940, 0),
-                    Text = "Fiecare cerere a citirii ciclice, numărată pe ID. Un ID cu multe timeout-uri sau erori CRC arată unde e problema (cablu, terminator, adresă), nu toată linia. Se numără de la conectare sau de la Resetează." }, 0, 0);
+                    Text = Lang.T("Every request of the cyclic reading, counted per ID. An ID with many timeouts or CRC errors shows where the problem is (cable, terminator, address), not the whole line. Counted since connecting or since Reset.") }, 0, 0);
                 list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, HideSelection = false };
-                foreach (var c in new[] { "ID", "Cereri", "OK", "Timeout", "% timeout", "CRC", "Excepții", "Alte", "Reîncercări", "Timp mediu", "Maxim", "Ultimul răspuns bun", "Ultima eroare" })
-                    list.Columns.Add(c, c == "Ultima eroare" ? 260 : c == "Ultimul răspuns bun" ? 140 : c == "ID" ? 44 : c.Length > 7 ? 92 : 70, c == "ID" || c.StartsWith("Ultim") ? HorizontalAlignment.Left : HorizontalAlignment.Right);
+                foreach (var c in new[] { "ID", Lang.T("Requests"), "OK", "Timeout", "% timeout", "CRC", Lang.T("Exceptions"), Lang.T("Other"), Lang.T("Retries"), Lang.T("Average time"), Lang.T("Maximum"), Lang.T("Last good response"), Lang.T("Last error") })
+                    list.Columns.Add(c, c == Lang.T("Last error") ? 260 : c == Lang.T("Last good response") ? 140 : c == "ID" ? 44 : c.Length > 7 ? 92 : 70, c == "ID" || c.StartsWith(Lang.T("Last")) ? HorizontalAlignment.Left : HorizontalAlignment.Right);
                 t.Controls.Add(list, 0, 1);
                 var bar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-                var bReset = new Button { Text = "Resetează", AutoSize = true };
+                var bReset = new Button { Text = Lang.T("Reset"), AutoSize = true };
                 bReset.Click += (s, e) => { main.poller.ResetStats(); Fill(); };
-                var bCopy = new Button { Text = "Copiază", AutoSize = true };
+                var bCopy = new Button { Text = Lang.T("Copy"), AutoSize = true };
                 bCopy.Click += (s, e) => Copy();
-                var bClose = new Button { Text = "Închide", AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
+                var bClose = new Button { Text = Lang.T("Close"), AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
                 bClose.Click += (s, e) => Close();
                 CancelButton = bClose;
-                var bTest = new Button { Text = "Test de linie…", AutoSize = true };
+                var bTest = new Button { Text = Lang.T("Line test…"), AutoSize = true };
                 bTest.Click += (s, e) => main.ShowLineTest();
-                var bMap = new Button { Text = "Schema legăturii…", AutoSize = true };
+                var bMap = new Button { Text = Lang.T("Link diagram…"), AutoSize = true };
                 bMap.Click += (s, e) => main.ShowLinkMap();
                 bar.Controls.Add(bMap); bar.Controls.Add(bTest); bar.Controls.Add(bReset); bar.Controls.Add(bCopy); bar.Controls.Add(bClose);
                 t.Controls.Add(bar, 0, 2);
@@ -149,12 +149,12 @@ namespace ModbusScanner
                         x.Id.ToString(CultureInfo.InvariantCulture), x.Requests.ToString(), x.Ok.ToString(), x.Timeouts.ToString(), pct.ToString("0.0", CultureInfo.InvariantCulture) + " %",
                         x.Crc.ToString(), x.Exceptions.ToString(), x.Other.ToString(), x.Retries.ToString(),
                         x.Ok > 0 ? (x.TotalMs / x.Ok) + " ms" : "—", x.Ok > 0 ? x.MaxMs + " ms" : "—",
-                        x.LastOk == DateTime.MinValue ? "niciodată" : x.LastOk.ToString("HH:mm:ss"), x.LastError });
+                        x.LastOk == DateTime.MinValue ? Lang.T("never") : x.LastOk.ToString("HH:mm:ss"), x.LastError });
                     if (x.Ok == 0 && x.Requests > 0) it.ForeColor = Ui.Err;
                     else if (pct >= 10 || x.Crc > 0) it.ForeColor = Ui.Warn;
                     list.Items.Add(it);
                 }
-                if (st.Count == 0) list.Items.Add(new ListViewItem(new[] { "—", "Nicio cerere încă – pornește citirea." }) { ForeColor = Ui.Muted });
+                if (st.Count == 0) list.Items.Add(new ListViewItem(new[] { "—", Lang.T("No requests yet – start reading.") }) { ForeColor = Ui.Muted });
                 list.EndUpdate();
             }
 
@@ -168,7 +168,7 @@ namespace ModbusScanner
             }
         }
 
-        // ---------- B4: conexiuni recente ----------
+        // ---------- B4: recent connections ----------
 
         class Recent { public string Name = ""; public ConnSettings S; }
         readonly List<Recent> recents = new List<Recent>();
@@ -207,9 +207,9 @@ namespace ModbusScanner
 
         void BuildRecentButton()
         {
-            btnRecent = new Button { Text = "Recente ▾", AutoSize = true, Margin = new Padding(4, 1, 3, 0) };
+            btnRecent = new Button { Text = Lang.T("Recent ▾"), AutoSize = true, Margin = new Padding(4, 1, 3, 0) };
             btnRecent.Click += (s, e) => ShowRecentMenu();
-            new ToolTip().SetToolTip(btnRecent, "Ultimele " + RecentMax + " conexiuni reușite – un click aplică setările și conectează. Le poți da și un nume (ex. „Gateway TG1”).");
+            new ToolTip().SetToolTip(btnRecent, Lang.T("Last ") + RecentMax + Lang.T(" successful connections – one click applies the settings and connects. You can also name them (e.g. “Gateway TG1”)."));
             connFlow.Controls.Add(btnRecent);
             connFlow.Controls.SetChildIndex(btnRecent, connFlow.Controls.GetChildIndex(cbConn) + 1);
         }
@@ -228,7 +228,7 @@ namespace ModbusScanner
         void ShowRecentMenu()
         {
             var m = new ContextMenuStrip();
-            if (recents.Count == 0) m.Items.Add(new ToolStripMenuItem("Nicio conexiune reușită încă") { Enabled = false });
+            if (recents.Count == 0) m.Items.Add(new ToolStripMenuItem(Lang.T("No successful connection yet")) { Enabled = false });
             string cur = Connected && connSettings != null ? ConnKey(connSettings) : null;
             foreach (var r in recents)
             {
@@ -240,14 +240,14 @@ namespace ModbusScanner
             if (recents.Count > 0)
             {
                 m.Items.Add(new ToolStripSeparator());
-                var name = new ToolStripMenuItem("Denumește");
-                var del = new ToolStripMenuItem("Scoate din listă");
+                var name = new ToolStripMenuItem(Lang.T("Rename"));
+                var del = new ToolStripMenuItem(Lang.T("Remove from list"));
                 foreach (var r in recents)
                 {
                     var rr = r;
                     name.DropDownItems.Add(RecentText(r).Replace("&", "&&") + "…", null, (s, e) =>
                     {
-                        var v = Ui.Prompt(this, "Conexiune recentă", "Nume pentru " + rr.S.Describe() + " (ex. „Gateway TG1”, „Tablou pompe”):", rr.Name);
+                        var v = Ui.Prompt(this, Lang.T("Recent connection"), Lang.T("Name for ") + rr.S.Describe() + Lang.T(" (e.g. “Gateway TG1”, “Pump panel”):"), rr.Name);
                         if (v == null) return;
                         rr.Name = v.Replace("|", " ").Replace("\t", " ").Trim();
                         SaveSettings();
@@ -257,7 +257,7 @@ namespace ModbusScanner
                 m.Items.Add(name); m.Items.Add(del);
             }
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Asistent de conectare…", null, (s, e) => ShowWizard());   // 1.15
+            m.Items.Add(Lang.T("Connection assistant…"), null, (s, e) => ShowWizard());   // 1.15
             m.Closed += (s, e) => BeginInvoke((Action)(() => m.Dispose()));
             m.Show(btnRecent, new Point(0, btnRecent.Height));
         }
@@ -266,7 +266,7 @@ namespace ModbusScanner
         {
             if (Connected)
             {
-                if (connSettings != null && ConnKey(connSettings) == ConnKey(r.S)) { Notify("Ești deja conectat la " + RecentText(r) + ".", Lv.Info, false); return; }
+                if (connSettings != null && ConnKey(connSettings) == ConnKey(r.S)) { Notify(Lang.T("You are already connected to ") + RecentText(r) + ".", Lv.Info, false); return; }
                 Disconnect();
             }
             ApplyConnSettings(r.S);
@@ -308,11 +308,11 @@ namespace ModbusScanner
             LoadRecentSettings(d);
         }
 
-        // ---------- B5: conexiunea salvată în șablon ----------
+        // ---------- B5: connection saved in the template ----------
 
-        string currentListConn;   // conexiunea din fișierul listei deschise (sau null)
+        string currentListConn;   // the connection in the file of the open list (or null)
 
-        // conexiunea care se salvează: cea folosită acum, altfel setările din bara de sus
+        // the connection to save: the one in use, otherwise the settings in the top bar
         string CurrentConnText()
         {
             if (Connected && connSettings != null) return ConnSerialize(connSettings);
@@ -321,7 +321,7 @@ namespace ModbusScanner
             return s != null ? ConnSerialize(s) : null;
         }
 
-        // după deschiderea unei liste: dacă fișierul are o conexiune, întreabă dacă o aplic
+        // after opening a list: if the file has a connection, asks whether to apply it
         void OfferListConnection(string path, string listName)
         {
             currentListConn = TagIO.ReadConnection(path);
@@ -332,17 +332,17 @@ namespace ModbusScanner
             var bar = ReadConnSettings(out err);
             bool same = bar != null && ConnKey(bar) == ConnKey(s);
             if (same && Connected) return;
-            int r = Ui.Ask(this, "Conexiunea listei",
-                "Lista „" + listName + "” folosește " + s.Describe() + "." + (Connected ? "\nAcum ești conectat la " + connDescription + "." : "") + "\nO aplic?",
-                Connected ? "„Aplică și conectează” deconectează conexiunea de acum." : null,
-                0, "Aplică și conectează", "Doar aplică setările", "Nu");
+            int r = Ui.Ask(this, Lang.T("The list's connection"),
+                Lang.T("The list “") + listName + Lang.T("” uses ") + s.Describe() + "." + (Connected ? Lang.T("\nYou are now connected to ") + connDescription + "." : "") + Lang.T("\nApply it?"),
+                Connected ? Lang.T("“Apply and connect” disconnects the current connection.") : null,
+                0, Lang.T("Apply and connect"), Lang.T("Only apply the settings"), "Nu");
             if (r == 2) return;
             if (Connected) Disconnect();
             ApplyConnSettings(s);
             nTimeout.Value = Math.Max(nTimeout.Minimum, Math.Min(nTimeout.Maximum, s.Timeout));
             nGap.Value = Math.Max(nGap.Minimum, Math.Min(nGap.Maximum, s.Gap));
             if (r == 0) ToggleConnect();
-            else Notify("Setările conexiunii din „" + listName + "” au fost puse în bara Conexiune.", Lv.Info);
+            else Notify(Lang.T("The connection settings from “") + listName + Lang.T("” were put in the Connection bar."), Lv.Info);
         }
     }
 }

@@ -1,6 +1,6 @@
-; Installer BlueModbus Scanner (NSIS 3, Unicode)
-; Instalare per-utilizator: nu cere drepturi de administrator.
-; Compilare:  makensis -DVERSION=1.19.2 BlueModbusScanner.nsi
+; BlueModbus Scanner installer (NSIS 3, Unicode), in English and Romanian (follows the Windows language)
+; Per-user installation: no administrator rights.
+; Build:  makensis -DVERSION=1.20.0 BlueModbusScanner.nsi
 
 Unicode true
 !include "MUI2.nsh"
@@ -8,7 +8,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.19.2"
+  !define VERSION "1.20.0"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\src"
@@ -40,17 +40,17 @@ VIAddVersionKey "ProductVersion"  "${VERSION}"
 VIAddVersionKey "FileVersion"     "${VERSION}"
 VIAddVersionKey "CompanyName"     "${AUTHOR}"
 VIAddVersionKey "LegalCopyright"  "© 2026 ${AUTHOR}"
-VIAddVersionKey "FileDescription" "Instalare ${APPNAME}"
+VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 
 !define MUI_ICON   "${SRCDIR}\app.ico"
 !define MUI_UNICON "${SRCDIR}\app.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "Instalare ${APPNAME} ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Unealtă de test pentru Modbus RTU (COM), Modbus TCP și RTU over TCP, cu simulator de slave.$\r$\nAutor: ${AUTHOR}$\r$\n$\r$\nAtenție: este o unealtă de test și diagnoză pentru uz intern, nu un produs profesional, și nu are garanții. Nu o folosi pentru comanda sau monitorizarea permanentă a unei instalații.$\r$\n$\r$\nSe instalează doar pentru utilizatorul curent, fără drepturi de administrator. O versiune mai veche (inclusiv „Modbus Scanner”) este înlocuită; setările rămân."
+!define MUI_WELCOMEPAGE_TITLE "$(WELCOME_TITLE)"
+!define MUI_WELCOMEPAGE_TEXT "$(WELCOME_TEXT)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Pornește ${APPNAME}"
+!define MUI_FINISHPAGE_RUN_TEXT "$(RUN_APP)"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\${MANUAL}"
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Deschide manualul (PDF)"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(OPEN_MANUAL)"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 
 !insertmacro MUI_PAGE_WELCOME
@@ -60,12 +60,32 @@ VIAddVersionKey "FileDescription" "Instalare ${APPNAME}"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Romanian"
 
-; /UPDATE = pornit din program (1.19): așteaptă să se închidă, instalează în liniște și îl pornește din nou
+!macro TEXT name en ro
+  LangString ${name} ${LANG_ENGLISH} `${en}`
+  LangString ${name} ${LANG_ROMANIAN} `${ro}`
+!macroend
+!insertmacro TEXT WELCOME_TITLE "${APPNAME} ${VERSION} Setup" "Instalare ${APPNAME} ${VERSION}"
+!insertmacro TEXT WELCOME_TEXT "Test tool for Modbus RTU (COM), Modbus TCP and RTU over TCP, with a slave simulator.$\r$\nAuthor: ${AUTHOR}$\r$\n$\r$\nNote: this is a test and diagnostics tool for internal use, not a professional product, and it has no warranty. Do not use it to control or permanently monitor an installation.$\r$\n$\r$\nIt is installed only for the current user, without administrator rights. An older version (including “Modbus Scanner”) is replaced; the settings are kept." "Unealtă de test pentru Modbus RTU (COM), Modbus TCP și RTU over TCP, cu simulator de slave.$\r$\nAutor: ${AUTHOR}$\r$\n$\r$\nAtenție: este o unealtă de test și diagnoză pentru uz intern, nu un produs profesional, și nu are garanții. Nu o folosi pentru comanda sau monitorizarea permanentă a unei instalații.$\r$\n$\r$\nSe instalează doar pentru utilizatorul curent, fără drepturi de administrator. O versiune mai veche (inclusiv „Modbus Scanner”) este înlocuită; setările rămân."
+!insertmacro TEXT RUN_APP "Start ${APPNAME}" "Pornește ${APPNAME}"
+!insertmacro TEXT OPEN_MANUAL "Open the manual (PDF, in Romanian)" "Deschide manualul (PDF)"
+!insertmacro TEXT SEC_MAIN "${APPNAME} (required)" "${APPNAME} (obligatoriu)"
+!insertmacro TEXT SEC_DESKTOP "Desktop shortcut" "Scurtătură pe desktop"
+!insertmacro TEXT SEC_ASSOC "Open .mbl files with ${APPNAME}" "Deschide fișierele .mbl cu ${APPNAME}"
+!insertmacro TEXT DESC_MAIN "The application, the PDF manual and the Start menu shortcuts." "Programul, manualul PDF și scurtăturile din meniul Start."
+!insertmacro TEXT DESC_DESKTOP "Puts a ${APPNAME} icon on the desktop." "Pune o pictogramă ${APPNAME} pe desktop."
+!insertmacro TEXT DESC_ASSOC "Double-clicking a .mbl list (from a colleague, from a USB stick) opens it directly in ${APPNAME}." "Dublu-click pe o listă .mbl (de la un coleg, de pe stick) o deschide direct în ${APPNAME}."
+!insertmacro TEXT LIST_TYPE "${APPNAME} register list" "Listă de registre ${APPNAME}"
+!insertmacro TEXT APP_HINT "Read, write, decode and simulate Modbus" "Citire, scriere, decodare și simulare Modbus"
+!insertmacro TEXT STILL_OPEN "${APPNAME} is still open, so the update to ${VERSION} was not done. Close all its windows and try again." "${APPNAME} e încă deschis, deci actualizarea la ${VERSION} nu s-a făcut. Închide toate ferestrele lui și încearcă din nou."
+
+; /UPDATE = started from the application (1.19): waits for it to close, installs silently and starts it again.
+; Dezinstalare.exe and CITESTE.txt keep their old names: installed versions look for them.
 Var Update
 
-Section "${APPNAME} (obligatoriu)" SecMain
+Section "$(SEC_MAIN)" SecMain
   SectionIn RO
   ${If} $Update == 1
   ${AndIf} ${FileExists} "$INSTDIR\${EXE}"
@@ -79,13 +99,13 @@ Section "${APPNAME} (obligatoriu)" SecMain
       ${EndIf}
       IntOp $R1 $R1 + 1
       ${If} $R1 > 120
-        MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} e încă deschis, deci actualizarea la ${VERSION} nu s-a făcut. Închide toate ferestrele lui și încearcă din nou."
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(STILL_OPEN)"
         Abort
       ${EndIf}
       Sleep 250
     ${Loop}
   ${EndIf}
-  ; vechiul "Modbus Scanner" (1.3) se dezinstalează în liniște; setările lui sunt preluate de program
+  ; the old "Modbus Scanner" (1.3) is uninstalled silently; the application takes over its settings
   ReadRegStr $0 HKCU "${OLDKEY}" "InstallLocation"
   StrCmp $0 "" noold
     IfFileExists "$0\Dezinstalare.exe" 0 noold
@@ -96,13 +116,15 @@ Section "${APPNAME} (obligatoriu)" SecMain
   SetOutPath "$INSTDIR"
   File "${EXEDIR}\${EXE}"
   File "${DOCDIR}\${MANUAL}"
-  File "${DOCDIR}\CITESTE.txt"
+  File "${DOCDIR}\README.txt"
+  Delete "$INSTDIR\CITESTE.txt"
   WriteUninstaller "$INSTDIR\Dezinstalare.exe"
 
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "Citire, scriere, decodare și simulare Modbus"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "$(APP_HINT)"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\Manual ${APPNAME}.lnk" "$INSTDIR\${MANUAL}"
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\Dezinstalează ${APPNAME}.lnk" "$INSTDIR\Dezinstalare.exe"
+  Delete "$SMPROGRAMS\${APPNAME}\Dezinstalează ${APPNAME}.lnk"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Dezinstalare.exe"
 
   WriteRegStr   HKCU "${UNINSTKEY}" "DisplayName"     "${APPNAME}"
   WriteRegStr   HKCU "${UNINSTKEY}" "DisplayVersion"  "${VERSION}"
@@ -118,27 +140,27 @@ Section "${APPNAME} (obligatoriu)" SecMain
   WriteRegDWORD HKCU "${UNINSTKEY}" "EstimatedSize" "$0"
 SectionEnd
 
-Section "Scurtătură pe desktop" SecDesktop
+Section "$(SEC_DESKTOP)" SecDesktop
   CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 SectionEnd
 
-; listele de registre (.mbl) se deschid cu dublu-click în program (doar pentru utilizatorul curent)
-Section "Deschide fișierele .mbl cu ${APPNAME}" SecAssoc
+; register lists (.mbl) open in the application by double-click (current user only)
+Section "$(SEC_ASSOC)" SecAssoc
   WriteRegStr HKCU "Software\Classes\.mbl" "" "BlueModbusScanner.List"
-  WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List" "" "Listă de registre ${APPNAME}"
+  WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List" "" "$(LIST_TYPE)"
   WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List\DefaultIcon" "" "$INSTDIR\${EXE},0"
   WriteRegStr HKCU "Software\Classes\BlueModbusScanner.List\shell\open\command" "" '"$INSTDIR\${EXE}" "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "Programul, manualul PDF și scurtăturile din meniul Start."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Pune o pictogramă ${APPNAME} pe desktop."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc}   "Dublu-click pe o listă .mbl (de la un coleg, de pe stick) o deschide direct în ${APPNAME}."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "$(DESC_MAIN)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "$(DESC_DESKTOP)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc}   "$(DESC_ASSOC)"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
-; ultima secțiune: repornirea după actualizare
-Section "-Repornire"
+; last section: restart after an update
+Section "-Restart"
   ${If} $Update == 1
     Exec '"$INSTDIR\${EXE}" --dupa-actualizare 0'
   ${EndIf}
@@ -151,7 +173,7 @@ Function .onInit
   ${GetOptions} $0 "/UPDATE" $1
   ${IfNot} ${Errors}
     StrCpy $Update 1
-    ; rămâne cum ai ales la instalare: fără scurtătură sau asociere dacă nu le ai
+    ; keeps the choices made at installation: no shortcut or association if they are missing
     ${IfNot} ${FileExists} "$DESKTOP\${APPNAME}.lnk"
       !insertmacro UnselectSection ${SecDesktop}
     ${EndIf}
@@ -165,21 +187,22 @@ FunctionEnd
 Section "Uninstall"
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\${MANUAL}"
+  Delete "$INSTDIR\README.txt"
   Delete "$INSTDIR\CITESTE.txt"
   Delete "$INSTDIR\BlueModbusScanner_eroare.txt"
   Delete "$INSTDIR\Dezinstalare.exe"
   RMDir  "$INSTDIR"
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Manual ${APPNAME}.lnk"
-  Delete "$SMPROGRAMS\${APPNAME}\Dezinstalează ${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
   RMDir  "$SMPROGRAMS\${APPNAME}"
   Delete "$DESKTOP\${APPNAME}.lnk"
   DeleteRegKey HKCU "${UNINSTKEY}"
-  ; asocierea .mbl, doar dacă e încă a noastră
+  ; the .mbl association, only if it is still ours
   ReadRegStr $0 HKCU "Software\Classes\.mbl" ""
   StrCmp $0 "BlueModbusScanner.List" 0 +2
     DeleteRegKey HKCU "Software\Classes\.mbl"
   DeleteRegKey HKCU "Software\Classes\BlueModbusScanner.List"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
-  ; setările din %APPDATA%\BlueModbusScanner rămân (liste, conexiuni, registrele simulatorului)
+  ; the settings in %APPDATA%\BlueModbusScanner stay (lists, connections, simulator registers)
 SectionEnd

@@ -9,30 +9,30 @@ using System.Windows.Forms;
 namespace ModbusScanner
 {
     // 1.14:
-    //  D4  a doua axă, zoom și derulare pe grafic
-    //  F7  graficul ca imagine
-    //  D2  mini-grafic în tabel (coloana Evoluție)
+    //  D4  second axis, zoom and scrolling on the chart
+    //  F7  the chart as an image
+    //  D2  mini chart in the table (the Trend column)
     public partial class MainForm
     {
         Button btnLive;
-        FlowLayoutPanel chartButtons;   // 1.17.1: Copiază + Golește graficul; lângă „Salvează imaginea…”, la fontul din Windows, „Copiază” era tăiat
+        FlowLayoutPanel chartButtons;   // 1.17.1: Copy + Clear chart; next to “Save image…”, with the Windows font, “Copy” was cut off
 
         void BuildChartTools(FlowLayoutPanel fc)
         {
-            btnLive = new Button { Text = "Înapoi la live", AutoSize = true, Enabled = false };
+            btnLive = new Button { Text = Lang.T("Back to live"), AutoSize = true, Enabled = false };
             btnLive.Click += (s, e) => chart.ResetView();
             var row0 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             row0.Controls.Add(btnLive);
             chart.ViewChanged += () => btnLive.Enabled = !chart.Live;
-            chart.AxisToggled += s => { var t = s.Owner as Tag; if (t == null) return; PushUndo("Axa pe grafic – " + t.DisplayName); t.ChartRight = !t.ChartRight; SyncChartSeries(); };
-            var bAxes = new Button { Text = "Axe după unitate", AutoSize = true };
-            new ToolTip().SetToolTip(bAxes, "Prima unitate (ex. V) pe axa din stânga, celelalte (ex. A) pe cea din dreapta. Încă un click: o singură axă.");
+            chart.AxisToggled += s => { var t = s.Owner as Tag; if (t == null) return; PushUndo(Lang.T("Chart axis – ") + t.DisplayName); t.ChartRight = !t.ChartRight; SyncChartSeries(); };
+            var bAxes = new Button { Text = Lang.T("Axes by unit"), AutoSize = true };
+            new ToolTip().SetToolTip(bAxes, Lang.T("The first unit (e.g. V) on the left axis, the others (e.g. A) on the right one. One more click: a single axis."));
             bAxes.Click += (s, e) => AxesByUnit();
             row0.Controls.Add(bAxes); fc.Controls.Add(row0);
-            var bSave = new Button { Text = "Salvează imaginea…", AutoSize = true };
+            var bSave = new Button { Text = Lang.T("Save image…"), AutoSize = true };
             bSave.Click += (s, e) => SaveChartImage();
-            var bCopy = new Button { Text = "Copiază", AutoSize = true };
-            new ToolTip().SetToolTip(bCopy, "Pune graficul ca imagine în clipboard: îl lipești direct în Word sau în email.");
+            var bCopy = new Button { Text = Lang.T("Copy"), AutoSize = true };
+            new ToolTip().SetToolTip(bCopy, Lang.T("Puts the chart in the clipboard as an image: paste it directly into Word or an email."));
             bCopy.Click += (s, e) => CopyChartImage();
             fc.Controls.Add(bSave);
             chartButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
@@ -40,12 +40,12 @@ namespace ModbusScanner
             fc.Controls.Add(chartButtons);
         }
 
-        // unitatea primei serii rămâne în stânga; dacă axele sunt deja așa (sau e o singură unitate), revine la o axă
+        // the unit of the first series stays on the left; if the axes are already so (or there is a single unit), back to one axis
         internal void AxesByUnit()
         {
             var list = new List<Tag>();
             lock (tagsLock) foreach (var t in tags) if (t.Chart) list.Add(t);
-            if (list.Count == 0) { Notify("Nu e nimic pe grafic.", Lv.Info, false); return; }
+            if (list.Count == 0) { Notify(Lang.T("There is nothing on the chart."), Lv.Info, false); return; }
             string first = IsEnumUnit(list[0].Unit) ? "" : list[0].Unit;
             bool any = false, same = true;
             foreach (var t in list)
@@ -54,10 +54,10 @@ namespace ModbusScanner
                 if (right) any = true;
                 if (t.ChartRight != right) same = false;
             }
-            PushUndo("Axele graficului");
+            PushUndo(Lang.T("Chart axes"));
             foreach (var t in list) t.ChartRight = !(same && any) && (IsEnumUnit(t.Unit) ? "" : t.Unit) != first;
             SyncChartSeries();
-            Notify(!any ? "Toate seriile au aceeași unitate. Pentru două axe, dă click pe o serie din legendă." : same ? "O singură axă." : "În stânga " + (first.Length > 0 ? first : "(fără unitate)") + ", în dreapta restul.", Lv.Info, false);
+            Notify(!any ? Lang.T("All series have the same unit. For two axes, click a series in the legend.") : same ? Lang.T("A single axis.") : Lang.T("On the left ") + (first.Length > 0 ? first : Lang.T("(no unit)")) + Lang.T(", the rest on the right."), Lv.Info, false);
         }
 
         string ChartTitle()
@@ -69,25 +69,25 @@ namespace ModbusScanner
 
         void SaveChartImage()
         {
-            if (chart.Series.Count == 0) { Notify("Nu e nimic pe grafic.", Lv.Info, false); return; }
-            // imaginea se face acum, nu după ce alegi numele: graficul merge mai departe
+            if (chart.Series.Count == 0) { Notify(Lang.T("There is nothing on the chart."), Lv.Info, false); return; }
+            // the image is made now, not after choosing the name: the chart keeps moving
             using (var bmp = chart.ToImage(ChartTitle()))
-            using (var d = new SaveFileDialog { Filter = "Imagine PNG (*.png)|*.png", FileName = "Grafic " + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".png" })
+            using (var d = new SaveFileDialog { Filter = Lang.T("PNG image (*.png)|*.png"), FileName = Lang.T("Chart ") + DateTime.Now.ToString("yyyy-MM-dd HHmm") + ".png" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { bmp.Save(d.FileName, ImageFormat.Png); Notify("Grafic salvat: " + Path.GetFileName(d.FileName)); }
-                catch (Exception ex) { Notify("Nu pot salva imaginea: " + ex.Message, Lv.Error); }
+                try { bmp.Save(d.FileName, ImageFormat.Png); Notify(Lang.T("Chart saved: ") + Path.GetFileName(d.FileName)); }
+                catch (Exception ex) { Notify(Lang.T("Cannot save the image: ") + ex.Message, Lv.Error); }
             }
         }
 
         void CopyChartImage()
         {
-            if (chart.Series.Count == 0) { Notify("Nu e nimic pe grafic.", Lv.Info, false); return; }
-            try { using (var bmp = chart.ToImage(ChartTitle())) Clipboard.SetImage(bmp); Notify("Graficul e în clipboard, ca imagine (Ctrl+V în Word sau email).", Lv.Ok, false); }
-            catch (Exception ex) { Notify("Nu pot copia imaginea: " + ex.Message, Lv.Warn, false); }
+            if (chart.Series.Count == 0) { Notify(Lang.T("There is nothing on the chart."), Lv.Info, false); return; }
+            try { using (var bmp = chart.ToImage(ChartTitle())) Clipboard.SetImage(bmp); Notify(Lang.T("The chart is in the clipboard as an image (Ctrl+V in Word or an email)."), Lv.Ok, false); }
+            catch (Exception ex) { Notify(Lang.T("Cannot copy the image: ") + ex.Message, Lv.Warn, false); }
         }
 
-        // ---------- D2: mini-graficul ----------
+        // ---------- D2: mini chart ----------
 
         internal static PointF[] SparkPoints(IList<double> v, RectangleF r)
         {

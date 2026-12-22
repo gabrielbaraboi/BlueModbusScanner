@@ -1,24 +1,24 @@
-# Publică versiunea din src/Program.cs ca release. Pornește numai de mână: Actions → Publică versiunea → Run workflow.
-name: Publică versiunea
+# Publishes the version in src/Program.cs as a release. Starts only by hand: Actions → Publish version → Run workflow.
+name: Publish version
 on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: publica
+concurrency: publish
 jobs:
   release:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Unelte
+      - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mono-mcs mono-devel nsis zip
-      - name: Compilare și împachetare
+      - name: Build and package
         run: tools/release.sh
-      - name: Publicare
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=$(cat out/VERSIUNE); rm out/VERSIUNE
-          if gh release view "v$V" >/dev/null 2>&1; then echo "::error::v$V e deja publicată. Schimbă numărul versiunii."; exit 1; fi
+          V=$(cat out/VERSION); rm out/VERSION
+          if gh release view "v$V" >/dev/null 2>&1; then echo "::error::v$V is already published. Change the version number."; exit 1; fi
           mv out/notes.md "$RUNNER_TEMP/notes.md"
           gh release create "v$V" --target "$GITHUB_SHA" --latest -t "BlueModbus Scanner $V" -F "$RUNNER_TEMP/notes.md" out/*

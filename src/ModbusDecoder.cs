@@ -27,7 +27,7 @@ namespace ModbusScanner
 
     class ReqInfo { public byte Unit, Fc; public int Start, Qty; public byte[] Pdu; }
 
-    // tine minte ultimele cereri ca sa interpreteze raspunsurile (adresele valorilor)
+    // remembers the last requests in order to interpret the responses (addresses of the values)
     public class DecodeContext
     {
         internal ReqInfo Pending;
@@ -50,7 +50,7 @@ namespace ModbusScanner
                 case 5: return "Write Single Coil";
                 case 6: return "Write Single Register";
                 case 7: return "Read Exception Status";
-                case 8: return "Diagnostics";
+                case 8: return "Diagnose";
                 case 11: return "Get Comm Event Counter";
                 case 12: return "Get Comm Event Log";
                 case 15: return "Write Multiple Coils";
@@ -62,7 +62,7 @@ namespace ModbusScanner
                 case 23: return "Read/Write Multiple Registers";
                 case 24: return "Read FIFO Queue";
                 case 43: return "Encapsulated Interface (MEI)";
-                default: return "funcție necunoscută";
+                default: return Lang.T("unknown function");
             }
         }
 
@@ -82,9 +82,9 @@ namespace ModbusScanner
             switch (fc)
             {
                 case 1: case 5: case 15: return n == 1 ? "coil" : "coils";
-                case 2: return n == 1 ? "intrare discretă" : "intrări discrete";
+                case 2: return n == 1 ? Lang.T("discrete input") : Lang.T("discrete inputs");
                 case 4: return n == 1 ? "input register" : "input registers";
-                default: return n == 1 ? "registru" : "registre";
+                default: return n == 1 ? Lang.T("register") : Lang.T("registers");
             }
         }
 
@@ -110,7 +110,7 @@ namespace ModbusScanner
             f.Fields.Add(new MbField { Hex = len > 0 ? Hex(d, off, len) : "", Text = text, Bad = bad });
         }
 
-        // ================= intrare =================
+        // ================= input =================
 
         public static List<MbFrame> Decode(byte[] data, FrameProto proto, bool? hintRequest, DecodeContext ctx)
         {
@@ -127,8 +127,8 @@ namespace ModbusScanner
         {
             int n = d.Length;
             if (n >= 4 && CrcOk(d, 0, n)) return FrameProto.Rtu;
-            if (StructuredRtuAt(d, 0, n)) return FrameProto.Rtu;     // cadru RTU cu CRC bun la inceput
-            if (MbapChain(d)) return FrameProto.Tcp;                 // unul sau mai multe cadre TCP care acopera exact datele
+            if (StructuredRtuAt(d, 0, n)) return FrameProto.Rtu;     // RTU frame with a good CRC at the start
+            if (MbapChain(d)) return FrameProto.Tcp;                 // one or more TCP frames that cover the data exactly
             if (FindRtu(d, 0, n) > 0) return FrameProto.Rtu;
             if (MbapOk(d, 0, n)) return FrameProto.Tcp;
             return FrameProto.Rtu;
@@ -184,8 +184,8 @@ namespace ModbusScanner
                 if (rem < 8 || d[p + 2] != 0 || d[p + 3] != 0 || U16(d, p + 4) < 2 || U16(d, p + 4) > 254)
                 {
                     f.Raw = Sub(d, p, rem);
-                    F(f, d, p, rem, rem < 8 ? "Prea puțini octeți pentru un antet Modbus TCP (minim 8)" : "Antet MBAP invalid (protocol ≠ 0 sau lungime greșită) – poate e RTU?", true);
-                    f.Error = rem < 8 ? "Cadru TCP incomplet" : "Nu e Modbus TCP";
+                    F(f, d, p, rem, rem < 8 ? Lang.T("Too few bytes for a Modbus TCP header (minimum 8)") : Lang.T("Invalid MBAP header (protocol ≠ 0 or wrong length) – maybe it is RTU?"), true);
+                    f.Error = rem < 8 ? Lang.T("Incomplete TCP frame") : Lang.T("Not Modbus TCP");
                     f.Summary = f.Error;
                     res.Add(f);
                     return;
@@ -195,13 +195,13 @@ namespace ModbusScanner
                 f.Raw = Sub(d, p, 6 + avail);
                 F(f, d, p, 2, "Transaction ID: " + tid);
                 F(f, d, p + 2, 2, "Protocol ID: 0 (Modbus)");
-                F(f, d, p + 4, 2, "Lungime: " + len + " octeți urmează" + (avail < len ? "  ✗ primite doar " + avail : ""), avail < len);
+                F(f, d, p + 4, 2, Lang.T("Length: ") + len + Lang.T(" bytes follow") + (avail < len ? Lang.T("  ✗ received only ") + avail : ""), avail < len);
                 f.Unit = d[p + 6];
                 F(f, d, p + 6, 1, "Unit ID: " + f.Unit);
                 if (avail < len)
                 {
-                    if (avail > 1) F(f, d, p + 7, avail - 1, "PDU incomplet", true);
-                    f.Error = "Cadru incomplet: lipsesc " + (len - avail) + " octeți";
+                    if (avail > 1) F(f, d, p + 7, avail - 1, Lang.T("Incomplete PDU"), true);
+                    f.Error = Lang.T("Incomplete frame: missing ") + (len - avail) + Lang.T(" bytes");
                     f.Summary = "TCP tid " + tid + " – " + f.Error;
                     res.Add(f);
                     return;
@@ -217,7 +217,7 @@ namespace ModbusScanner
 
         struct Cand { public int PduLen; public bool? Req; public Cand(int l, bool? r) { PduLen = l; Req = r; } }
 
-        // lungimi posibile de PDU dupa codul functiei (ps = pozitia codului functiei)
+        // possible PDU lengths by function code (ps = position of the function code)
         static List<Cand> PduCandidates(byte[] d, int ps, int avail)
         {
             var c = new List<Cand>();
@@ -228,7 +228,7 @@ namespace ModbusScanner
             {
                 case 1: case 2: case 3: case 4:
                     c.Add(new Cand(5, true));
-                    // la registre numarul de octeti e mereu par
+                    // for registers the byte count is always even
                     if (avail >= 2 && (fc <= 2 || d[ps + 1] % 2 == 0)) c.Add(new Cand(2 + d[ps + 1], false));
                     break;
                 case 5: case 6: case 8: c.Add(new Cand(5, null)); break;
@@ -279,7 +279,7 @@ namespace ModbusScanner
             }
             if (validCount == 0 && n >= 3)
             {
-                // niciun CRC bun: decodam totusi tot blocul ca un cadru, ca sa se vada ce e gresit
+                // no good CRC: still decode the whole block as one frame, to show what is wrong
                 res.Add(RtuFrame(d, 0, n, hint, ctx, false));
                 return;
             }
@@ -297,7 +297,7 @@ namespace ModbusScanner
                 int fl = 1 + c.PduLen + 2;
                 if (fl <= rem && CrcOk(d, p, fl)) return fl;
             }
-            // functie necunoscuta / lungime variabila: cautam un CRC valid
+            // unknown function / variable length: look for a valid CRC
             int f7 = fc & 0x7F;
             if (f7 == 0 || d[p] > 247 && d[p] != 255) return 0;
             for (int fl = 4; fl <= Math.Min(256, rem); fl++)
@@ -308,8 +308,8 @@ namespace ModbusScanner
         static MbFrame Garbage(byte[] d, int p, int len)
         {
             var f = new MbFrame { Proto = "RTU", Raw = Sub(d, p, len) };
-            F(f, d, p, len, "Octeți fără cadru Modbus valid (CRC greșit, cadru incomplet sau zgomot)", true);
-            f.Error = len + " octeți nerecunoscuți";
+            F(f, d, p, len, Lang.T("Bytes without a valid Modbus frame (bad CRC, incomplete frame or noise)"), true);
+            f.Error = len + Lang.T(" unrecognized bytes");
             f.Summary = f.Error;
             return f;
         }
@@ -323,8 +323,8 @@ namespace ModbusScanner
             int pduLen = Math.Max(0, len - 3);
             if (len < 4)
             {
-                if (len > 1) F(f, d, p + 1, len - 1, "Prea scurt pentru un cadru RTU (minim 4 octeți)", true);
-                f.Error = "Cadru RTU prea scurt"; f.Summary = f.Error;
+                if (len > 1) F(f, d, p + 1, len - 1, Lang.T("Too short for an RTU frame (minimum 4 bytes)"), true);
+                f.Error = Lang.T("RTU frame too short"); f.Summary = f.Error;
                 return f;
             }
             DecodePdu(f, d, p + 1, pduLen, hint, ctx, -1);
@@ -333,11 +333,11 @@ namespace ModbusScanner
             if (crcOk) F(f, d, p + len - 2, 2, "CRC: 0x" + got.ToString("X4") + " ✓");
             else
             {
-                F(f, d, p + len - 2, 2, "CRC: 0x" + got.ToString("X4") + " ✗  (corect: 0x" + calc.ToString("X4") + " → " + (calc & 0xFF).ToString("X2") + " " + (calc >> 8).ToString("X2") + ")", true);
+                F(f, d, p + len - 2, 2, "CRC: 0x" + got.ToString("X4") + Lang.T(" ✗  (correct: 0x") + calc.ToString("X4") + " → " + (calc & 0xFF).ToString("X2") + " " + (calc >> 8).ToString("X2") + ")", true);
                 f.Valid = false;
-                f.Error = "CRC greșit" + (f.Error != null ? "; " + f.Error : "");
+                f.Error = Lang.T("Bad CRC") + (f.Error != null ? "; " + f.Error : "");
             }
-            f.Summary = "RTU • ID " + f.Unit + " • " + f.Summary + (crcOk ? "" : "  ✗ CRC greșit");
+            f.Summary = "RTU • ID " + f.Unit + " • " + f.Summary + (crcOk ? "" : Lang.T("  ✗ bad CRC"));
             return f;
         }
 
@@ -352,7 +352,7 @@ namespace ModbusScanner
 
         static void DecodePdu(MbFrame f, byte[] d, int ps, int plen, bool? hint, DecodeContext ctx, int tid)
         {
-            if (plen < 1) { f.Error = "PDU gol"; f.Summary = f.Error; return; }
+            if (plen < 1) { f.Error = Lang.T("Empty PDU"); f.Summary = f.Error; return; }
             byte fc = d[ps];
             f.Fc = fc;
             bool exc = (fc & 0x80) != 0;
@@ -378,7 +378,7 @@ namespace ModbusScanner
                 else if (canResp && !canReq) isReq = false;
                 else if (IsEcho(bfc))
                 {
-                    // cererea si raspunsul arata identic: e raspuns doar daca repeta cererea in asteptare
+                    // request and response look identical: it is a response only if it repeats the pending request
                     if (pendMatch && SameAsPending(pend, d, ps, plen)) isReq = false;
                     else if (hint.HasValue) isReq = hint.Value;
                     else isReq = true;
@@ -387,10 +387,10 @@ namespace ModbusScanner
                 else if (hint.HasValue) isReq = hint.Value;
                 else isReq = !pendMatch;
                 if (!canReq && !canResp && PduCandidates(d, ps, plen).Count > 0)
-                    f.Error = "Lungime neașteptată pentru funcția " + bfc.ToString("X2");
+                    f.Error = Lang.T("Unexpected length for function ") + bfc.ToString("X2");
             }
             f.IsRequest = isReq;
-            F(f, d, ps, 1, "Funcție: " + fc.ToString("X2") + (exc ? " = excepție la " + bfc.ToString("X2") : "") + " (" + FcName(fc) + ")");
+            F(f, d, ps, 1, Lang.T("Function: ") + fc.ToString("X2") + (exc ? Lang.T(" = exception to ") + bfc.ToString("X2") : "") + " (" + FcName(fc) + ")");
 
             string body;
             bool ok = true;
@@ -402,14 +402,14 @@ namespace ModbusScanner
             }
             catch (IndexOutOfRangeException)
             {
-                body = "date incomplete";
+                body = Lang.T("incomplete data");
                 ok = false;
             }
             if (!isReq && tid >= 0) ctx.ByTid.Remove(tid);
             if (!isReq && pendMatch && ctx.Pending == pend) ctx.Pending = null;
 
             f.Valid = ok && f.Error == null;
-            f.Summary = (exc ? "EXCEPȚIE" : isReq ? "Cerere" : "Răspuns") + " FC" + bfc.ToString("X2") + " " + FcName(bfc) + (body.Length > 0 ? " – " + body : "")
+            f.Summary = (exc ? Lang.T("EXCEPTION") : isReq ? Lang.T("Request") : Lang.T("Response")) + " FC" + bfc.ToString("X2") + " " + FcName(bfc) + (body.Length > 0 ? " – " + body : "")
                 + (f.Error != null ? "  ⚠ " + f.Error : "");
         }
 
@@ -424,11 +424,11 @@ namespace ModbusScanner
 
         static string Exception(MbFrame f, byte[] d, int ps, int plen)
         {
-            if (plen < 2) { F(f, d, ps + 1, 0, "Lipsește codul excepției", true); f.Error = "excepție incompletă"; return ""; }
+            if (plen < 2) { F(f, d, ps + 1, 0, Lang.T("The exception code is missing"), true); f.Error = Lang.T("incomplete exception"); return ""; }
             byte code = d[ps + 1];
             string msg = new ModbusException(code).Message;
             F(f, d, ps + 1, 1, msg, true);
-            if (plen > 2) F(f, d, ps + 2, plen - 2, "Octeți în plus", true);
+            if (plen > 2) F(f, d, ps + 2, plen - 2, Lang.T("Extra bytes"), true);
             return msg;
         }
 
@@ -452,49 +452,49 @@ namespace ModbusScanner
                 case 1: case 2: case 3: case 4:
                     {
                         int a = U16(d, ps + 1), q = U16(d, ps + 3);
-                        F(f, d, ps + 1, 2, "Adresă start: " + a + " (0x" + a.ToString("X4") + ") → " + Modicon(fc, a));
+                        F(f, d, ps + 1, 2, Lang.T("Start address: ") + a + " (0x" + a.ToString("X4") + ") → " + Modicon(fc, a));
                         int max = fc <= 2 ? 2000 : 125;
-                        F(f, d, ps + 3, 2, "Cantitate: " + q + (q < 1 || q > max ? "  ✗ trebuie 1…" + max : ""), q < 1 || q > max);
+                        F(f, d, ps + 3, 2, Lang.T("Quantity: ") + q + (q < 1 || q > max ? Lang.T("  ✗ must be 1…") + max : ""), q < 1 || q > max);
                         Remember(ctx, tid, f, d, ps, plen, a, q);
-                        return "citește " + q + " " + AreaWords(fc, q) + " de la " + Range(fc, a, q);
+                        return Lang.T("reads ") + q + " " + AreaWords(fc, q) + Lang.T(" from ") + Range(fc, a, q);
                     }
                 case 5:
                     {
                         int a = U16(d, ps + 1), v = U16(d, ps + 3);
                         string vs = v == 0xFF00 ? "ON" : v == 0 ? "OFF" : "invalid (0x" + v.ToString("X4") + ")";
-                        F(f, d, ps + 1, 2, "Adresă coil: " + a + " → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Valoare: " + vs + "  (FF00 = ON, 0000 = OFF)", v != 0xFF00 && v != 0);
+                        F(f, d, ps + 1, 2, Lang.T("Coil address: ") + a + " → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Value: ") + vs + "  (FF00 = ON, 0000 = OFF)", v != 0xFF00 && v != 0);
                         Remember(ctx, tid, f, d, ps, plen, a, 1);
                         return "coil " + a + " = " + vs;
                     }
                 case 6:
                     {
                         int a = U16(d, ps + 1), v = U16(d, ps + 3);
-                        F(f, d, ps + 1, 2, "Adresă registru: " + a + " (0x" + a.ToString("X4") + ") → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Valoare: " + RegText(v));
+                        F(f, d, ps + 1, 2, Lang.T("Register address: ") + a + " (0x" + a.ToString("X4") + ") → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Value: ") + RegText(v));
                         Remember(ctx, tid, f, d, ps, plen, a, 1);
                         return "HR " + a + " = " + RegText(v);
                     }
                 case 15:
                     {
                         int a = U16(d, ps + 1), q = U16(d, ps + 3), bc = d[ps + 5];
-                        F(f, d, ps + 1, 2, "Adresă start: " + a + " → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Cantitate: " + q + " coils");
+                        F(f, d, ps + 1, 2, Lang.T("Start address: ") + a + " → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Quantity: ") + q + " coils");
                         bool bcOk = bc == (q + 7) / 8 && bc == plen - 6;
-                        F(f, d, ps + 5, 1, "Număr octeți: " + bc + (bcOk ? "" : "  ✗ așteptat " + ((q + 7) / 8)), !bcOk);
+                        F(f, d, ps + 5, 1, Lang.T("Byte count: ") + bc + (bcOk ? "" : Lang.T("  ✗ expected ") + ((q + 7) / 8)), !bcOk);
                         var bits = Bits(d, ps + 6, Math.Min(bc, plen - 6), q);
-                        F(f, d, ps + 6, Math.Min(bc, plen - 6), "Valori: " + BitList(bits, a, true));
+                        F(f, d, ps + 6, Math.Min(bc, plen - 6), Lang.T("Values: ") + BitList(bits, a, true));
                         Remember(ctx, tid, f, d, ps, plen, a, q);
-                        if (!bcOk) f.Error = "număr de octeți greșit";
-                        return "scrie " + q + " coils de la " + Range(fc, a, q) + ": " + BitList(bits, a, false);
+                        if (!bcOk) f.Error = Lang.T("wrong byte count");
+                        return Lang.T("writes ") + q + Lang.T(" coils from ") + Range(fc, a, q) + ": " + BitList(bits, a, false);
                     }
                 case 16:
                     {
                         int a = U16(d, ps + 1), q = U16(d, ps + 3), bc = d[ps + 5];
-                        F(f, d, ps + 1, 2, "Adresă start: " + a + " (0x" + a.ToString("X4") + ") → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Cantitate: " + q + " registre");
+                        F(f, d, ps + 1, 2, Lang.T("Start address: ") + a + " (0x" + a.ToString("X4") + ") → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Quantity: ") + q + Lang.T(" registers"));
                         bool bcOk = bc == q * 2 && bc == plen - 6;
-                        F(f, d, ps + 5, 1, "Număr octeți: " + bc + (bcOk ? "" : "  ✗ așteptat " + (q * 2)), !bcOk);
+                        F(f, d, ps + 5, 1, Lang.T("Byte count: ") + bc + (bcOk ? "" : Lang.T("  ✗ expected ") + (q * 2)), !bcOk);
                         var vals = new List<string>();
                         for (int i = 0; i < q && 6 + 2 * i + 1 < plen; i++)
                         {
@@ -502,23 +502,23 @@ namespace ModbusScanner
                             if (i < MaxListed) F(f, d, ps + 6 + 2 * i, 2, "HR " + (a + i) + " = " + RegText(v));
                             if (vals.Count < 8) vals.Add(v.ToString(CultureInfo.InvariantCulture));
                         }
-                        if (q > MaxListed) F(f, d, 0, 0, "… încă " + (q - MaxListed) + " registre");
+                        if (q > MaxListed) F(f, d, 0, 0, Lang.T("… plus ") + (q - MaxListed) + Lang.T(" registers"));
                         Remember(ctx, tid, f, d, ps, plen, a, q);
-                        if (!bcOk) f.Error = "număr de octeți greșit";
-                        return "scrie " + q + " " + AreaWords(3, q) + " de la " + Range(fc, a, q) + ": " + string.Join(", ", vals.ToArray()) + (q > 8 ? ", …" : "");
+                        if (!bcOk) f.Error = Lang.T("wrong byte count");
+                        return Lang.T("writes ") + q + " " + AreaWords(3, q) + Lang.T(" from ") + Range(fc, a, q) + ": " + string.Join(", ", vals.ToArray()) + (q > 8 ? ", …" : "");
                     }
                 case 8:
                     {
                         int sub = U16(d, ps + 1), v = U16(d, ps + 3);
-                        F(f, d, ps + 1, 2, "Subfuncție: " + sub + (sub == 0 ? " (Return Query Data – test ecou)" : ""));
-                        F(f, d, ps + 3, 2, "Date: 0x" + v.ToString("X4"));
+                        F(f, d, ps + 1, 2, Lang.T("Subfunction: ") + sub + (sub == 0 ? Lang.T(" (Return Query Data – echo test)") : ""));
+                        F(f, d, ps + 3, 2, Lang.T("Data: 0x") + v.ToString("X4"));
                         Remember(ctx, tid, f, d, ps, plen, 0, 0);
-                        return "subfuncție " + sub;
+                        return Lang.T("subfunction ") + sub;
                     }
                 case 22:
                     {
                         int a = U16(d, ps + 1), and = U16(d, ps + 3), or = U16(d, ps + 5);
-                        F(f, d, ps + 1, 2, "Adresă: " + a + " → " + Modicon(3, a));
+                        F(f, d, ps + 1, 2, Lang.T("Address: ") + a + " → " + Modicon(3, a));
                         F(f, d, ps + 3, 2, "AND mask: 0x" + and.ToString("X4"));
                         F(f, d, ps + 5, 2, "OR mask: 0x" + or.ToString("X4"));
                         Remember(ctx, tid, f, d, ps, plen, a, 1);
@@ -527,27 +527,27 @@ namespace ModbusScanner
                 case 23:
                     {
                         int ra = U16(d, ps + 1), rq = U16(d, ps + 3), wa = U16(d, ps + 5), wq = U16(d, ps + 7), bc = d[ps + 9];
-                        F(f, d, ps + 1, 2, "Citire de la: " + ra + " → " + Modicon(3, ra));
-                        F(f, d, ps + 3, 2, "Citire cantitate: " + rq);
-                        F(f, d, ps + 5, 2, "Scriere de la: " + wa + " → " + Modicon(3, wa));
-                        F(f, d, ps + 7, 2, "Scriere cantitate: " + wq);
-                        F(f, d, ps + 9, 1, "Număr octeți: " + bc);
+                        F(f, d, ps + 1, 2, Lang.T("Read from: ") + ra + " → " + Modicon(3, ra));
+                        F(f, d, ps + 3, 2, Lang.T("Read quantity: ") + rq);
+                        F(f, d, ps + 5, 2, Lang.T("Write from: ") + wa + " → " + Modicon(3, wa));
+                        F(f, d, ps + 7, 2, Lang.T("Write quantity: ") + wq);
+                        F(f, d, ps + 9, 1, Lang.T("Byte count: ") + bc);
                         for (int i = 0; i < wq && i < MaxListed && 10 + 2 * i + 1 < plen; i++)
                             F(f, d, ps + 10 + 2 * i, 2, "HR " + (wa + i) + " = " + RegText(U16(d, ps + 10 + 2 * i)));
                         Remember(ctx, tid, f, d, ps, plen, ra, rq);
-                        return "citește " + rq + " de la " + ra + ", scrie " + wq + " de la " + wa;
+                        return Lang.T("reads ") + rq + Lang.T(" from ") + ra + Lang.T(", writes ") + wq + Lang.T(" from ") + wa;
                     }
                 case 43:
                     {
-                        F(f, d, ps + 1, 1, "Tip MEI: 0x" + d[ps + 1].ToString("X2") + (d[ps + 1] == 0x0E ? " (Read Device Identification)" : ""));
-                        if (plen > 2) F(f, d, ps + 2, plen - 2, "Date MEI");
+                        F(f, d, ps + 1, 1, Lang.T("MEI type: 0x") + d[ps + 1].ToString("X2") + (d[ps + 1] == 0x0E ? " (Read Device Identification)" : ""));
+                        if (plen > 2) F(f, d, ps + 2, plen - 2, Lang.T("MEI data"));
                         Remember(ctx, tid, f, d, ps, plen, 0, 0);
-                        return d[ps + 1] == 0x0E ? "identificare dispozitiv" : "MEI";
+                        return d[ps + 1] == 0x0E ? Lang.T("device identification") : "MEI";
                     }
                 default:
-                    if (plen > 1) F(f, d, ps + 1, plen - 1, "Date");
+                    if (plen > 1) F(f, d, ps + 1, plen - 1, Lang.T("Data"));
                     Remember(ctx, tid, f, d, ps, plen, 0, 0);
-                    return plen > 1 ? (plen - 1) + " octeți de date" : "";
+                    return plen > 1 ? (plen - 1) + Lang.T(" data bytes") : "";
             }
         }
 
@@ -560,20 +560,20 @@ namespace ModbusScanner
                     {
                         int bc = d[ps + 1];
                         bool bcOk = bc == plen - 2 && (req == null || bc == (req.Qty + 7) / 8);
-                        F(f, d, ps + 1, 1, "Număr octeți: " + bc + (bcOk ? "" : "  ✗ nu se potrivește"), !bcOk);
+                        F(f, d, ps + 1, 1, Lang.T("Byte count: ") + bc + (bcOk ? "" : Lang.T("  ✗ does not match")), !bcOk);
                         int q = req != null ? req.Qty : bc * 8;
                         int a = req != null ? req.Start : 0;
                         var bits = Bits(d, ps + 2, Math.Min(bc, plen - 2), q);
-                        F(f, d, ps + 2, Math.Min(bc, plen - 2), (req != null ? "" : "(fără cererea pereche, adresele sunt relative) ") + BitList(bits, a, true));
+                        F(f, d, ps + 2, Math.Min(bc, plen - 2), (req != null ? "" : Lang.T("(without the paired request, addresses are relative) ")) + BitList(bits, a, true));
                         if (!bcOk) ok = false;
-                        return bits.Count + (bits.Count == 1 ? " bit" : " biți") + (req != null ? " de la " + Range(fc, a, bits.Count) : "") + ": " + BitList(bits, a, false);
+                        return bits.Count + (bits.Count == 1 ? " bit" : Lang.T(" bits")) + (req != null ? Lang.T(" from ") + Range(fc, a, bits.Count) : "") + ": " + BitList(bits, a, false);
                     }
                 case 3: case 4: case 23:
                     {
                         int bc = d[ps + 1];
                         int cnt = bc / 2;
                         bool bcOk = bc == plen - 2 && bc % 2 == 0 && (req == null || cnt == req.Qty);
-                        F(f, d, ps + 1, 1, "Număr octeți: " + bc + " (" + cnt + " " + AreaWords(3, cnt) + ")" + (bcOk ? "" : "  ✗ nu se potrivește" + (req != null ? " cu cererea (" + req.Qty + " registre)" : "")), !bcOk);
+                        F(f, d, ps + 1, 1, Lang.T("Byte count: ") + bc + " (" + cnt + " " + AreaWords(3, cnt) + ")" + (bcOk ? "" : Lang.T("  ✗ does not match") + (req != null ? Lang.T(" with the request (") + req.Qty + Lang.T(" registers)") : "")), !bcOk);
                         int a = req != null ? req.Start : 0;
                         string pre = fc == 4 ? "IR " : "HR ";
                         var vals = new List<string>();
@@ -583,61 +583,61 @@ namespace ModbusScanner
                             if (i < MaxListed) F(f, d, ps + 2 + 2 * i, 2, (req != null ? pre + (a + i) : "Reg. #" + i) + " = " + RegText(v));
                             if (vals.Count < 8) vals.Add(v.ToString(CultureInfo.InvariantCulture));
                         }
-                        if (cnt > MaxListed) F(f, d, 0, 0, "… încă " + (cnt - MaxListed) + " registre");
+                        if (cnt > MaxListed) F(f, d, 0, 0, Lang.T("… plus ") + (cnt - MaxListed) + Lang.T(" registers"));
                         if (!bcOk) ok = false;
-                        return cnt + " " + AreaWords(fc == 4 ? (byte)4 : (byte)3, cnt) + (req != null ? " de la " + Range(fc == 23 ? (byte)3 : fc, a, cnt) : "") + ": " + string.Join(", ", vals.ToArray()) + (cnt > 8 ? ", …" : "");
+                        return cnt + " " + AreaWords(fc == 4 ? (byte)4 : (byte)3, cnt) + (req != null ? Lang.T(" from ") + Range(fc == 23 ? (byte)3 : fc, a, cnt) : "") + ": " + string.Join(", ", vals.ToArray()) + (cnt > 8 ? ", …" : "");
                     }
                 case 5:
                     {
                         int a = U16(d, ps + 1), v = U16(d, ps + 3);
                         string vs = v == 0xFF00 ? "ON" : v == 0 ? "OFF" : "0x" + v.ToString("X4");
-                        F(f, d, ps + 1, 2, "Adresă coil: " + a + " → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Valoare: " + vs);
-                        return "confirmă coil " + a + " = " + vs;
+                        F(f, d, ps + 1, 2, Lang.T("Coil address: ") + a + " → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Value: ") + vs);
+                        return Lang.T("confirms coil ") + a + " = " + vs;
                     }
                 case 6:
                     {
                         int a = U16(d, ps + 1), v = U16(d, ps + 3);
-                        F(f, d, ps + 1, 2, "Adresă registru: " + a + " → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Valoare: " + RegText(v));
-                        return "confirmă HR " + a + " = " + RegText(v);
+                        F(f, d, ps + 1, 2, Lang.T("Register address: ") + a + " → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Value: ") + RegText(v));
+                        return Lang.T("confirms HR ") + a + " = " + RegText(v);
                     }
                 case 15: case 16:
                     {
                         int a = U16(d, ps + 1), q = U16(d, ps + 3);
-                        F(f, d, ps + 1, 2, "Adresă start: " + a + " → " + Modicon(fc, a));
-                        F(f, d, ps + 3, 2, "Cantitate scrisă: " + q);
-                        return "confirmă " + q + " " + AreaWords(fc, q) + " scrise de la " + Range(fc, a, q);
+                        F(f, d, ps + 1, 2, Lang.T("Start address: ") + a + " → " + Modicon(fc, a));
+                        F(f, d, ps + 3, 2, Lang.T("Quantity written: ") + q);
+                        return Lang.T("confirms ") + q + " " + AreaWords(fc, q) + Lang.T(" written from ") + Range(fc, a, q);
                     }
                 case 8:
                     {
                         int sub = U16(d, ps + 1);
-                        F(f, d, ps + 1, 2, "Subfuncție: " + sub);
-                        F(f, d, ps + 3, 2, "Date: 0x" + U16(d, ps + 3).ToString("X4"));
-                        return "ecou subfuncție " + sub;
+                        F(f, d, ps + 1, 2, Lang.T("Subfunction: ") + sub);
+                        F(f, d, ps + 3, 2, Lang.T("Data: 0x") + U16(d, ps + 3).ToString("X4"));
+                        return Lang.T("echo subfunction ") + sub;
                     }
                 case 22:
                     {
                         int a = U16(d, ps + 1);
-                        F(f, d, ps + 1, 2, "Adresă: " + a);
+                        F(f, d, ps + 1, 2, Lang.T("Address: ") + a);
                         F(f, d, ps + 3, 2, "AND mask: 0x" + U16(d, ps + 3).ToString("X4"));
                         F(f, d, ps + 5, 2, "OR mask: 0x" + U16(d, ps + 5).ToString("X4"));
-                        return "confirmă mask write la " + a;
+                        return Lang.T("confirms mask write at ") + a;
                     }
                 case 17:
                     {
                         int bc = d[ps + 1];
-                        F(f, d, ps + 1, 1, "Număr octeți: " + bc);
+                        F(f, d, ps + 1, 1, Lang.T("Byte count: ") + bc);
                         int dl = Math.Min(bc, plen - 2);
-                        if (dl > 0) F(f, d, ps + 2, dl, "Date: " + Printable(d, ps + 2, dl));
+                        if (dl > 0) F(f, d, ps + 2, dl, Lang.T("Data: ") + Printable(d, ps + 2, dl));
                         return Printable(d, ps + 2, dl);
                     }
                 case 7:
-                    F(f, d, ps + 1, 1, "Stare excepții: 0x" + d[ps + 1].ToString("X2"));
+                    F(f, d, ps + 1, 1, Lang.T("Exception status: 0x") + d[ps + 1].ToString("X2"));
                     return "0x" + d[ps + 1].ToString("X2");
                 default:
-                    if (plen > 1) F(f, d, ps + 1, plen - 1, "Date");
-                    return plen > 1 ? (plen - 1) + " octeți de date" : "";
+                    if (plen > 1) F(f, d, ps + 1, plen - 1, Lang.T("Data"));
+                    return plen > 1 ? (plen - 1) + Lang.T(" data bytes") : "";
             }
         }
 
@@ -679,9 +679,9 @@ namespace ModbusScanner
             return sb.ToString();
         }
 
-        // ================= text -> octeti =================
+        // ================= text -> bytes =================
 
-        // accepta "01 03 00", "010300", "0x01,0x03", "{01}<03>"; intoarce null daca gaseste altceva
+        // accepts "01 03 00", "010300", "0x01,0x03", "{01}<03>"; returns null if it finds anything else
         public static byte[] ParseHex(string s, out string error)
         {
             error = null;
@@ -697,13 +697,13 @@ namespace ModbusScanner
                 if (t.Length % 2 == 1)
                 {
                     if (t.Length == 1) t = "0" + t;
-                    else { error = "„" + t0 + "” are un număr impar de cifre hex"; return null; }
+                    else { error = Lang.T("“") + t0 + Lang.T("” has an odd number of hex digits"); return null; }
                 }
                 for (int i = 0; i < t.Length; i += 2)
                 {
                     byte b;
                     if (!byte.TryParse(t.Substring(i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out b))
-                    { error = "„" + t0 + "” nu e hex"; return null; }
+                    { error = Lang.T("“") + t0 + Lang.T("” is not hex"); return null; }
                     bytes.Add(b);
                 }
             }
@@ -728,7 +728,7 @@ namespace ModbusScanner
             return r;
         }
 
-        // ================= text formatat (pentru parser) =================
+        // ================= formatted text (for the parser) =================
 
         public static string Format(MbFrame f, int index)
         {
@@ -741,7 +741,7 @@ namespace ModbusScanner
                 string h = x.Hex;
                 if (h.Length > 26)
                 {
-                    // valori lungi: hex pe randuri separate
+                    // long values: hex on separate lines
                     sb.Append("     ").Append(x.Bad ? "✗ " : "  ").Append(x.Text).Append("\r\n");
                     for (int i = 0; i < h.Length; i += 48)
                         sb.Append("       ").Append(h.Substring(i, Math.Min(48, h.Length - i)).Trim()).Append("\r\n");

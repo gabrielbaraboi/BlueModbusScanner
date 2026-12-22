@@ -26,7 +26,7 @@ namespace ModbusScanner
 
         TabPage BuildChartTab()
         {
-            var page = new TabPage("Grafic și logare") { Padding = new Padding(6), UseVisualStyleBackColor = true };
+            var page = new TabPage(Lang.T("Chart and logging")) { Padding = new Padding(6), UseVisualStyleBackColor = true };
             var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 294));
@@ -40,56 +40,56 @@ namespace ModbusScanner
             var side = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             t.Controls.Add(side, 1, 0);
 
-            var gChart = new GroupBox { Text = "Grafic", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(262, 0), Padding = new Padding(6) };
+            var gChart = new GroupBox { Text = Lang.T("Chart"), AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(262, 0), Padding = new Padding(6) };
             var fc = new FlowLayoutPanel { Location = new Point(8, 20), FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
             gChart.Controls.Add(fc);
-            fc.Controls.Add(new Label { Text = "Fereastră de timp:", AutoSize = true });
+            fc.Controls.Add(new Label { Text = Lang.T("Time window:"), AutoSize = true });
             cbWindow = Ui.Combo(150);
-            foreach (var w in new[] { new Item<int>(30, "30 secunde"), new Item<int>(60, "1 minut"), new Item<int>(300, "5 minute"), new Item<int>(900, "15 minute"), new Item<int>(3600, "1 oră"), new Item<int>(4 * 3600, "4 ore"), new Item<int>(12 * 3600, "12 ore") })
+            foreach (var w in new[] { new Item<int>(30, Lang.T("30 seconds")), new Item<int>(60, Lang.T("1 minute")), new Item<int>(300, Lang.T("5 minutes")), new Item<int>(900, Lang.T("15 minutes")), new Item<int>(3600, Lang.T("1 hour")), new Item<int>(4 * 3600, Lang.T("4 hours")), new Item<int>(12 * 3600, Lang.T("12 hours")) })
                 cbWindow.Items.Add(w);
             cbWindow.SelectedIndex = 1;
             cbWindow.SelectedIndexChanged += (s, e) => { chart.Window = TimeSpan.FromSeconds(Ui.Get<int>(cbWindow)); chart.ResetView(); };
             fc.Controls.Add(cbWindow);
-            chkPause = new CheckBox { Text = "Pauză", AutoSize = true, Margin = new Padding(3, 3, 12, 3) };
+            chkPause = new CheckBox { Text = Lang.T("Pause"), AutoSize = true, Margin = new Padding(3, 3, 12, 3) };
             chkPause.CheckedChanged += (s, e) => chart.SetPaused(chkPause.Checked);
-            new ToolTip().SetToolTip(chkPause, "Îngheață graficul ca să-l poți studia. Citirea continuă.");
+            new ToolTip().SetToolTip(chkPause, Lang.T("Freezes the chart so you can study it. Reading continues."));
             var checks = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 5, 0, 0) };
             checks.Controls.Add(chkPause); fc.Controls.Add(checks);
-            chkZones = new CheckBox { Text = "Arată pragurile", AutoSize = true, Checked = true, Margin = new Padding(3, 3, 3, 3) };   // 1.18
+            chkZones = new CheckBox { Text = Lang.T("Show limits"), AutoSize = true, Checked = true, Margin = new Padding(3, 3, 3, 3) };   // 1.18
             chkZones.CheckedChanged += (s, e) => { chart.Zones = chkZones.Checked; chart.Invalidate(); };
-            new ToolTip().SetToolTip(chkZones, "Domeniul normal, în verde. La mai multe serii cu praguri diferite: linii întrerupte, în culoarea fiecăreia.");
+            new ToolTip().SetToolTip(chkZones, Lang.T("The normal range, in green. For several series with different limits: dashed lines, in each one's colour."));
             checks.Controls.Add(chkZones);
             BuildChartTools(fc);   // 1.14
-            var bClear = new Button { Text = "Golește graficul", AutoSize = true };
+            var bClear = new Button { Text = Lang.T("Clear chart"), AutoSize = true };
             bClear.Click += (s, e) => { foreach (var se in chart.Series) { se.T.Clear(); se.V.Clear(); } chart.ResetView(); };
             chartButtons.Controls.Add(bClear);
             var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(240, 0), Margin = new Padding(3, 8, 3, 0),
-                Text = "Rotița = zoom, tras cu mouse-ul = derulare, dublu-click = live. Click pe o serie din legendă = pe cealaltă axă." };
-            new ToolTip { AutoPopDelay = 15000 }.SetToolTip(hint, "Seriile sunt registrele bifate la „Grafic” în tab-ul Citire / scriere.\nMouse-ul peste grafic arată valorile la momentul respectiv.");
+                Text = Lang.T("Wheel = zoom, mouse drag = scroll, double-click = live. Click a series in the legend = move it to the other axis.") };
+            new ToolTip { AutoPopDelay = 15000 }.SetToolTip(hint, Lang.T("The series are the registers checked under “Chart” in the Read / write tab.\nHovering over the chart shows the values at that moment."));
             fc.Controls.Add(hint);
             side.Controls.Add(gChart);
 
-            var gLog = new GroupBox { Text = "Logare CSV", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(262, 0), Padding = new Padding(6), Margin = new Padding(3, 10, 3, 3) };
+            var gLog = new GroupBox { Text = Lang.T("CSV logging"), AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(262, 0), Padding = new Padding(6), Margin = new Padding(3, 10, 3, 3) };
             var fl = new FlowLayoutPanel { Location = new Point(8, 20), FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
             gLog.Controls.Add(fl);
-            fl.Controls.Add(new Label { Text = "Fișier:", AutoSize = true });
+            fl.Controls.Add(new Label { Text = Lang.T("File:"), AutoSize = true });
             tbLogFile = new TextBox { Width = 222, ReadOnly = true };
             fl.Controls.Add(tbLogFile);
-            var bPick = new Button { Text = "Alege fișierul…", AutoSize = true };
+            var bPick = new Button { Text = Lang.T("Choose file…"), AutoSize = true };
             bPick.Click += (s, e) => PickLogFile();
             fl.Controls.Add(bPick);
             var fe = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-            fe.Controls.Add(new Label { Text = "Scrie la fiecare", AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
+            fe.Controls.Add(new Label { Text = Lang.T("Write every"), AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
             nLogEvery = new NumericUpDown { Minimum = 0, Maximum = 86400, Value = 0, Width = 60 };
             fe.Controls.Add(nLogEvery);
             fe.Controls.Add(new Label { Text = "s", AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
             fl.Controls.Add(fe);
-            fl.Controls.Add(new Label { Text = "(0 = la fiecare ciclu de citire)", AutoSize = true, ForeColor = Ui.Muted });
-            chkComma = new CheckBox { Text = "Virgulă zecimală (Excel RO)", AutoSize = true, Checked = true };
+            fl.Controls.Add(new Label { Text = Lang.T("(0 = every reading cycle)"), AutoSize = true, ForeColor = Ui.Muted });
+            chkComma = new CheckBox { Text = Lang.T("Decimal comma (Excel RO)"), AutoSize = true, Checked = true };
             fl.Controls.Add(chkComma);
-            chkLogChartOnly = new CheckBox { Text = "Doar registrele din grafic", AutoSize = true };
+            chkLogChartOnly = new CheckBox { Text = Lang.T("Only the registers in the chart"), AutoSize = true };
             fl.Controls.Add(chkLogChartOnly);
-            btnLog = new Button { Text = "●  Pornește logarea", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            btnLog = new Button { Text = Lang.T("●  Start logging"), AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             btnLog.Click += (s, e) => { if (logWriter != null) StopLogging(); else StartLogging(); };
             fl.Controls.Add(btnLog);
             lblLog = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(240, 0) };
@@ -108,7 +108,7 @@ namespace ModbusScanner
             lock (tagsLock) arr = tags.ToArray();
             var keep = new List<Tag>();
             foreach (var t in arr) if (t.Chart) keep.Add(t);
-            // scoate seriile pentru tag-uri sterse/debifate
+            // removes the series of deleted/unchecked tags
             var remove = new List<Tag>();
             foreach (var kv in seriesByTag) if (!keep.Contains(kv.Key)) remove.Add(kv.Key);
             foreach (var t in remove) seriesByTag.Remove(t);
@@ -139,7 +139,7 @@ namespace ModbusScanner
             chart.NewPoints();   // 1.17
         }
 
-        // ---------------- logare ----------------
+        // ---------------- logging ----------------
 
         void PickLogFile()
         {
@@ -155,35 +155,35 @@ namespace ModbusScanner
             if (tbLogFile.Text.Length == 0) return;
             var list = new List<Tag>();
             lock (tagsLock) foreach (var t in tags) if (!chkLogChartOnly.Checked || t.Chart) list.Add(t);
-            if (list.Count == 0) { lblLog.Text = "Nu există registre de logat."; lblLog.ForeColor = Ui.Err; Notify("Logare: nu există registre de logat.", Lv.Warn, false); return; }
+            if (list.Count == 0) { lblLog.Text = Lang.T("There are no registers to log."); lblLog.ForeColor = Ui.Err; Notify(Lang.T("Logging: there are no registers to log."), Lv.Warn, false); return; }
             try
             {
                 bool exists = File.Exists(tbLogFile.Text) && new FileInfo(tbLogFile.Text).Length > 0;
                 logWriter = new StreamWriter(tbLogFile.Text, true, new UTF8Encoding(!exists));
                 logTags = list.ToArray();
                 char sep = Sep;
-                var sb = new StringBuilder("Data" + sep + "Ora");
+                var sb = new StringBuilder(Lang.T("Date") + sep + Lang.T("Time"));
                 foreach (var t in logTags) sb.Append(sep).Append(Csv(t.DisplayName + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " (" + t.Unit + ")" : "") + " [" + AreaInfo.Short(t.Area) + " " + t.Address + "@" + t.Slave + "]"));
                 if (exists) logWriter.WriteLine();
                 logWriter.WriteLine(sb.ToString());
                 logWriter.Flush();
                 logRows = 0; lastLog = DateTime.MinValue;
-                btnLog.Text = "■  Oprește logarea";
+                btnLog.Text = Lang.T("■  Stop logging");
                 lblLog.ForeColor = Ui.Ok;
-                // A9: logarea are nevoie de citire – o pornim noi, ca să nu rămână un CSV gol
+                // A9: logging needs reading – it is started here, so the CSV does not stay empty
                 bool startedReading = false;
                 if (!poller.Running && Connected) { StartPolling(); startedReading = poller.Running; }
-                lblLog.Text = "Loghează " + logTags.Length + " registre" + (poller.Running ? "" : " – conectează-te și pornește citirea");
+                lblLog.Text = Lang.T("Logging ") + logTags.Length + Lang.T(" registers") + (poller.Running ? "" : Lang.T(" – connect and start reading"));
                 if (!poller.Running) lblLog.ForeColor = WarnColor;
-                Notify("Logarea a pornit: " + Ui.Count(logTags.Length, "registru", "registre") + " → " + Path.GetFileName(tbLogFile.Text)
-                    + (startedReading ? ". Am pornit și citirea, ca să aibă ce scrie." : poller.Running ? "" : ". Nu ești conectat: rândurile apar după ce te conectezi și pornești citirea."),
+                Notify(Lang.T("Logging started: ") + Ui.Count(logTags.Length, Lang.T("register"), Lang.T("registers")) + " → " + Path.GetFileName(tbLogFile.Text)
+                    + (startedReading ? Lang.T(". Reading was started too, so there is something to write.") : poller.Running ? "" : Lang.T(". You are not connected: rows appear after you connect and start reading.")),
                     poller.Running ? Lv.Ok : Lv.Warn);
             }
             catch (Exception ex)
             {
                 logWriter = null;
-                lblLog.ForeColor = Ui.Err; lblLog.Text = "Nu pot scrie fișierul: " + ex.Message;
-                Notify("Logarea nu a pornit: nu pot scrie " + Path.GetFileName(tbLogFile.Text) + " (" + ex.Message + ")", Lv.Error);
+                lblLog.ForeColor = Ui.Err; lblLog.Text = Lang.T("Cannot write the file: ") + ex.Message;
+                Notify(Lang.T("Logging did not start: cannot write ") + Path.GetFileName(tbLogFile.Text) + " (" + ex.Message + ")", Lv.Error);
             }
         }
 
@@ -192,9 +192,9 @@ namespace ModbusScanner
             if (logWriter == null) return;
             try { logWriter.Close(); } catch { }
             logWriter = null; logTags = null;
-            if (btnLog != null) btnLog.Text = "●  Pornește logarea";
-            if (lblLog != null) { lblLog.ForeColor = Ui.Muted; lblLog.Text = "Oprit. " + logRows + " rânduri scrise."; }
-            Notify("Logarea s-a oprit: " + Ui.Count((int)logRows, "rând scris", "rânduri scrise") + ".", Lv.Info);
+            if (btnLog != null) btnLog.Text = Lang.T("●  Start logging");
+            if (lblLog != null) { lblLog.ForeColor = Ui.Muted; lblLog.Text = Lang.T("Stopped. ") + logRows + Lang.T(" rows written."); }
+            Notify(Lang.T("Logging stopped: ") + Ui.Count((int)logRows, Lang.T("row written"), Lang.T("rows written")) + ".", Lv.Info);
         }
 
         char Sep { get { return chkComma.Checked ? ';' : ','; } }
@@ -229,13 +229,13 @@ namespace ModbusScanner
                 logWriter.Flush();
                 logRows++;
                 lblLog.ForeColor = Ui.Ok;
-                lblLog.Text = "Loghează " + logTags.Length + " registre  •  " + logRows + " rânduri";
+                lblLog.Text = Lang.T("Logging ") + logTags.Length + Lang.T(" registers  •  ") + logRows + Lang.T(" rows");
             }
             catch (Exception ex)
             {
                 StopLogging();
-                lblLog.ForeColor = Ui.Err; lblLog.Text = "Logarea s-a oprit: " + ex.Message;
-                Notify("Logarea s-a oprit din cauza unei erori: " + ex.Message, Lv.Error);
+                lblLog.ForeColor = Ui.Err; lblLog.Text = Lang.T("Logging stopped: ") + ex.Message;
+                Notify(Lang.T("Logging stopped because of an error: ") + ex.Message, Lv.Error);
             }
         }
 

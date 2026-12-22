@@ -11,7 +11,7 @@ namespace ModbusScanner
 {
     public enum SimKind { Fix, Rampa, Sinus, Aleator, Contor, Comuta }
 
-    // un registru simulat
+    // a simulated register
     public class SimPoint
     {
         public string Name = "";
@@ -25,15 +25,15 @@ namespace ModbusScanner
         public DateTime LastWrite;
         public string LastWriteText = "";
         public bool Written;
-        internal double Acc;            // contor / ultima valoare aleatoare
+        internal double Acc;            // counter / last random value
         internal double NextRandomAt;
-        internal DateTime ReadAt; internal bool ReadLit; internal volatile bool ReadNew;   // 1.18: citit acum de master
+        internal DateTime ReadAt; internal bool ReadLit; internal volatile bool ReadNew;   // 1.18: just read by the master
 
         public bool IsBit { get { return AreaInfo.IsBit(Area); } }
         public int Words { get { return IsBit ? 1 : Codec.Words(Type); } }
-        public SimPoint Clone() { return (SimPoint)MemberwiseClone(); }   // pentru Anulează / Refă în Slave
+        public SimPoint Clone() { return (SimPoint)MemberwiseClone(); }   // for Undo / Redo in Slave
 
-        // 1.17.1: un bit e doar Fix sau Aleator, între 0 și 1. Comută / Rampă etc. din liste mai vechi trec pe Aleator.
+        // 1.17.1: a bit is only Fixed or Random, between 0 and 1. Toggle / Ramp etc. from older lists become Random.
         public void FixBit()
         {
             if (!IsBit) { if (wasBit) { Max = 100; wasBit = false; } return; }
@@ -47,12 +47,12 @@ namespace ModbusScanner
         {
             switch (k)
             {
-                case SimKind.Rampa: return "Rampă";
-                case SimKind.Sinus: return "Sinus";
-                case SimKind.Aleator: return "Aleator";
-                case SimKind.Contor: return "Contor";
-                case SimKind.Comuta: return "Comută";
-                default: return "Fix";
+                case SimKind.Rampa: return Lang.T("Ramp");
+                case SimKind.Sinus: return Lang.T("Sine");
+                case SimKind.Aleator: return Lang.T("Random");
+                case SimKind.Contor: return Lang.T("Counter");
+                case SimKind.Comuta: return Lang.T("Toggle");
+                default: return Lang.T("Fixed");
             }
         }
 
@@ -87,7 +87,7 @@ namespace ModbusScanner
         bool slaveFilling;
         int slaveDropped;
 
-        // B11: aceeași ordine ca în Citire / scriere (Nume, Zonă, Adresă, Modicon, Tip, Ordine, Scală, Valoare…)
+        // B11: the same order as in Read / write (Name, Area, Address, Modicon, Type, Order, Scale, Value…)
         const int SP_NAME = 0, SP_AREA = 1, SP_ADDR = 2, SP_MOD = 3, SP_TYPE = 4, SP_ORDER = 5, SP_SCALE = 6, SP_SIM = 7, SP_VAL = 8, SP_MIN = 9, SP_MAX = 10, SP_PER = 11, SP_WR = 12;
 
         string SlavePointsPath { get { return FileWithSuffix("slave_registre", ".txt"); } }
@@ -104,19 +104,19 @@ namespace ModbusScanner
             t.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
             page.Controls.Add(t);
 
-            // ---- rând 1: conexiune ----
+            // ---- row 1: connection ----
             var r1 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
-            slaveConnRow = r1;   // urcă în bara de sus (AttachTabConnRows)
+            slaveConnRow = r1;   // moves up to the top bar (AttachTabConnRows)
             cbSMode = Ui.Combo(150);
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.Tcp, "Modbus TCP (server)"));
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.RtuOverTcp, "RTU over TCP (server)"));
             cbSMode.Items.Add(new Item<SlaveMode>(SlaveMode.Rtu, "Modbus RTU (COM)"));
             cbSMode.SelectedIndex = 0;
             cbSMode.SelectedIndexChanged += (s, e) => UpdateSlaveUi();
-            r1.Controls.Add(Lbl("Mod:")); r1.Controls.Add(cbSMode);
-            btnSFromMain = new Button { Text = "Din conexiunea principală", AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
+            r1.Controls.Add(Lbl(Lang.T("Mode:"))); r1.Controls.Add(cbSMode);
+            btnSFromMain = new Button { Text = Lang.T("From the main connection"), AutoSize = true, Margin = new Padding(3, 1, 8, 0) };
             btnSFromMain.Click += (s, e) => SlaveFromMain();
-            new ToolTip().SetToolTip(btnSFromMain, "Copiază setările conexiunii principale (bara Conexiune de pe Citire / scriere): portul COM, baud, paritatea (sau portul TCP, ca simulatorul să asculte unde se conectează bara).");
+            new ToolTip().SetToolTip(btnSFromMain, Lang.T("Copies the main connection's settings (the Connection bar in Read / write): COM port, baud rate, parity (or the TCP port, so the simulator listens where the bar connects)."));
             r1.Controls.Add(btnSFromMain);
 
             pSTcp = Flow();
@@ -128,94 +128,94 @@ namespace ModbusScanner
             cbSPort = new ComboBox { Width = 150, DropDownWidth = 330 };
             var bRef = new Button { Text = "⟳", Width = 28, Height = 25 };
             bRef.Click += (s, e) => LoadPortNamesAsync();
-            new ToolTip().SetToolTip(bRef, "Reîncarcă lista de porturi COM");
+            new ToolTip().SetToolTip(bRef, Lang.T("Reload the COM port list"));
             cbSBaud = new ComboBox { Width = 80 };
             foreach (var b in new[] { "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200" }) cbSBaud.Items.Add(b);
             cbSBaud.Text = "19200";
             cbSParity = Ui.Combo(70);
-            cbSParity.Items.Add(new Item<Parity>(Parity.None, "N – fără")); cbSParity.Items.Add(new Item<Parity>(Parity.Even, "E – pară")); cbSParity.Items.Add(new Item<Parity>(Parity.Odd, "O – impară"));
+            cbSParity.Items.Add(new Item<Parity>(Parity.None, Lang.T("N – none"))); cbSParity.Items.Add(new Item<Parity>(Parity.Even, Lang.T("E – even"))); cbSParity.Items.Add(new Item<Parity>(Parity.Odd, Lang.T("O – odd")));
             cbSParity.DropDownWidth = 110; cbSParity.SelectedIndex = 1;
             cbSData = Ui.Combo(42); cbSData.Items.Add("8"); cbSData.Items.Add("7"); cbSData.SelectedIndex = 0;
             cbSStop = Ui.Combo(42); cbSStop.Items.Add("1"); cbSStop.Items.Add("2"); cbSStop.SelectedIndex = 0;
             pSSerial.Controls.Add(Lbl("Port:")); pSSerial.Controls.Add(cbSPort); pSSerial.Controls.Add(bRef);
-            pSSerial.Controls.Add(Lbl("Baud:")); pSSerial.Controls.Add(cbSBaud); pSSerial.Controls.Add(Lbl("Paritate:")); pSSerial.Controls.Add(cbSParity);
-            pSSerial.Controls.Add(Lbl("Date:")); pSSerial.Controls.Add(cbSData); pSSerial.Controls.Add(Lbl("Stop:")); pSSerial.Controls.Add(cbSStop);
+            pSSerial.Controls.Add(Lbl("Baud:")); pSSerial.Controls.Add(cbSBaud); pSSerial.Controls.Add(Lbl(Lang.T("Parity:"))); pSSerial.Controls.Add(cbSParity);
+            pSSerial.Controls.Add(Lbl(Lang.T("Data:"))); pSSerial.Controls.Add(cbSData); pSSerial.Controls.Add(Lbl("Stop:")); pSSerial.Controls.Add(cbSStop);
             r1.Controls.Add(pSSerial);
             FillPorts(cbSPort);
 
             tbSUnits = new TextBox { Width = 150, Text = "1" };
-            r1.Controls.Add(Lbl("ID-uri slave:")); r1.Controls.Add(tbSUnits);
-            btnSStart = new Button { Text = "▶ Pornește slave", AutoSize = true, Margin = new Padding(12, 1, 3, 0) };
+            r1.Controls.Add(Lbl(Lang.T("Slave IDs:"))); r1.Controls.Add(tbSUnits);
+            btnSStart = new Button { Text = Lang.T("▶ Start slave"), AutoSize = true, Margin = new Padding(12, 1, 3, 0) };
             btnSStart.Click += (s, e) => { if (slave != null) StopSlave(); else StartSlave(); };
             r1.Controls.Add(btnSStart);
-            lblSStatus = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0), Text = "Oprit" };
+            lblSStatus = new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0), Text = Lang.T("Stopped") };
             r1.Controls.Add(lblSStatus);
             var tip = new ToolTip();
-            tip.SetToolTip(tbSUnits, "La ce ID-uri răspunde: 1   sau   1,2,5-7   sau   * (orice ID).\nToate ID-urile văd aceleași registre.");
-            tip.SetToolTip(nSTcpPort, "Portul pe care ascultă. Masterul (SCADA, HMI, alt PC) se conectează la IP-ul acestui PC pe portul ăsta.\nLa prima pornire Windows poate cere permisiune în firewall.");
+            tip.SetToolTip(tbSUnits, Lang.T("Which IDs it answers: 1   or   1,2,5-7   or   * (any ID).\nAll IDs see the same registers."));
+            tip.SetToolTip(nSTcpPort, Lang.T("The port it listens on. The master (SCADA, HMI, another PC) connects to this PC's IP on this port.\nOn the first start Windows may ask for a firewall permission."));
             t.Controls.Add(r1, 0, 0);
 
-            // ---- rând 2: comportament / defecte ----
+            // ---- row 2: behaviour / faults ----
             var r2 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 2, 0, 2) };
-            chkSStrict = new CheckBox { Text = "Excepție 02 la adrese care nu sunt în tabel", AutoSize = true, Margin = new Padding(6, 6, 14, 0) };
+            chkSStrict = new CheckBox { Text = Lang.T("Exception 02 for addresses not in the table"), AutoSize = true, Margin = new Padding(6, 6, 14, 0) };
             chkSStrict.CheckedChanged += (s, e) => ApplySlaveOptions();
             nSMaxRegs = new NumericUpDown { Minimum = 1, Maximum = 125, Value = 125, Width = 55 };
             nSMaxRegs.ValueChanged += (s, e) => ApplySlaveOptions();
             nSDelay = new NumericUpDown { Minimum = 0, Maximum = 30000, Value = 0, Increment = 10, Width = 65 };
             nSDelay.ValueChanged += (s, e) => ApplySlaveOptions();
-            chkSSilent = new CheckBox { Text = "Nu răspunde (timeout)", AutoSize = true, Margin = new Padding(14, 6, 10, 0) };
+            chkSSilent = new CheckBox { Text = Lang.T("Do not respond (timeout)"), AutoSize = true, Margin = new Padding(14, 6, 10, 0) };
             chkSSilent.CheckedChanged += (s, e) => ApplySlaveOptions();
             cbSForceEx = Ui.Combo(170);
-            cbSForceEx.Items.Add(new Item<byte>(0, "răspuns normal"));
-            cbSForceEx.Items.Add(new Item<byte>(1, "excepție 01 – funcție ilegală"));
-            cbSForceEx.Items.Add(new Item<byte>(2, "excepție 02 – adresă ilegală"));
-            cbSForceEx.Items.Add(new Item<byte>(3, "excepție 03 – valoare ilegală"));
-            cbSForceEx.Items.Add(new Item<byte>(4, "excepție 04 – eroare dispozitiv"));
-            cbSForceEx.Items.Add(new Item<byte>(6, "excepție 06 – ocupat"));
+            cbSForceEx.Items.Add(new Item<byte>(0, Lang.T("normal response")));
+            cbSForceEx.Items.Add(new Item<byte>(1, Lang.T("exception 01 – illegal function")));
+            cbSForceEx.Items.Add(new Item<byte>(2, Lang.T("exception 02 – illegal address")));
+            cbSForceEx.Items.Add(new Item<byte>(3, Lang.T("exception 03 – illegal value")));
+            cbSForceEx.Items.Add(new Item<byte>(4, Lang.T("exception 04 – device failure")));
+            cbSForceEx.Items.Add(new Item<byte>(6, Lang.T("exception 06 – busy")));
             cbSForceEx.DropDownWidth = 210; cbSForceEx.SelectedIndex = 0;
             cbSForceEx.SelectedIndexChanged += (s, e) => ApplySlaveOptions();
             r2.Controls.Add(chkSStrict);
-            r2.Controls.Add(Lbl("Max registre/cerere:")); r2.Controls.Add(nSMaxRegs);
-            r2.Controls.Add(Lbl("Întârziere răspuns ms:")); r2.Controls.Add(nSDelay);
+            r2.Controls.Add(Lbl(Lang.T("Max registers/request:"))); r2.Controls.Add(nSMaxRegs);
+            r2.Controls.Add(Lbl(Lang.T("Response delay ms:"))); r2.Controls.Add(nSDelay);
             r2.Controls.Add(chkSSilent);
-            r2.Controls.Add(Lbl("Răspunde cu:")); r2.Controls.Add(cbSForceEx);
-            tip.SetToolTip(chkSStrict, "Bifat: ca un echipament real, citirea unei adrese care nu e în tabel dă excepție 02.\nDebifat: orice adresă răspunde (cu 0 dacă nu e în tabel).");
-            tip.SetToolTip(nSMaxRegs, "Mai mulți registri într-o cerere = excepție 03 (unele echipamente acceptă doar 32 sau 64).");
-            tip.SetToolTip(chkSSilent, "Primește cererile, dar nu răspunde: masterul vede timeout. Bun de testat alarmele de comunicație.");
+            r2.Controls.Add(Lbl(Lang.T("Respond with:"))); r2.Controls.Add(cbSForceEx);
+            tip.SetToolTip(chkSStrict, Lang.T("Checked: like a real device, reading an address that is not in the table returns exception 02.\nUnchecked: any address responds (with 0 if it is not in the table)."));
+            tip.SetToolTip(nSMaxRegs, Lang.T("More registers in one request = exception 03 (some devices accept only 32 or 64)."));
+            tip.SetToolTip(chkSSilent, Lang.T("Receives the requests but does not respond: the master sees a timeout. Good for testing communication alarms."));
             t.Controls.Add(r2, 0, 1);
 
-            // ---- rând 3: registre ----
+            // ---- row 3: registers ----
             var r3 = new WrapFlow { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 4, 0, 2) };
-            var bAdd = new Button { Text = "+ Adaugă…", AutoSize = true };
+            var bAdd = new Button { Text = Lang.T("+ Add…"), AutoSize = true };
             bAdd.Click += (s, e) => SlaveAdd();
-            var bFromRead = new Button { Text = "Din Citire / scriere", AutoSize = true };
-            bFromRead.Click += (s, e) => { List<Tag> l; lock (tagsLock) l = new List<Tag>(tags); SlaveLoadTags(l, "lista din Citire / scriere"); };
-            var bTpl = new Button { Text = "Din șablon ▾", AutoSize = true };
+            var bFromRead = new Button { Text = Lang.T("From Read / write"), AutoSize = true };
+            bFromRead.Click += (s, e) => { List<Tag> l; lock (tagsLock) l = new List<Tag>(tags); SlaveLoadTags(l, Lang.T("the list in Read / write")); };
+            var bTpl = new Button { Text = Lang.T("From template ▾"), AutoSize = true };
             bTpl.Click += (s, e) => SlaveTemplateMenu(bTpl);
-            var bDel = new Button { Text = "Șterge", AutoSize = true };
+            var bDel = new Button { Text = Lang.T("Delete"), AutoSize = true };
             bDel.Click += (s, e) => SlaveDeleteSelected();
-            var bClear = new Button { Text = "Golește tabelul", AutoSize = true };
+            var bClear = new Button { Text = Lang.T("Clear table"), AutoSize = true };
             bClear.Click += (s, e) =>
             {
                 int n; lock (simLock) n = simPoints.Count;
                 if (n == 0) return;
-                PushSlaveUndo();   // B11: se poate anula, ca în Citire / scriere – nu mai cere confirmare
+                PushSlaveUndo();   // B11: can be undone, as in Read / write – no longer asks for confirmation
                 lock (simLock) simPoints.Clear();
                 RebuildSlaveMap(); FillSlaveGrid();
-                Notify("Slave: tabelul golit (" + Ui.Count(n, "registru", "registre") + ")  ·  Ctrl+Z = anulează");
+                Notify(Lang.T("Slave: table cleared (") + Ui.Count(n, Lang.T("register"), Lang.T("registers")) + Lang.T(")  ·  Ctrl+Z = undo"));
             };
             r3.Controls.AddRange(new Control[] { bAdd, bFromRead, bTpl, bDel, bClear });
-            // B11: filtru, ca în Citire / scriere
+            // B11: filter, as in Read / write
             var lS = Lbl("🔍"); lS.Margin = new Padding(12, 7, 0, 0);
             tbSFilter = new TextBox { Width = 160, Margin = new Padding(3, 4, 0, 3) };
             tbSFilter.TextChanged += (s, e) => ApplySlaveFilter();
             tbSFilter.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) { tbSFilter.Text = ""; e.Handled = e.SuppressKeyPress = true; } };
-            new ToolTip().SetToolTip(tbSFilter, "Arată doar registrele care conțin textul (nume, adresă, Modicon, tip, simulare). Esc golește.");
+            new ToolTip().SetToolTip(tbSFilter, Lang.T("Show only the registers that contain the text (name, address, Modicon, type, simulation). Esc clears."));
             r3.Controls.Add(lS); r3.Controls.Add(tbSFilter);
             r3.Controls.Add(new Label
             {
                 AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(12, 7, 0, 0),
-                Text = "Simulare: Fix = valoarea scrisă de tine sau de master · Rampă / Sinus între Min și Max, într-o Perioadă · Aleator · Contor: de la Min, +Max la fiecare Perioadă · Comută: Min ↔ Max. Biții: doar Fix sau Aleator (0 / 1)"
+                Text = Lang.T("Simulation: Fixed = the value written by you or by the master · Ramp / Sine between Min and Max, over a Period · Random · Counter: from Min, +Max every Period · Toggle: Min ↔ Max. Bits: only Fixed or Random (0 / 1)")
             });
             t.Controls.Add(r3, 0, 2);
 
@@ -225,29 +225,29 @@ namespace ModbusScanner
                 RowHeadersWidth = 24, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect, EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2
             };
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Nume", Width = 180, MinimumWidth = 180, FillWeight = 45, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            var cArea = new DataGridViewComboBoxColumn { HeaderText = "Zonă", Width = 92, FlatStyle = FlatStyle.Flat };
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Lang.T("Name"), Width = 180, MinimumWidth = 180, FillWeight = 45, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            var cArea = new DataGridViewComboBoxColumn { HeaderText = Lang.T("Area"), Width = 92, FlatStyle = FlatStyle.Flat };
             foreach (var a in AreaInfo.All) cArea.Items.Add(AreaInfo.Short(a));
             gridSlave.Columns.Add(cArea);
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Adresă", Width = 62 });
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Modicon", Width = 70, ToolTipText = "Adresa în notația clasică (40001 = HR 0). Se poate edita, ca în Citire / scriere." });
-            var cType = new DataGridViewComboBoxColumn { HeaderText = "Tip", Width = 86, FlatStyle = FlatStyle.Flat };
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Lang.T("Address"), Width = 62 });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Modicon", Width = 70, ToolTipText = Lang.T("The address in classic notation (40001 = HR 0). Editable, as in Read / write.") });
+            var cType = new DataGridViewComboBoxColumn { HeaderText = Lang.T("Type"), Width = 86, FlatStyle = FlatStyle.Flat };
             cType.Items.Add("BOOL");
             foreach (var x in Codec.RegisterTypes) cType.Items.Add(Codec.Name(x));
             gridSlave.Columns.Add(cType);
-            var cOrd = new DataGridViewComboBoxColumn { HeaderText = "Ordine", Width = 74, FlatStyle = FlatStyle.Flat };
+            var cOrd = new DataGridViewComboBoxColumn { HeaderText = Lang.T("Order"), Width = 74, FlatStyle = FlatStyle.Flat };
             cOrd.Items.Add("—"); cOrd.Items.Add("AB"); cOrd.Items.Add("BA");
             foreach (WordOrder o in Enum.GetValues(typeof(WordOrder))) { cOrd.Items.Add(o.ToString()); cOrd.Items.Add(Codec.OrderLabel(DataType.Float64, o)); }
             gridSlave.Columns.Add(cOrd);
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scală", Width = 50 });
-            var cSim = new DataGridViewComboBoxColumn { HeaderText = "Simulare", Width = 84, FlatStyle = FlatStyle.Flat };
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Lang.T("Scale"), Width = 50 });
+            var cSim = new DataGridViewComboBoxColumn { HeaderText = Lang.T("Simulation"), Width = 84, FlatStyle = FlatStyle.Flat };
             foreach (SimKind k in Enum.GetValues(typeof(SimKind))) cSim.Items.Add(SimPoint.SimText(k));
             gridSlave.Columns.Add(cSim);
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valoare", Width = 110 });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Lang.T("Value"), Width = 110 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Min", Width = 64 });
             gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Max", Width = 64 });
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Perioadă s", Width = 88 });
-            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Scris de master", Width = 170, MinimumWidth = 170, FillWeight = 55, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Lang.T("Period s"), Width = 88 });
+            gridSlave.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Lang.T("Written by master"), Width = 170, MinimumWidth = 170, FillWeight = 55, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true });
             gridSlave.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.Font = new Font("Consolas", 10.5f, FontStyle.Bold);
             gridSlave.Columns[SP_VAL].DefaultCellStyle.ForeColor = Ui.Accent;
@@ -276,7 +276,7 @@ namespace ModbusScanner
                     gridSlave.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
             gridSlave.CellValueChanged += (s, e) => { if (!slaveFilling && e.RowIndex >= 0) SlaveCellChanged(e.RowIndex, e.ColumnIndex); };
-            // mai multe rânduri selectate: schimbarea din Zonă/Tip/Ordine/Scală/Simulare/Min/Max/Perioadă merge pe toate
+            // several rows selected: a change in Area/Type/Order/Scale/Simulation/Min/Max/Period applies to all
             gridSlave.CellBeginEdit += (s, e) =>
             {
                 var pm = slavePending; slavePending = null; slaveMulti = null;
@@ -290,18 +290,18 @@ namespace ModbusScanner
             BuildSlaveMenu();
             t.Controls.Add(gridSlave, 0, 3);
 
-            // ---- jurnal ----
+            // ---- log ----
             var logPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0, 4, 0, 0) };
             logPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             logPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var lb = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-            chkSLog = new CheckBox { Text = "Jurnal cereri / răspunsuri", AutoSize = true, Checked = true, Margin = new Padding(3, 6, 10, 0) };
-            chkSDecode = new CheckBox { Text = "Decodează", AutoSize = true, Checked = true, Margin = new Padding(3, 6, 10, 0) };
-            var bLogClear = new Button { Text = "Golește", AutoSize = true };
+            chkSLog = new CheckBox { Text = Lang.T("Request / response log"), AutoSize = true, Checked = true, Margin = new Padding(3, 6, 10, 0) };
+            chkSDecode = new CheckBox { Text = Lang.T("Decode"), AutoSize = true, Checked = true, Margin = new Padding(3, 6, 10, 0) };
+            var bLogClear = new Button { Text = Lang.T("Clear"), AutoSize = true };
             bLogClear.Click += (s, e) => tbSLog.Clear();
             var bLogParse = new Button { Text = "→ Parser", AutoSize = true };
             bLogParse.Click += (s, e) => SendToParser(tbSLog.SelectionLength > 0 ? tbSLog.SelectedText : tbSLog.Text);
-            var bStatReset = new Button { Text = "Reset statistici", AutoSize = true };
+            var bStatReset = new Button { Text = Lang.T("Reset statistics"), AutoSize = true };
             bStatReset.Click += (s, e) => { if (slave != null) slave.Stats.Reset(); UpdateSlaveStats(); };
             lblSStats = new Label { AutoSize = true, Margin = new Padding(14, 7, 0, 0), Font = new Font("Consolas", 9.5f) };
             lb.Controls.AddRange(new Control[] { chkSLog, chkSDecode, bLogClear, bLogParse, bStatReset, lblSStats });
@@ -321,22 +321,22 @@ namespace ModbusScanner
 
         Button btnSFromMain;
 
-        // A10: simulatorul pe aceleași setări ca bara Conexiune
+        // A10: the simulator with the same settings as the Connection bar
         void SlaveFromMain()
         {
-            if (slave != null) { lblSStatus.Text = "Oprește întâi simulatorul."; lblSStatus.ForeColor = Ui.Err; return; }
+            if (slave != null) { lblSStatus.Text = Lang.T("Stop the simulator first."); lblSStatus.ForeColor = Ui.Err; return; }
             var c = ConnType;
             Ui.Select(cbSMode, c == Conn.Rtu ? SlaveMode.Rtu : c == Conn.RtuOverTcp ? SlaveMode.RtuOverTcp : SlaveMode.Tcp);
             if (c == Conn.Rtu)
             {
                 cbSPort.Text = PortLabel(PortName(cbPort.Text)); cbSBaud.Text = cbBaud.Text;
                 Ui.Select(cbSParity, Ui.Get<Parity>(cbParity)); cbSData.SelectedIndex = cbData.SelectedIndex; cbSStop.SelectedIndex = cbStop.SelectedIndex;
-                lblSStatus.Text = "Setări copiate din Conexiune: " + PortName(cbPort.Text) + " " + cbBaud.Text + " " + cbData.Text + ConnSettings.ParityText(Ui.Get<Parity>(cbParity)) + cbStop.Text;
+                lblSStatus.Text = Lang.T("Settings copied from Connection: ") + PortName(cbPort.Text) + " " + cbBaud.Text + " " + cbData.Text + ConnSettings.ParityText(Ui.Get<Parity>(cbParity)) + cbStop.Text;
             }
             else
             {
                 nSTcpPort.Value = nTcpPort.Value;
-                lblSStatus.Text = "Setări copiate din Conexiune: ascultă pe portul " + nTcpPort.Value + " (bara de sus se conectează la 127.0.0.1:" + nTcpPort.Value + ")";
+                lblSStatus.Text = Lang.T("Settings copied from Connection: listening on port ") + nTcpPort.Value + Lang.T(" (the bar above connects to 127.0.0.1:") + nTcpPort.Value + ")";
             }
             lblSStatus.ForeColor = Ui.Muted;
             UpdateSlaveUi();
@@ -350,7 +350,7 @@ namespace ModbusScanner
             bool on = slave != null;
             cbSMode.Enabled = !on; pSTcp.Enabled = !on; pSSerial.Enabled = !on; tbSUnits.Enabled = !on;
             if (btnSFromMain != null) btnSFromMain.Enabled = !on;
-            btnSStart.Text = on ? "■ Oprește slave" : "▶ Pornește slave";
+            btnSStart.Text = on ? Lang.T("■ Stop slave") : Lang.T("▶ Start slave");
             UpdateSlaveStats();
         }
 
@@ -366,7 +366,7 @@ namespace ModbusScanner
 
         void StartSlave()
         {
-            if (Ui.Get<SlaveMode>(cbSMode) == SlaveMode.Rtu && !string.IsNullOrEmpty(cbSPort.Text) && !ReleaseMainPort(cbSPort.Text, "pornesc simulatorul pe el")) return;
+            if (Ui.Get<SlaveMode>(cbSMode) == SlaveMode.Rtu && !string.IsNullOrEmpty(cbSPort.Text) && !ReleaseMainPort(cbSPort.Text, Lang.T("start the simulator on it"))) return;
             var sl = new ModbusSlave(slaveMem);
             bool any; string err;
             if (!ModbusSlave.ParseUnits(tbSUnits.Text, sl.Units, out any, out err)) { MessageBox.Show(this, err, "Slave", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
@@ -381,31 +381,31 @@ namespace ModbusScanner
                 if (m2 == SlaveMode.Rtu)
                 {
                     int baud; if (!int.TryParse(cbSBaud.Text, out baud) || baud < 300) baud = 19200;
-                    if (PortName(cbSPort.Text).Length == 0) throw new InvalidOperationException("Alege portul COM din listă (⟳ reîncarcă lista).");
+                    if (PortName(cbSPort.Text).Length == 0) throw new InvalidOperationException(Lang.T("Choose the COM port from the list (⟳ reloads the list)."));
                     sl.StartSerial(PortName(cbSPort.Text), baud, Ui.Get<Parity>(cbSParity), cbSData.Text == "7" ? 7 : 8, cbSStop.Text == "2" ? StopBits.Two : StopBits.One);
-                    lblSStatus.Text = "Ascultă pe " + PortName(cbSPort.Text) + " " + baud + " " + ConnSettings.ParityText(Ui.Get<Parity>(cbSParity)) + ", ID " + tbSUnits.Text.Trim();
+                    lblSStatus.Text = Lang.T("Listening on ") + PortName(cbSPort.Text) + " " + baud + " " + ConnSettings.ParityText(Ui.Get<Parity>(cbSParity)) + ", ID " + tbSUnits.Text.Trim();
                 }
                 else
                 {
                     sl.StartTcp((int)nSTcpPort.Value, m2 == SlaveMode.RtuOverTcp);
-                    lblSStatus.Text = "Ascultă pe portul " + nSTcpPort.Value + " (" + LocalIps() + "), ID " + tbSUnits.Text.Trim();
+                    lblSStatus.Text = Lang.T("Listening on port ") + nSTcpPort.Value + " (" + LocalIps() + "), ID " + tbSUnits.Text.Trim();
                 }
             }
             catch (Exception ex)
             {
                 string msg = ex.Message;
-                if (ex is UnauthorizedAccessException) msg = "Portul " + PortName(cbSPort.Text) + " e folosit de alt program (sau de conexiunea Modbus / Terminalul din aplicație).";
+                if (ex is UnauthorizedAccessException) msg = Lang.T("Port ") + PortName(cbSPort.Text) + Lang.T(" is used by another application (or by the Modbus connection / Terminal in this one).");
                 else if (ex is System.Net.Sockets.SocketException && ((System.Net.Sockets.SocketException)ex).ErrorCode == 10048)
-                    msg = "Portul " + nSTcpPort.Value + " e deja folosit de alt program. Alege alt port (ex. 5020).";
-                lblSStatus.Text = "Eroare: " + msg; lblSStatus.ForeColor = Ui.Err;
-                Notify("Slave: nu pornește – " + msg, Lv.Error);
+                    msg = Lang.T("Port ") + nSTcpPort.Value + Lang.T(" is already used by another application. Choose another port (e.g. 5020).");
+                lblSStatus.Text = Lang.T("Error: ") + msg; lblSStatus.ForeColor = Ui.Err;
+                Notify(Lang.T("Slave: does not start – ") + msg, Lv.Error);
                 return;
             }
             slave = sl;
             ApplySlaveOptions();
             slaveCtx.Reset();
             lblSStatus.ForeColor = Ui.Ok;
-            Notify("Slave pornit: " + lblSStatus.Text);
+            Notify(Lang.T("Slave started: ") + lblSStatus.Text);
             UpdateSlaveUi();
         }
 
@@ -413,8 +413,8 @@ namespace ModbusScanner
         {
             var s = slave; slave = null;
             if (s != null) s.Stop();
-            if (s != null && !IsDisposed && !Disposing) Notify("Slave oprit.", Lv.Info);
-            lblSStatus.Text = "Oprit"; lblSStatus.ForeColor = Ui.Muted;
+            if (s != null && !IsDisposed && !Disposing) Notify(Lang.T("Slave stopped."), Lv.Info);
+            lblSStatus.Text = Lang.T("Stopped"); lblSStatus.ForeColor = Ui.Muted;
             UpdateSlaveUi();
         }
 
@@ -430,7 +430,7 @@ namespace ModbusScanner
             return l.Count > 0 ? string.Join(", ", l.ToArray()) : "127.0.0.1";
         }
 
-        // ---------- jurnal ----------
+        // ---------- log ----------
 
         void OnSlaveFrame(bool tx, string who, byte[] data, string note)
         {
@@ -471,7 +471,7 @@ namespace ModbusScanner
             }
             var sb = new StringBuilder();
             foreach (var l in lines) sb.Append(l).Append("\r\n");
-            if (slaveDropped > 0) { sb.Append("… " + slaveDropped + " linii sărite (prea mult trafic)\r\n"); slaveDropped = 0; }
+            if (slaveDropped > 0) { sb.Append("… " + slaveDropped + Lang.T(" lines skipped (too much traffic)\r\n")); slaveDropped = 0; }
             tbSLog.AppendLog(sb.ToString(), 400000, 200000);
         }
 
@@ -481,11 +481,11 @@ namespace ModbusScanner
             var s = slave;
             if (s == null) { lblSStats.Text = ""; return; }
             var st = s.Stats;
-            lblSStats.Text = "Cereri: " + st.Requests + "   Răspunsuri: " + st.Replies + "   Excepții: " + st.Exceptions +
-                "   Fără răspuns: " + st.Ignored + "   CRC greșit: " + st.CrcErrors + (s.Mode != SlaveMode.Rtu ? "   Mastere conectate: " + s.ClientCount : "");
+            lblSStats.Text = Lang.T("Requests: ") + st.Requests + Lang.T("   Responses: ") + st.Replies + Lang.T("   Exceptions: ") + st.Exceptions +
+                Lang.T("   No response: ") + st.Ignored + Lang.T("   Bad CRC: ") + st.CrcErrors + (s.Mode != SlaveMode.Rtu ? Lang.T("   Masters connected: ") + s.ClientCount : "");
         }
 
-        // ---------- simulare ----------
+        // ---------- simulation ----------
 
         void SlaveTick()
         {
@@ -526,7 +526,7 @@ namespace ModbusScanner
             if (slavePage != null && tabs.SelectedTab == slavePage) RefreshSlaveValues();
         }
 
-        // scrie o valoare inginerească în memoria slave-ului, cu tipul, ordinea și scala punctului
+        // writes an engineering value to the slave memory, with the point's type, order and scale
         void WritePoint(SimPoint p, double val)
         {
             if (p.IsBit) { slaveMem.SetBit(p.Area, p.Address, val != 0); return; }
@@ -571,7 +571,7 @@ namespace ModbusScanner
             return Codec.Decode(w, 0, p.Type, p.Order, p.Scale, out text);
         }
 
-        // apelat din firul slave-ului când masterul scrie
+        // called from the slave thread when the master writes
         void OnSlaveWritten(Area area, int addr, int count)
         {
             var now = DateTime.Now;
@@ -581,7 +581,7 @@ namespace ModbusScanner
                     if (p.Area != area) continue;
                     if (p.Address + p.Words - 1 < addr || p.Address > addr + count - 1) continue;
                     p.Written = true; p.LastWrite = now;
-                    if (p.Sim != SimKind.Fix) p.Sim = SimKind.Fix;   // altfel simularea ar suprascrie imediat valoarea scrisă
+                    if (p.Sim != SimKind.Fix) p.Sim = SimKind.Fix;   // otherwise the simulation would overwrite the written value at once
                 }
             try { BeginInvoke((Action)(() => { SlaveAfterMasterWrite(); })); } catch { }
         }
@@ -734,7 +734,7 @@ namespace ModbusScanner
             if (col == SP_ORDER || col == SP_SCALE || col == SP_TYPE) { if (p.Sim == SimKind.Fix) WritePoint(p, p.Value); }
         }
 
-        // ---------- surse de registre ----------
+        // ---------- sources of registers ----------
 
         static SimPoint FromTag(Tag g)
         {
@@ -748,15 +748,15 @@ namespace ModbusScanner
 
         void SlaveLoadTags(List<Tag> list, string source)
         {
-            if (list.Count == 0) { MessageBox.Show(this, "Lista e goală.", "Slave"); return; }
+            if (list.Count == 0) { MessageBox.Show(this, Lang.T("The list is empty."), "Slave"); return; }
             bool replace = true;
             if (simPoints.Count > 0)
             {
                 int n; lock (simLock) n = simPoints.Count;
-                int r = Ui.Ask(this, "Slave – registre noi",
-                    "În simulator ai deja " + Ui.Count(n, "registru", "registre") + ".\nCe fac cu " + (list.Count == 1 ? "registrul" : "cele " + Ui.Count(list.Count, "registru", "registre")) + " din " + source + "?",
-                    "„Înlocuiește” șterge registrele simulate acum (Ctrl+Z le aduce înapoi). „Adaugă” le păstrează și le pune pe cele noi după ele.",
-                    1, "Înlocuiește", "Adaugă", "Anulează");
+                int r = Ui.Ask(this, Lang.T("Slave – new registers"),
+                    Lang.T("The simulator already has ") + Ui.Count(n, Lang.T("register"), Lang.T("registers")) + Lang.T(".\nWhat to do with ") + (list.Count == 1 ? Lang.T("the register") : Lang.T("the ") + Ui.Count(list.Count, Lang.T("register"), Lang.T("registers"))) + Lang.T(" from ##2") + source + "?",
+                    Lang.T("“Replace” deletes the registers simulated now (Ctrl+Z brings them back). “Add” keeps them and puts the new ones after them."),
+                    1, Lang.T("Replace"), Lang.T("Add"), Lang.T("Cancel"));
                 if (r != 0 && r != 1) return;
                 replace = r == 0;
             }
@@ -793,24 +793,24 @@ namespace ModbusScanner
         {
             var m = new ContextMenuStrip();
             var names = TemplateNames();
-            if (names.Count == 0) m.Items.Add(new ToolStripMenuItem("(niciun șablon salvat)") { Enabled = false });
+            if (names.Count == 0) m.Items.Add(new ToolStripMenuItem(Lang.T("(no template saved)")) { Enabled = false });
             foreach (var n in names)
             {
                 string name = n;
                 m.Items.Add(name, null, (s, e) =>
                 {
-                    try { SlaveLoadTags(TagIO.Load(TemplatePath(name)), "șablonul „" + name + "”"); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    try { SlaveLoadTags(TagIO.Load(TemplatePath(name)), Lang.T("template “") + name + "”"); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, Lang.T("Open error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 });
             }
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Din alt fișier…", null, (s, e) =>
+            m.Items.Add(Lang.T("From another file…"), null, (s, e) =>
             {
-                using (var dlg = new OpenFileDialog { Filter = "Listă de registre (*.mbl)|*.mbl|Toate fișierele|*.*" })
+                using (var dlg = new OpenFileDialog { Filter = Lang.T("Register list (*.mbl)|*.mbl|All files|*.*") })
                 {
                     if (dlg.ShowDialog(this) != DialogResult.OK) return;
                     try { SlaveLoadTags(TagIO.Load(dlg.FileName), Path.GetFileName(dlg.FileName)); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eroare la deschidere", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, Lang.T("Open error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }
             });
             m.Closed += (s, e) => BeginInvoke((Action)(() => m.Dispose()));
@@ -831,40 +831,40 @@ namespace ModbusScanner
             PushSlaveUndo();
             lock (simLock) foreach (var p in sel) simPoints.Remove(p);
             RebuildSlaveMap(); FillSlaveGrid();
-            Notify("Slave: " + Ui.Count(sel.Count, "registru șters", "registre șterse") + "  (Ctrl+Z = anulează)");
+            Notify("Slave: " + Ui.Count(sel.Count, Lang.T("register deleted"), Lang.T("registers deleted")) + Lang.T("  (Ctrl+Z = undo)"));
         }
 
         void BuildSlaveMenu()
         {
             var m = new ContextMenuStrip();
-            var sim = new ToolStripMenuItem("Simulare");
+            var sim = new ToolStripMenuItem(Lang.T("Simulation"));
             foreach (SimKind k in Enum.GetValues(typeof(SimKind)))
             {
                 var kk = k;
                 sim.DropDownItems.Add(SimPoint.SimText(k), null, (s, e) => { PushSlaveUndo(); foreach (var p in SelectedSim()) { p.Sim = kk; p.FixBit(); } FillSlaveGrid(); });
             }
-            // doar biți selectați: Fix și Aleator
+            // only bits selected: Fixed and Random
             sim.DropDownOpening += (s, e) =>
             {
                 var l = SelectedSim(); bool bits = l.Count > 0; foreach (var p in l) if (!p.IsBit) bits = false;
                 for (int i = 0; i < sim.DropDownItems.Count; i++) sim.DropDownItems[i].Visible = !bits || i == (int)SimKind.Fix || i == (int)SimKind.Aleator;
             };
             m.Items.Add(sim);
-            m.Items.Add("Valoare…", null, (s, e) =>
+            m.Items.Add(Lang.T("Value…"), null, (s, e) =>
             {
                 var sel = SelectedSim(); if (sel.Count == 0) return;
-                var v = Ui.Prompt(this, "Slave", "Valoare pentru " + sel.Count + " registre (trec pe Fix):", Codec.Fmt(sel[0].Value),
-                    x => { double dd; return Codec.TryParseNumber(x, out dd) ? null : "Valoare: un număr (ex. 230.5 sau -12)."; });
+                var v = Ui.Prompt(this, "Slave", Lang.T("Value for ") + sel.Count + Lang.T(" registers (they switch to Fixed):"), Codec.Fmt(sel[0].Value),
+                    x => { double dd; return Codec.TryParseNumber(x, out dd) ? null : Lang.T("Value: a number (e.g. 230.5 or -12)."); });
                 double d; if (v == null || !Codec.TryParseNumber(v, out d)) return;
                 PushSlaveUndo();
                 foreach (var p in sel) { p.Sim = SimKind.Fix; p.Value = d; WritePoint(p, d); }
                 FillSlaveGrid();
             });
-            m.Items.Add("Min / Max / Perioadă…", null, (s, e) =>
+            m.Items.Add(Lang.T("Min / Max / Period…"), null, (s, e) =>
             {
                 var sel = SelectedSim(); if (sel.Count == 0) return;
-                var v = Ui.Prompt(this, "Slave", "Min; Max; Perioadă (s) pentru " + sel.Count + " registre, ex. 0; 100; 60", Codec.Fmt(sel[0].Min) + "; " + Codec.Fmt(sel[0].Max) + "; " + Codec.Fmt(sel[0].Period),
-                    x => { var pp = x.Split(';'); double dd; foreach (var q in pp) if (q.Trim().Length > 0 && !Codec.TryParseNumber(q, out dd)) return "Scrie trei numere separate cu „;”: Min; Max; Perioadă în secunde (ex. 0; 100; 60)."; return null; });
+                var v = Ui.Prompt(this, "Slave", Lang.T("Min; Max; Period (s) for ") + sel.Count + Lang.T(" registers, e.g. 0; 100; 60"), Codec.Fmt(sel[0].Min) + "; " + Codec.Fmt(sel[0].Max) + "; " + Codec.Fmt(sel[0].Period),
+                    x => { var pp = x.Split(';'); double dd; foreach (var q in pp) if (q.Trim().Length > 0 && !Codec.TryParseNumber(q, out dd)) return Lang.T("Enter three numbers separated by “;”: Min; Max; Period in seconds (e.g. 0; 100; 60)."); return null; });
                 if (v == null) return;
                 var parts = v.Split(';');
                 PushSlaveUndo();
@@ -877,9 +877,9 @@ namespace ModbusScanner
                 }
                 FillSlaveGrid();
             });
-            m.Items.Add("Șterge scrierile de la master", null, (s, e) => { foreach (var p in SelectedSim()) p.LastWriteText = ""; FillSlaveGrid(); });
+            m.Items.Add(Lang.T("Clear the master's writes"), null, (s, e) => { foreach (var p in SelectedSim()) p.LastWriteText = ""; FillSlaveGrid(); });
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Șterge rândurile", null, (s, e) => SlaveDeleteSelected());
+            m.Items.Add(Lang.T("Delete rows"), null, (s, e) => SlaveDeleteSelected());
             gridSlave.ContextMenuStrip = m;
             gridSlave.CellMouseDown += (s, e) =>
             {
@@ -895,7 +895,7 @@ namespace ModbusScanner
             };
         }
 
-        // ---------- salvare automată ----------
+        // ---------- automatic saving ----------
 
         void SaveSlavePoints()
         {

@@ -5,10 +5,10 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // A6 (1.17): harta căutării – un pătrățel pentru fiecare ID, 50 pe rând. Firul de căutare doar scrie starea în tablou.
+    // A6 (1.17): search map – a square for each ID, 50 per row. The search thread only writes the state in the array.
     class IdMap : Control
     {
-        public enum St : byte { None, Silent, Now, Bad, Found, FoundEx }   // neîncercat, fără răspuns, acum, răspuns stricat, găsit, găsit (excepție)
+        public enum St : byte { None, Silent, Now, Bad, Found, FoundEx }   // not tried, no response, current, damaged response, found, found (exception)
 
         const int Cols = 50, Rows = 5, Max = Cols * Rows, PopMs = 350;
         readonly St[] st = new St[Max + 1];
@@ -32,7 +32,7 @@ namespace ModbusScanner
 
         public void Clear() { Array.Clear(st, 0, st.Length); Array.Clear(info, 0, info.Length); now = 0; dirty = true; }
 
-        // la altă viteză / paritate: ce s-a găsit rămâne, restul se ia de la capăt
+        // at another speed / parity: what was found stays, the rest starts over
         public void NextPass() { for (int i = 0; i <= Max; i++) if (st[i] < St.Found) st[i] = St.None; now = 0; dirty = true; }
 
         public void Begin(int id) { now = id; dirty = true; }
@@ -40,14 +40,14 @@ namespace ModbusScanner
 
         public void Set(int id, St s, string text)
         {
-            if (id < 1 || id > Max || st[id] >= St.Found) return;   // un aparat găsit nu dispare la setarea următoare
+            if (id < 1 || id > Max || st[id] >= St.Found) return;   // a found device does not disappear at the next setting
             info[id] = text; at[id] = DateTime.Now; st[id] = s; dirty = true;
         }
 
         public St Get(int id) { return id < 1 || id > Max ? St.None : st[id]; }
         public int Current { get { return now; } }
 
-        // întoarce true cât mai e ceva de mișcat
+        // returns true while there is something to animate
         public bool Step(DateTime t, bool smooth)
         {
             pop = false;
@@ -72,7 +72,7 @@ namespace ModbusScanner
             if (id == tipId) return;
             tipId = id;
             Cursor = id > 0 && st[id] >= St.Found ? Cursors.Hand : Cursors.Default;
-            tip.SetToolTip(this, id < 0 ? "" : "ID " + id + (info[id] != null ? "  –  " + info[id] : st[id] == St.None ? "  –  neîncercat" : ""));
+            tip.SetToolTip(this, id < 0 ? "" : "ID " + id + (info[id] != null ? "  –  " + info[id] : st[id] == St.None ? Lang.T("  –  not tried") : ""));
         }
 
         protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); int id = Hit(e.Location); var h = Picked; if (id > 0 && st[id] >= St.Found && h != null) h(id); }
@@ -96,7 +96,7 @@ namespace ModbusScanner
             for (int r = 0; r < Rows; r++)
                 TextRenderer.DrawText(g, (r * Cols + 1).ToString(), Font, new Rectangle(0, Theme.S(2) + r * rh, LabelW - Theme.S(4), rh), Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             var t = DateTime.Now;
-            for (int pass = 0; pass < 2; pass++)   // cele găsite deasupra: la apariție sunt puțin mai mari
+            for (int pass = 0; pass < 2; pass++)   // found ones on top: they are slightly larger when they appear
                 for (int i = 1; i <= Max; i++)
                 {
                     bool f = st[i] >= St.Found;

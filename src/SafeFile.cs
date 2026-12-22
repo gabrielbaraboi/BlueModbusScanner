@@ -4,10 +4,10 @@ using System.Text;
 
 namespace ModbusScanner
 {
-    // Scriere sigură a fișierelor programului (setări, liste, șabloane, registrele simulate):
-    // întâi în <fișier>.tmp, scris până pe disc, apoi .tmp înlocuiește originalul.
-    // O cădere de tensiune în timpul scrierii lasă fie fișierul vechi, fie pe cel nou – niciodată unul gol sau pe jumătate.
-    // Pentru fișierele din folderul programului se păstrează și versiunea anterioară, în „Copii de rezervă”.
+    // Safe writing of the application's files (settings, lists, templates, simulated registers):
+    // first to <file>.tmp, flushed to disk, then .tmp replaces the original.
+    // A power failure during the write leaves either the old file or the new one – never an empty or half-written one.
+    // For files in the application's folder the previous version is kept too, in “Copii de rezervă” (backup copies).
     static class SafeFile
     {
         public const string BackupFolder = "Copii de rezervă";
@@ -32,7 +32,7 @@ namespace ModbusScanner
                 try { File.Replace(tmp, path, null, true); }
                 catch
                 {
-                    // File.Replace nu merge pe toate discurile (FAT, unele share-uri de rețea): varianta simplă
+                    // File.Replace does not work on all disks (FAT, some network shares): the simple way
                     File.Copy(tmp, path, true);
                     try { File.Delete(tmp); } catch { }
                 }
@@ -40,8 +40,8 @@ namespace ModbusScanner
             else File.Move(tmp, path);
         }
 
-        // copia de rezervă stă în %APPDATA%\BlueModbusScanner\Copii de rezervă\, cu aceeași structură de foldere;
-        // fișierele salvate de utilizator în altă parte (ex. pe Desktop) nu primesc copie
+        // the backup copy is in %APPDATA%\BlueModbusScanner\Copii de rezervă\, with the same folder structure;
+        // files saved by the user elsewhere (e.g. on the Desktop) get no copy
         public static string BackupPath(string path)
         {
             try
@@ -56,8 +56,8 @@ namespace ModbusScanner
             catch { return null; }
         }
 
-        // fișierul din care merită citit: originalul dacă e întreg; altfel .tmp rămas de la o scriere întreruptă,
-        // altfel copia de rezervă. null dacă nu există nimic.
+        // the file worth reading: the original if it is intact; otherwise the .tmp left by an interrupted write,
+        // otherwise the backup copy. null if there is nothing.
         public static string ResolveForRead(string path)
         {
             if (Usable(path)) return path;
@@ -67,7 +67,7 @@ namespace ModbusScanner
             return File.Exists(path) ? path : null;
         }
 
-        // un fișier tăiat de o cădere de tensiune are adesea mărimea corectă, dar e plin de zerouri
+        // a file cut by a power failure often has the right size but is full of zeros
         static bool Usable(string p)
         {
             try

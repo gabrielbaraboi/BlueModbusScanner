@@ -7,10 +7,10 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Bară de butoane care trece pe rândul următor când nu încape (FlowLayoutPanel cu WrapContents).
-    // Pe Windows, TableLayoutPanel îl măsoară uneori cu o lățime aproape 0: fiecare control ar sta pe rândul lui,
-    // iar rândul AutoSize rămâne mult prea înalt (spațiu gol mare deasupra / dedesubt, diferit de la un tab la altul).
-    // Aici înălțimea se calculează mereu pentru lățimea reală pe care o va avea bara.
+    // Button bar that wraps to the next line when it does not fit (FlowLayoutPanel with WrapContents).
+    // On Windows, TableLayoutPanel sometimes measures it with a width close to 0: each control would take its own line,
+    // and the AutoSize row stays much too tall (large empty space above / below, different from tab to tab).
+    // Here the height is always computed for the real width the bar will have.
     class WrapFlow : FlowLayoutPanel
     {
         int lastW = -1;
@@ -18,7 +18,7 @@ namespace ModbusScanner
 
         public WrapFlow() { AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; WrapContents = true; }
 
-        // lățimea celulei în care stă bara (fără marginile ei)
+        // width of the cell that holds the bar (without its margins)
         internal int AvailableWidth(Size proposed)
         {
             int w = 0;
@@ -47,8 +47,8 @@ namespace ModbusScanner
             return new Size(Math.Min(s.Width, w), s.Height);
         }
 
-        // lățimea s-a schimbat (fereastră mărită / micșorată): dacă bara are acum alt număr de rânduri,
-        // părinții își refac așezarea, ca rândul lor să aibă exact înălțimea barei
+        // the width changed (window enlarged / shrunk): if the bar now has another number of lines,
+        // the parents redo their layout, so their row has exactly the height of the bar
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
@@ -74,7 +74,7 @@ namespace ModbusScanner
 
     static class Ui
     {
-        // culorile de text: gândite pentru fundal alb, mai deschise la tema închisă
+        // text colours: meant for a white background, lighter on the dark theme
         public static Color Accent { get { return Theme.Fore(Theme.CyanText); } }
         public static Color Err { get { return Theme.Fore(Theme.BrandRed); } }
         public static Color Ok { get { return Theme.Fore(Theme.GreenText); } }
@@ -110,7 +110,7 @@ namespace ModbusScanner
             return c;
         }
 
-        // reface lista de ordini după tip (16 biți: AB / BA), păstrând alegerea dacă se poate
+        // rebuilds the order list by type (16 bits: AB / BA), keeping the choice if possible
         public static void FillOrders(ComboBox c, DataType t)
         {
             WordOrder cur = c.SelectedItem is Item<WordOrder> ? ((Item<WordOrder>)c.SelectedItem).Value : WordOrder.ABCD;
@@ -143,7 +143,7 @@ namespace ModbusScanner
             return ok && v >= 0 && v <= 65535;
         }
 
-        // notația clasică: 4x HR adresa 0 = 40001; peste 9999 → 6 cifre (410000)
+        // classic notation: 4x HR address 0 = 40001; above 9999 → 6 digits (410000)
         public static string Modicon(Area a, int addr)
         {
             int pre = a == Area.Coil ? 0 : a == Area.DiscreteInput ? 1 : a == Area.InputRegister ? 3 : 4;
@@ -151,7 +151,7 @@ namespace ModbusScanner
             return pre.ToString(CultureInfo.InvariantCulture) + (n <= 9999 ? n.ToString("D4", CultureInfo.InvariantCulture) : n.ToString("D5", CultureInfo.InvariantCulture));
         }
 
-        // „40001”, „400001”, „4x0001”, „4:1” → zonă + adresă 0-based
+        // “40001”, “400001”, “4x0001”, “4:1” → area + 0-based address
         public static bool TryParseModicon(string s, out Area area, out int addr)
         {
             area = Area.HoldingRegister; addr = 0;
@@ -184,7 +184,7 @@ namespace ModbusScanner
             return t;
         }
 
-        // Form.AutoSize cu panouri docate se comporta diferit pe Windows: calculam noi marimea ferestrei
+        // Form.AutoSize with docked panels behaves differently on Windows: the window size is computed here
         public static Action Fit(Form f, TableLayoutPanel t)
         {
             f.AutoSize = false;
@@ -207,16 +207,16 @@ namespace ModbusScanner
 
         public static Color Warn { get { return Theme.Fore(Color.FromArgb(196, 98, 0)); } }
 
-        // „1 registru”, „12 registre”, „40 de registre”, „101 registre”
+        // “1 register”, “12 registers”; Romanian adds “de” from 20 up (40 de registre, but 101 registre)
         public static string Count(int n, string one, string many)
         {
             if (n == 1) return "1 " + one;
             int r = n % 100;
-            return n + (n >= 20 && (r == 0 || r >= 20) ? " de " : " ") + many;
+            return n + (n >= 20 && (r == 0 || r >= 20) ? Lang.T(" ") : " ") + many;
         }
 
-        // Întrebare cu butoane care spun acțiunea („Înlocuiește / Adaugă / Anulează”), nu Da / Nu.
-        // Întoarce indicele butonului apăsat. Ultimul buton e „Anulează”: răspunde și la Esc și la închiderea ferestrei.
+        // Question with buttons that name the action (“Replace / Add / Cancel”), not Yes / No.
+        // Returns the index of the pressed button. The last button is “Cancel”: also answers Esc and closing the window.
         public static int Ask(IWin32Window owner, string title, string text, string note, int defaultButton, params string[] buttons)
         {
             using (var f = new AppForm())
@@ -249,8 +249,8 @@ namespace ModbusScanner
             }
         }
 
-        // C4: fereastra mică de tip „scrie o valoare”, aceeași peste tot. validate întoarce textul erorii sau null;
-        // cu o eroare fereastra rămâne deschisă și spune ce valoare e corectă. null = Anulează.
+        // C4: the small “enter a value” window, the same everywhere. validate returns the error text or null;
+        // on error the window stays open and tells which value is right. null = Cancel.
         public static string Prompt(IWin32Window owner, string title, string text, string value, Func<string, string> validate = null)
         {
             using (var f = new AppForm())
@@ -267,7 +267,7 @@ namespace ModbusScanner
                 var err = new Label { AutoSize = true, ForeColor = Err, MaximumSize = new Size(420, 0), Margin = new Padding(0, 4, 0, 0) };
                 t.Controls.Add(err);
                 var row = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 6, 0, 0) };
-                var no = new Button { Text = "Anulează", AutoSize = true, MinimumSize = new Size(80, 0), DialogResult = DialogResult.Cancel };
+                var no = new Button { Text = Lang.T("Cancel"), AutoSize = true, MinimumSize = new Size(80, 0), DialogResult = DialogResult.Cancel };
                 var ok = new Button { Text = "OK", AutoSize = true, MinimumSize = new Size(80, 0) };
                 row.Controls.Add(no); row.Controls.Add(ok);
                 t.Controls.Add(row);
@@ -287,38 +287,38 @@ namespace ModbusScanner
             }
         }
 
-        // ID-uri care nu se folosesc pentru citiri: 0 = broadcast pe RTU, 248…255 rezervate.
-        // Pe Modbus TCP direct, 0 și 255 înseamnă „aparatul de la acest IP” și sunt normale.
-        // Întoarce null dacă ID-ul e obișnuit; textul începe cu ⚠ (avertisment) sau ⓘ (doar informație).
+        // IDs not used for reading: 0 = broadcast on RTU, 248…255 reserved.
+        // On direct Modbus TCP, 0 and 255 mean “the device at this IP” and are normal.
+        // Returns null if the ID is an ordinary one; the text starts with ⚠ (warning) or ⓘ (information only).
         public static string SlaveIdNote(int id, Conn conn)
         {
             bool tcp = conn == Conn.Tcp;
             if (id == 0)
-                return tcp ? "ⓘ ID 0: aparatul TCP direct îl acceptă de obicei; printr-un gateway spre RS485 e broadcast (fără răspuns)."
-                           : "⚠ ID 0 = broadcast: aparatele execută scrierile, dar nu răspund la citiri.";
+                return tcp ? Lang.T("ⓘ ID 0: a device directly on TCP usually accepts it; through a gateway to RS485 it is broadcast (no response).")
+                           : Lang.T("⚠ ID 0 = broadcast: devices execute writes but do not answer reads.");
             if (id >= 248)
             {
                 if (tcp && id == 255) return null;
-                return tcp ? "⚠ ID 248…254 sunt rezervate: un gateway spre RS485 nu le trimite mai departe."
-                           : "⚠ ID 248…255 sunt rezervate în Modbus RTU: aparatele nu răspund la ele.";
+                return tcp ? Lang.T("⚠ IDs 248…254 are reserved: a gateway to RS485 does not forward them.")
+                           : Lang.T("⚠ IDs 248…255 are reserved in Modbus RTU: devices do not answer them.");
             }
             return null;
         }
     }
 
-    // Adresa se poate scrie în trei feluri, sincronizate între ele: 0-based, Modicon (40001) sau adresă de PLC (HD0).
+    // The address can be written in three ways, kept in sync: 0-based, Modicon (40001) or PLC address (HD0).
     class AddrSync
     {
         readonly ComboBox cArea, cModel;
         readonly TextBox tAddr, tModicon, tPlc;
         readonly Label lInfo;
         bool syncing;
-        public Action<PlcModel> PlcUsed;   // ex. pune ordinea implicită a PLC-ului (Xinje = CDAB)
+        public Action<PlcModel> PlcUsed;   // e.g. sets the PLC's default order (Xinje = CDAB)
 
         public AddrSync(ComboBox area, TextBox addr, TextBox modicon, ComboBox model, TextBox plc, Label info)
         {
             cArea = area; tAddr = addr; tModicon = modicon; cModel = model; tPlc = plc; lInfo = info;
-            cModel.Items.Add(new Item<int>(-1, "— fără PLC —"));
+            cModel.Items.Add(new Item<int>(-1, Lang.T("— no PLC —")));
             for (int i = 0; i < Plc.Models.Count; i++) cModel.Items.Add(new Item<int>(i, Plc.Models[i].Name));
             Ui.Select(cModel, Plc.Get(PlcIndex) != null ? PlcIndex : -1);
             if (cModel.SelectedIndex < 0) cModel.SelectedIndex = 0;
@@ -337,7 +337,7 @@ namespace ModbusScanner
             FromAddress();
         }
 
-        // modelul ales rămâne același în toată aplicația (și în coloana „Adresă PLC”)
+        // the chosen model is the same across the application (and in the “PLC address” column)
         public static int PlcIndex = -1;
 
         PlcModel Model { get { return Plc.Get(Ui.Get<int>(cModel)); } }
@@ -359,7 +359,7 @@ namespace ModbusScanner
                 if (!tPlc.Focused) tPlc.Text = Plc.Label(Model, a, addr);
                 Info("", false);
             }
-            else if (tAddr.Text.Trim().Length > 0) Info("Adresă invalidă (0…65535, sau hex 0x…).", true);
+            else if (tAddr.Text.Trim().Length > 0) Info(Lang.T("Invalid address (0…65535, or hex 0x…)."), true);
             syncing = false;
         }
 
@@ -368,7 +368,7 @@ namespace ModbusScanner
             var txt = tModicon.Text.Trim();
             if (txt.Length == 0) return;
             Area a; int addr;
-            if (!Ui.TryParseModicon(txt, out a, out addr)) { Info("Modicon: 5 sau 6 cifre, prima e zona – 40001 = HR 0, 30001 = IR 0, 00001 = coil 0, 10001 = DI 0.", true); return; }
+            if (!Ui.TryParseModicon(txt, out a, out addr)) { Info(Lang.T("Modicon: 5 or 6 digits, the first one is the area – 40001 = HR 0, 30001 = IR 0, 00001 = coil 0, 10001 = DI 0."), true); return; }
             if (!SelectArea(a)) return;
             syncing = true;
             tAddr.Text = addr.ToString(CultureInfo.InvariantCulture);
@@ -401,7 +401,7 @@ namespace ModbusScanner
             Ui.Select(cArea, a);
             bool ok = cArea.SelectedItem != null && Ui.Get<Area>(cArea) == a;
             syncing = false;
-            if (!ok) { Info(AreaInfo.Name(a) + " nu se poate folosi aici (doar citire).", true); return false; }
+            if (!ok) { Info(AreaInfo.Name(a) + Lang.T(" cannot be used here (read only)."), true); return false; }
             return true;
         }
 
@@ -416,7 +416,7 @@ namespace ModbusScanner
         }
     }
 
-    // ---------------- adaugare registre ----------------
+    // ---------------- adding registers ----------------
     class AddDialog : AppForm
     {
         NumericUpDown nSlave, nCount;
@@ -424,13 +424,13 @@ namespace ModbusScanner
         ComboBox cArea, cType, cOrder, cModel;
         Label lErr, lAddrInfo, lSlaveNote, lSum;
         public List<Tag> Result = new List<Tag>();
-        // avertisment lângă Slave ID (ID 0, 248…255); null = fără (ex. în simulator, unde orice ID e permis)
+        // warning next to Slave ID (ID 0, 248…255); null = none (e.g. in the simulator, where any ID is allowed)
         public Func<int, string> SlaveNote;
 
-        // address / count / scale: propuse de fereastra principală (după rândul selectat, ultimul număr folosit)
+        // address / count / scale: suggested by the main window (from the selected row, the last count used)
         public AddDialog(int slave, Area area, DataType type, WordOrder order, int address = 0, int count = 10, double scale = 1)
         {
-            Text = "Adaugă registre";
+            Text = Lang.T("Add registers");
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
@@ -448,28 +448,28 @@ namespace ModbusScanner
             tUnit = new TextBox { Width = 200 };
             tModicon = new TextBox { Width = 110 };
             var plcRow = AddrSync.PlcRow(out cModel, out tPlc);
-            lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // mărime fixă: fereastra nu sare când apare textul
+            lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // fixed size: the window does not jump when the text appears
             var slaveRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             lSlaveNote = new Label { AutoSize = false, Size = new Size(350, 34), ForeColor = Ui.Warn, Margin = new Padding(8, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft };
             slaveRow.Controls.Add(nSlave); slaveRow.Controls.Add(lSlaveNote);
             Ui.Row(t, "Slave ID:", slaveRow);
-            Ui.Row(t, "Zonă:", cArea);
-            Ui.Row(t, "Adresă start (0-based):", tAddr);
-            Ui.Row(t, "sau Modicon (40001…):", tModicon);
-            Ui.Row(t, "sau adresă PLC:", plcRow);
+            Ui.Row(t, Lang.T("Area:"), cArea);
+            Ui.Row(t, Lang.T("Start address (0-based):"), tAddr);
+            Ui.Row(t, Lang.T("or Modicon (40001…):"), tModicon);
+            Ui.Row(t, Lang.T("or PLC address:"), plcRow);
             t.Controls.Add(new Label { AutoSize = true }); t.Controls.Add(lAddrInfo);
-            Ui.Row(t, "Câte elemente:", nCount);
-            Ui.Row(t, "Tip de date:", cType);
-            Ui.Row(t, "Ordine octeți:", cOrder);
+            Ui.Row(t, Lang.T("Number of items:"), nCount);
+            Ui.Row(t, Lang.T("Data type:"), cType);
+            Ui.Row(t, Lang.T("Byte order:"), cOrder);
             var scaleRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             scaleRow.Controls.Add(tScale);
             tScale.Width = 150;
-            scaleRow.Controls.Add(new Label { Text = "0.1, /10 sau domeniu: 0…27648 → 0…10", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 4, 0, 0) });
-            Ui.Row(t, "Scală:", scaleRow);
-            Ui.Row(t, "Unitate / stări (opțional):", tUnit);
-            Ui.Row(t, "Nume (opțional):", tName);
+            scaleRow.Controls.Add(new Label { Text = Lang.T("0.1, /10 or range: 0…27648 → 0…10"), AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 4, 0, 0) });
+            Ui.Row(t, Lang.T("Scale:"), scaleRow);
+            Ui.Row(t, Lang.T("Unit / states (optional):"), tUnit);
+            Ui.Row(t, Lang.T("Name (optional):"), tName);
             var hint = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 6, 0, 0),
-                Text = "Adresa se scrie oricum vrei: 0-based (zecimal sau 0x…), Modicon din manual (40001 = HR 0) sau direct adresa din PLC (HD0, D100, X10). Câmpurile se completează între ele. La 32/64 biți adresele cresc din 2 în 2 / 4 în 4. La unitate poți scrie și stări: „0=Oprit, 1=Pornit, 2=Avarie” – apar lângă valoare." };
+                Text = Lang.T("Write the address any way you like: 0-based (decimal or 0x…), Modicon from the manual (40001 = HR 0) or the PLC address itself (HD0, D100, X10). The fields fill each other in. For 32/64 bits the addresses go up by 2 / by 4. In the unit you can also write states: “0=Off, 1=On, 2=Fault” – they appear next to the value.") };
             t.Controls.Add(hint); t.SetColumnSpan(hint, 2);
             lSum = new Label { AutoSize = false, Size = new Size(600, 40), ForeColor = Ui.Accent, Margin = new Padding(0, 8, 0, 0), Font = new Font(Font, FontStyle.Bold) };
             t.Controls.Add(lSum); t.SetColumnSpan(lSum, 2);
@@ -477,8 +477,8 @@ namespace ModbusScanner
             t.Controls.Add(lErr); t.SetColumnSpan(lErr, 2);
 
             var btns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 0, 0) };
-            var ok = new Button { Text = "Adaugă", AutoSize = true, DialogResult = DialogResult.None };
-            var cancel = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
+            var ok = new Button { Text = Lang.T("Add"), AutoSize = true, DialogResult = DialogResult.None };
+            var cancel = new Button { Text = Lang.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
             btns.Controls.Add(cancel); btns.Controls.Add(ok);
             t.Controls.Add(btns); t.SetColumnSpan(btns, 2);
             Controls.Add(t);
@@ -501,7 +501,7 @@ namespace ModbusScanner
             nSlave.ValueChanged += (s, e) => UpdateSlaveNote((int)nSlave.Value);
             nSlave.KeyUp += (s, e) =>
             {
-                // valoarea tastată, înainte ca NumericUpDown s-o confirme
+                // the typed value, before NumericUpDown confirms it
                 int typed;
                 UpdateSlaveNote(int.TryParse(nSlave.Text.Trim(), out typed) ? typed : (int)nSlave.Value);
             };
@@ -515,32 +515,32 @@ namespace ModbusScanner
             lSlaveNote.ForeColor = note != null && note.StartsWith("ⓘ") ? Ui.Muted : Ui.Warn;
         }
 
-        // A3: ce intră în listă, înainte de OK – „Se adaugă 10 × FLOAT32 → 4x HR 3000…3019 · Modicon 43001…43020”
+        // A3: what goes in the list, before OK – “Adding 10 × FLOAT32 → 4x HR 3000…3019 · Modicon 43001…43020”
         string Describe(out bool ok)
         {
             ok = false;
             int addr;
-            if (!Ui.ParseAddr(tAddr.Text, out addr)) return "Adresă invalidă: 0…65535 sau hex 0x…";
+            if (!Ui.ParseAddr(tAddr.Text, out addr)) return Lang.T("Invalid address: 0…65535 or hex 0x…");
             var area = Ui.Get<Area>(cArea);
             bool bit = AreaInfo.IsBit(area);
             var type = bit ? DataType.Bool : Ui.Get<DataType>(cType);
             int step = bit ? 1 : Codec.Words(type);
-            // NumericUpDown: în timp ce tastezi, Text e înaintea lui Value; după o schimbare din cod, Value e cel nou
+            // NumericUpDown: while typing, Text is ahead of Value; after a change from code, Value is the new one
             int n;
             if (!typedCount || !int.TryParse(nCount.Text.Trim(), out n) || n < 1) n = (int)nCount.Value;
             n = Math.Min(2000, n);
             int last = addr + (n - 1) * step + step - 1;
-            if (last > 65535) return "Intervalul depășește adresa 65535 (ar ajunge la " + last + ").";
+            if (last > 65535) return Lang.T("The range goes past address 65535 (it would reach ") + last + ").";
             double sc;
             double so; string sr;
             if (!bit && !Scaling.TryParse(tScale.Text, out sc, out so, out sr)) return Scaling.Help;
             ok = true;
-            string what = bit ? Ui.Count(n, area == Area.Coil ? "coil" : "intrare discretă", area == Area.Coil ? "coil-uri" : "intrări discrete")
+            string what = bit ? Ui.Count(n, area == Area.Coil ? "coil" : Lang.T("discrete input"), area == Area.Coil ? Lang.T("coils") : Lang.T("discrete inputs"))
                               : n + " × " + Codec.Name(type) + (Codec.Is16(type) ? "" : " " + Codec.OrderLabel(type, Ui.Get<WordOrder>(cOrder)));
             string range = AreaInfo.Short(area) + " " + addr + (last > addr ? "…" + last : "");
             string modicon = Ui.Modicon(area, addr) + (last > addr ? "…" + Ui.Modicon(area, last) : "");
-            string regs = bit ? "" : "  (" + Ui.Count(last - addr + 1, "registru", "registre") + ")";
-            return "Se adaugă " + what + " pe ID " + nSlave.Value + "\n→  " + range + regs + "  ·  Modicon " + modicon;
+            string regs = bit ? "" : "  (" + Ui.Count(last - addr + 1, Lang.T("register"), Lang.T("registers")) + ")";
+            return Lang.T("Adding ") + what + Lang.T(" on ID ") + nSlave.Value + "\n→  " + range + regs + "  ·  Modicon " + modicon;
         }
 
         bool typedCount;
@@ -578,13 +578,13 @@ namespace ModbusScanner
         }
     }
 
-    // ---------------- scriere ----------------
+    // ---------------- writing ----------------
     class WriteDialog : AppForm
     {
         readonly Func<ModbusClient> getClient;
-        public string ConnText = "";            // conexiunea, pentru jurnalul scrierilor
-        public Action<string, bool> Done;       // rezultatul fiecărei scrieri, pentru istoricul din bara de stare
-        public Action<byte, Area, int, bool> Verified;   // 1.17: rândul din tabel arată dacă aparatul a păstrat valoarea
+        public string ConnText = "";            // the connection, for the write log
+        public Action<string, bool> Done;       // the result of each write, for the status bar history
+        public Action<byte, Area, int, bool> Verified;   // 1.17: the table row shows whether the device kept the value
         NumericUpDown nSlave;
         TextBox tAddr, tVal, tScale, tModicon, tPlc;
         ComboBox cArea, cType, cOrder, cModel;
@@ -598,7 +598,7 @@ namespace ModbusScanner
         public WriteDialog(Func<ModbusClient> getClient, Tag tag, int defaultSlave = 1)
         {
             this.getClient = getClient;
-            Text = "Scriere";
+            Text = Lang.T("Write");
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
@@ -623,21 +623,21 @@ namespace ModbusScanner
             var valHost = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             valHost.Controls.Add(valPanel); valHost.Controls.Add(coilPanel);
 
-            chkMulti = new CheckBox { Text = "Folosește FC16 / FC15 și pentru un singur element", AutoSize = true };
+            chkMulti = new CheckBox { Text = Lang.T("Use FC16 / FC15 for a single item too"), AutoSize = true };
 
             tModicon = new TextBox { Width = 110 };
             var plcRow = AddrSync.PlcRow(out cModel, out tPlc);
-            lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // mărime fixă: fereastra nu sare când apare textul
+            lAddrInfo = new Label { AutoSize = false, ForeColor = Ui.Muted, Size = new Size(440, 36), Margin = new Padding(0, 0, 0, 2) };   // fixed size: the window does not jump when the text appears
             Ui.Row(t, "Slave ID:", nSlave);
-            Ui.Row(t, "Zonă:", cArea);
-            Ui.Row(t, "Adresă (0-based):", tAddr);
-            Ui.Row(t, "sau Modicon:", tModicon);
-            Ui.Row(t, "sau adresă PLC:", plcRow);
+            Ui.Row(t, Lang.T("Area:"), cArea);
+            Ui.Row(t, Lang.T("Address (0-based):"), tAddr);
+            Ui.Row(t, Lang.T("or Modicon:"), tModicon);
+            Ui.Row(t, Lang.T("or PLC address:"), plcRow);
             t.Controls.Add(new Label { AutoSize = true }); t.Controls.Add(lAddrInfo);
-            Ui.Row(t, "Tip de date:", cType);
-            Ui.Row(t, "Ordine octeți:", cOrder);
-            Ui.Row(t, "Scală:", tScale);
-            Ui.Row(t, "Valoare:", valHost);
+            Ui.Row(t, Lang.T("Data type:"), cType);
+            Ui.Row(t, Lang.T("Byte order:"), cOrder);
+            Ui.Row(t, Lang.T("Scale:"), tScale);
+            Ui.Row(t, Lang.T("Value:"), valHost);
             t.Controls.Add(chkMulti); t.SetColumnSpan(chkMulti, 2);
             lRegs = new Label { AutoSize = true, ForeColor = Ui.Muted, Font = new Font("Consolas", 9.5f), Margin = new Padding(0, 6, 0, 0) };
             t.Controls.Add(lRegs); t.SetColumnSpan(lRegs, 2);
@@ -645,8 +645,8 @@ namespace ModbusScanner
             t.Controls.Add(lRes); t.SetColumnSpan(lRes, 2);
 
             var btns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 0, 0) };
-            bWrite = new Button { Text = "Scrie", AutoSize = true };
-            var close = new Button { Text = "Închide", AutoSize = true, DialogResult = DialogResult.Cancel };
+            bWrite = new Button { Text = Lang.T("Write##2"), AutoSize = true };
+            var close = new Button { Text = Lang.T("Close"), AutoSize = true, DialogResult = DialogResult.Cancel };
             btns.Controls.Add(close); btns.Controls.Add(bWrite);
             t.Controls.Add(btns); t.SetColumnSpan(btns, 2);
             Controls.Add(t);
@@ -687,7 +687,7 @@ namespace ModbusScanner
             Shown += (s, e) => { if (tVal.Visible) { tVal.Focus(); tVal.SelectAll(); } };
         }
 
-        // B7: factor sau domeniu (0…27648 → 0…10)
+        // B7: factor or range (0…27648 → 0…10)
         bool ScaleSpec(out double factor, out double offset, out bool range)
         {
             string r;
@@ -720,15 +720,15 @@ namespace ModbusScanner
             lRegs.ForeColor = Ui.Muted;
             var parts = new string[w.Length];
             for (int i = 0; i < w.Length; i++) parts[i] = "0x" + w[i].ToString("X4") + " (" + w[i] + ")";
-            lRegs.Text = "Se trimite: " + string.Join("  ", parts);
+            lRegs.Text = Lang.T("Will send: ") + string.Join("  ", parts);
         }
 
         void DoWrite()
         {
             var client = getClient();
-            if (client == null) { Show("Nu ești conectat.", false); return; }
+            if (client == null) { Show(Lang.T("You are not connected."), false); return; }
             int addr;
-            if (!Ui.ParseAddr(tAddr.Text, out addr)) { Show("Adresă: un număr 0…65535 (sau hex 0x…); pentru 40001 folosește câmpul Modicon.", false); return; }
+            if (!Ui.ParseAddr(tAddr.Text, out addr)) { Show(Lang.T("Address: a number 0…65535 (or hex 0x…); for 40001 use the Modicon field."), false); return; }
             byte slave = (byte)nSlave.Value;
             var area = Ui.Get<Area>(cArea);
             bool multi = chkMulti.Checked;
@@ -744,7 +744,7 @@ namespace ModbusScanner
                 bool rg; ScaleSpec(out scale, out offset, out rg);
             }
             bWrite.Enabled = false;
-            lRes.ForeColor = Ui.Muted; lRes.Text = "Se scrie…";
+            lRes.ForeColor = Ui.Muted; lRes.Text = Lang.T("Writing…");
             string shownValue = words == null ? (on ? "ON" : "OFF") : tVal.Text.Trim();
             string conn = ConnText;
             UsedSlave = slave;
@@ -763,15 +763,15 @@ namespace ModbusScanner
                 bool kept = false, judged = !ok;
                 if (!ok)
                 {
-                    msg = "Eroare: " + errText; col = Ui.Err; logResult = "EROARE: " + errText;
+                    msg = Lang.T("Error: ") + errText; col = Ui.Err; logResult = Lang.T("ERROR: ") + errText;
                 }
                 else if (slave == 0)
                 {
-                    msg = "Scris „" + shownValue + "” (" + fc + ", broadcast – aparatele nu răspund, deci nu citesc înapoi)"; col = Ui.Ok; logResult = "OK (broadcast)";
+                    msg = Lang.T("Wrote “") + shownValue + "” (" + fc + Lang.T(", broadcast – devices do not answer, so there is no read-back)"); col = Ui.Ok; logResult = "OK (broadcast)";
                 }
                 else
                 {
-                    // A8: citim înapoi, ca să știi că aparatul a păstrat valoarea, nu doar că a răspuns
+                    // A8: read back, to know that the device kept the value, not only that it responded
                     string back = null, backErr = null; bool same = false;
                     try
                     {
@@ -787,21 +787,21 @@ namespace ModbusScanner
                     }
                     catch (Exception ex) { backErr = ex.Message; }
                     kept = same; judged = backErr == null;
-                    if (backErr != null) { msg = "Scris „" + shownValue + "” (" + fc + "), dar citirea înapoi a eșuat: " + backErr; col = Ui.Warn; logResult = "OK, citirea înapoi a eșuat: " + backErr; }
-                    else if (same) { msg = "Scris „" + shownValue + "” → citit „" + back + "”  ✓  (" + fc + ")"; col = Ui.Ok; logResult = "OK, citit înapoi " + back; }
-                    else { msg = "Scris „" + shownValue + "” → citit „" + back + "” – aparatul a păstrat altă valoare (limită, rotunjire sau registru doar de citire?)"; col = Ui.Warn; logResult = "OK, dar citit înapoi " + back + " (diferit)"; }
+                    if (backErr != null) { msg = Lang.T("Wrote “") + shownValue + "” (" + fc + Lang.T("), but the read-back failed: ") + backErr; col = Ui.Warn; logResult = Lang.T("OK, the read-back failed: ") + backErr; }
+                    else if (same) { msg = Lang.T("Wrote “") + shownValue + Lang.T("” → read “") + back + "”  ✓  (" + fc + ")"; col = Ui.Ok; logResult = Lang.T("OK, read back ") + back; }
+                    else { msg = Lang.T("Wrote “") + shownValue + Lang.T("” → read “") + back + Lang.T("” – the device kept another value (limit, rounding or read-only register?)"); col = Ui.Warn; logResult = Lang.T("OK, but read back ") + back + Lang.T(" (different)"); }
                 }
                 WriteLog.Add(conn, slave, area, addr, "", shownValue, multi, words, on, logResult);
                 try { BeginInvoke(new Action(() => { Show(msg, col); bWrite.Enabled = true; })); } catch { }
                 var ver = Verified; if (ver != null && judged) ver(slave, area, addr, kept);
                 var done = Done;
                 if (done != null)
-                    done(msg.Replace("Eroare: ", "Nu s-a scris „" + shownValue + "”: ") + "  –  " + AreaInfo.Short(area) + " " + addr + " @" + slave + " (fereastra Scriere)", ok);
+                    done(msg.Replace(Lang.T("Error: "), Lang.T("Not written “") + shownValue + "”: ") + "  –  " + AreaInfo.Short(area) + " " + addr + " @" + slave + Lang.T(" (Write window)"), ok);
             });
         }
 
         public bool Multi { set { chkMulti.Checked = value; } }
-        public int UsedSlave = -1;   // ultimul ID în care s-a scris (fereastra principală îl ține minte); -1 = niciunul
+        public int UsedSlave = -1;   // the last ID written to (the main window remembers it); -1 = none
 
         void Show(string msg, bool ok) { Show(ok ? "✓ " + msg : msg, ok ? Ui.Ok : Ui.Err); }
 
@@ -823,7 +823,7 @@ namespace ModbusScanner
     using System.IO;
     using System.Windows.Forms;
 
-    // Fereastra "Despre": versiune, autor, manual, folderul cu setări.
+    // The "About" window: version, author, manual, settings folder.
     class AboutForm : AppForm
     {
         public const string AppName = "BlueModbus Scanner";
@@ -842,7 +842,7 @@ namespace ModbusScanner
 
         public AboutForm()
         {
-            Text = "Despre " + AppName;
+            Text = Lang.T("About ") + AppName;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -859,49 +859,66 @@ namespace ModbusScanner
 
             var col = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0) };
             col.Controls.Add(new Label { Text = AppName, AutoSize = true, Font = new Font("Segoe UI", 14f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 2) });
-            col.Controls.Add(new Label { Text = "Versiunea " + VersionText, AutoSize = true, Margin = new Padding(1, 0, 0, 10) });
-            col.Controls.Add(new Label { Text = "Autor: " + Author, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(1, 0, 0, 10) });
+            col.Controls.Add(new Label { Text = Lang.T("Version ") + VersionText, AutoSize = true, Margin = new Padding(1, 0, 0, 10) });
+            col.Controls.Add(new Label { Text = Lang.T("Author: ") + Author, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(1, 0, 0, 10) });
             col.Controls.Add(new Label
             {
-                Text = "Citire, scriere, căutare și decodare Modbus RTU (COM),\nModbus TCP și RTU over TCP. Terminal, parser, convertor HEX,\nsimulator de slave.",
+                Text = Lang.T("Read, write, scan and decode Modbus RTU (COM),\nModbus TCP and RTU over TCP. Terminal, parser, HEX converter,\nslave simulator."),
                 AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(1, 0, 0, 8)
             });
             col.Controls.Add(new Label
             {
-                Text = "⚠ Unealtă de test și diagnoză pentru uz intern, nu produs profesional.\n" +
-                       "Nu e certificată și nu are garanții. Nu o folosi pentru comanda sau\n" +
-                       "monitorizarea permanentă a unei instalații. Verifică adresa și valoarea\n" +
-                       "înainte de orice scriere: registrele se modifică direct în echipament.",
+                Text = Lang.T("⚠ Test and diagnostics tool for internal use, not a professional product.\n") +
+                       Lang.T("It is not certified and has no warranty. Do not use it to control or\n") +
+                       Lang.T("permanently monitor an installation. Check the address and the value\n") +
+                       Lang.T("before every write: registers are changed directly in the device."),
                 AutoSize = true, ForeColor = Color.FromArgb(150, 90, 0), Margin = new Padding(1, 0, 0, 10)
             });
             col.Controls.Add(new Label
             {
-                Text = "Setări: " + Program.DataDir + "\n.NET " + Environment.Version + "  ·  " + Environment.OSVersion.VersionString,
+                Text = Lang.T("Settings: ") + Program.DataDir + "\n.NET " + Environment.Version + "  ·  " + Environment.OSVersion.VersionString,
                 AutoSize = true, ForeColor = Ui.Muted, Font = new Font("Segoe UI", 8.5f), Margin = new Padding(1, 0, 0, 12)
             });
 
             var btns = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             var bManual = new Button { Text = "Manual (PDF)", AutoSize = true, Enabled = File.Exists(ManualPath) };
             bManual.Click += (s, e) => Open(ManualPath);
-            if (!bManual.Enabled) new ToolTip().SetToolTip(bManual, "Manualul se instalează odată cu programul (" + ManualFile + " lângă exe).");
-            var bFolder = new Button { Text = "Folderul cu setări", AutoSize = true };
+            if (!bManual.Enabled) new ToolTip().SetToolTip(bManual, Lang.T("The manual is installed together with the application (") + ManualFile + Lang.T(" next to the exe)."));
+            var bFolder = new Button { Text = Lang.T("Settings folder"), AutoSize = true };
             bFolder.Click += (s, e) => Open(Program.DataDir);
             var bOk = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK, Margin = new Padding(16, 3, 0, 3) };
             btns.Controls.Add(bManual); btns.Controls.Add(bFolder); btns.Controls.Add(bOk);
-            // 1.10: scalarea Windows (125 %, 150 %): mărimile fixe cresc odată cu textul; se poate opri dacă arată ciudat
+            // 1.10: Windows scaling (125 %, 150 %): fixed sizes grow with the text; can be turned off if it looks odd
             var chkDpi = new CheckBox
             {
-                Text = "Mărește listele și câmpurile odată cu scalarea Windows (" + (int)Math.Round(Theme.Dpi * 100) + " % acum; se aplică la repornire)",
+                Text = Lang.T("Scale lists and fields with Windows display scaling (") + (int)Math.Round(Theme.Dpi * 100) + Lang.T(" % now; applied after a restart)"),
                 AutoSize = true, Checked = !Theme.DpiAwareOff, Margin = new Padding(0, 4, 0, 8)
             };
             chkDpi.CheckedChanged += (s, e) => { Theme.DpiAwareOff = !chkDpi.Checked; var mf = Owner as MainForm; if (mf != null) mf.SaveSettingsNow(); };
             col.Controls.Add(chkDpi);
-            // 1.19: versiuni noi
-            var chkUpd = new CheckBox { Text = "Caută singur versiuni noi pe GitHub, o dată pe zi (nu instalează nimic fără tine)", AutoSize = true, Checked = Updater.Auto, Margin = new Padding(0, 0, 0, 4) };
+            // 1.20: language
+            var pLang = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 8) };
+            var cbLang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+            cbLang.Items.AddRange(new object[] { "English", "Română" }); cbLang.SelectedIndex = Lang.Chosen == "ro" ? 1 : 0;
+            var lLang = new Label { Text = "", AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
+            var bLang = new Button { Text = Lang.T("Restart now"), AutoSize = true, Visible = false, Margin = new Padding(8, 0, 0, 0) };
+            cbLang.SelectedIndexChanged += (s, e) =>
+            {
+                Lang.Chosen = cbLang.SelectedIndex == 1 ? "ro" : "en";
+                var mf = Owner as MainForm; if (mf != null) mf.SaveSettingsNow();
+                bLang.Visible = Lang.Chosen != Lang.Code;
+                lLang.Text = bLang.Visible ? Lang.T("Applied after a restart.") : "";
+            };
+            bLang.Click += (s, e) => { var mf = Owner as MainForm; if (mf == null) return; DialogResult = DialogResult.OK; mf.RestartApp(); };
+            pLang.Controls.Add(new Label { Text = "Language / Limba:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+            pLang.Controls.Add(cbLang); pLang.Controls.Add(lLang); pLang.Controls.Add(bLang);
+            col.Controls.Add(pLang);
+            // 1.19: new versions
+            var chkUpd = new CheckBox { Text = Lang.T("Look for new versions on GitHub once a day (nothing is installed without you)"), AutoSize = true, Checked = Updater.Auto, Margin = new Padding(0, 0, 0, 4) };
             chkUpd.CheckedChanged += (s, e) => { Updater.Auto = chkUpd.Checked; var mf = Owner as MainForm; if (mf != null) mf.SaveSettingsNow(); };
             col.Controls.Add(chkUpd);
             var upd = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 10) };
-            var bUpd = new Button { Text = "Actualizări…", AutoSize = true };
+            var bUpd = new Button { Text = Lang.T("Updates…"), AutoSize = true };
             var lUpd = new Label { AutoSize = false, Size = new Size(400, 38), TextAlign = ContentAlignment.MiddleLeft, ForeColor = Ui.Muted, Margin = new Padding(6, 0, 0, 0) };
             bUpd.Click += (s, e) =>
             {
@@ -926,7 +943,7 @@ namespace ModbusScanner
         void Open(string path)
         {
             try { Process.Start(path); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Nu se poate deschide", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, Lang.T("Cannot open"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
     }
 }

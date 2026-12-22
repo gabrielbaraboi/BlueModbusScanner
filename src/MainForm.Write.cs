@@ -8,10 +8,10 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // Scriere direct din tabel: scrii în coloana Valoare și apeși Enter (cu mai multe rânduri selectate: pe toate).
+    // Writing straight from the table: type in the Value column and press Enter (with several rows selected: to all).
     public partial class MainForm
     {
-        bool confirmWrites = true;   // „Nu mai întreba” ține doar până la închiderea programului
+        bool confirmWrites = true;   // “Do not ask again” lasts only until the application closes
 
         class WriteOp
         {
@@ -32,7 +32,7 @@ namespace ModbusScanner
         void WriteInline(List<Tag> targets, string text)
         {
             if (WriteRefused()) return;
-            if (client == null) { Notify("Conectează-te ca să scrii o valoare.", Lv.Warn, false); return; }
+            if (client == null) { Notify(Lang.T("Connect to write a value."), Lv.Warn, false); return; }
             text = (text ?? "").Trim();
             if (text.Length == 0) return;
             var ops = new List<WriteOp>();
@@ -43,23 +43,23 @@ namespace ModbusScanner
                 if (t.Area == Area.Coil)
                 {
                     bool on;
-                    if (!TryParseOnOff(text, out on)) { errors.Add(t.DisplayName + ": la coil scrii 1 / 0 (sau ON / OFF)"); continue; }
+                    if (!TryParseOnOff(text, out on)) { errors.Add(t.DisplayName + Lang.T(": for a coil write 1 / 0 (or ON / OFF)")); continue; }
                     ops.Add(new WriteOp { Tag = t, Coil = true, On = on, Shown = on ? "ON" : "OFF" });
                 }
                 else
                 {
                     string err;
-                    var w = Scaling.Encode(t, text, out err);   // B7: și cu domeniu (0…27648 → 0…10)
+                    var w = Scaling.Encode(t, text, out err);   // B7: also with a range (0…27648 → 0…10)
                     if (w == null) { errors.Add(t.DisplayName + ": " + err); continue; }
                     ops.Add(new WriteOp { Tag = t, Words = w, Shown = text });
                 }
             }
             if (errors.Count > 0)
             {
-                MessageBox.Show(this, "Nu pot scrie „" + text + "”:\n\n" + string.Join("\n", errors.ToArray()), "Scriere", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Lang.T("Cannot write “") + text + "”:\n\n" + string.Join("\n", errors.ToArray()), Lang.T("Write"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            if (ops.Count == 0) { Notify("Rândurile alese sunt doar de citire (input register / discrete input).", Lv.Warn, false); return; }
+            if (ops.Count == 0) { Notify(Lang.T("The selected rows are read-only (input register / discrete input)."), Lv.Warn, false); return; }
             RunWrites(ops);
         }
 
@@ -71,7 +71,7 @@ namespace ModbusScanner
             foreach (var t in SelectedTags())
             {
                 if (t.Area != Area.Coil) continue;
-                if (!t.HasValue || t.Error) { Notify("Citește întâi coil-urile, ca să știu în ce stare sunt.", Lv.Warn, false); return; }
+                if (!t.HasValue || t.Error) { Notify(Lang.T("Read the coils first, so their state is known."), Lv.Warn, false); return; }
                 bool on = t.Value == 0;
                 ops.Add(new WriteOp { Tag = t, Coil = true, On = on, Shown = on ? "ON" : "OFF" });
             }
@@ -89,13 +89,13 @@ namespace ModbusScanner
             }
             var c = client;
             if (c == null) return;
-            Notify("Se scrie…", Lv.Info, false);
+            Notify(Lang.T("Writing…"), Lv.Info, false);
             string conn = connDescription;
             bool multi = WriteMulti;   // P7
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 var fails = new List<string>();
-                var written = new List<PendingWrite>(); var failed = new List<Tag>();   // 1.17: rândul confirmă
+                var written = new List<PendingWrite>(); var failed = new List<Tag>();   // 1.17: the row confirms
                 int ok = 0;
                 foreach (var op in ops)
                 {
@@ -113,12 +113,12 @@ namespace ModbusScanner
                     catch (Exception ex)
                     {
                         fails.Add(t.DisplayName + " (" + AreaInfo.Short(t.Area) + " " + t.Address + " @" + t.Slave + "): " + ex.Message + WriteHint(ex, multi));
-                        result = "EROARE: " + ex.Message;
+                        result = Lang.T("ERROR: ") + ex.Message;
                         failed.Add(t);
                     }
                     WriteLog.Add(conn, t.Slave, t.Area, t.Address, t.DisplayName, op.Shown + (t.Unit.Length > 0 && !IsEnumUnit(t.Unit) ? " " + t.Unit : ""), multi, op.Coil ? null : op.Words, op.On, result);
                 }
-                // citim înapoi, ca să vezi imediat ce a rămas în echipament
+                // read back, to show at once what stayed in the device
                 if (ok > 0 && !poller.Running)
                 {
                     var back = new List<Tag>();
@@ -132,12 +132,12 @@ namespace ModbusScanner
                         foreach (var t in failed) Flash(t, false);
                         ExpectWritten(written);
                         if (fails.Count == 0)
-                            Notify("Scris „" + ops[0].Shown + "” în " + (ops.Count == 1 ? ops[0].Tag.DisplayName + " (" + AreaInfo.Short(ops[0].Tag.Area) + " " + ops[0].Tag.Address + " @" + ops[0].Tag.Slave + ")" : ops.Count + " registre"));
+                            Notify(Lang.T("Wrote “") + ops[0].Shown + Lang.T("” to ") + (ops.Count == 1 ? ops[0].Tag.DisplayName + " (" + AreaInfo.Short(ops[0].Tag.Area) + " " + ops[0].Tag.Address + " @" + ops[0].Tag.Slave + ")" : ops.Count + Lang.T(" registers")));
                         else
                         {
-                            Notify((ok > 0 ? "Scrise " + ok + ", " : "") + "nu s-au scris " + fails.Count + ": " + fails[0] + (fails.Count > 1 ? " …" : ""), Lv.Error);
-                            MessageBox.Show(this, (ok > 0 ? "Scrise: " + ok + ". " : "") + "Nu s-au scris:\n\n" + string.Join("\n", fails.ToArray()),
-                                "Scriere", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            Notify((ok > 0 ? Lang.T("Written ") + ok + ", " : "") + Lang.T("not written ") + fails.Count + ": " + fails[0] + (fails.Count > 1 ? " …" : ""), Lv.Error);
+                            MessageBox.Show(this, (ok > 0 ? Lang.T("Written: ") + ok + ". " : "") + Lang.T("Not written:\n\n") + string.Join("\n", fails.ToArray()),
+                                Lang.T("Write"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         }
                     }));
                 }
@@ -152,7 +152,7 @@ namespace ModbusScanner
             int shown = 0;
             foreach (var op in ops)
             {
-                if (shown++ >= 12) { sb.Append("… și încă ").Append(ops.Count - 12).Append("\n"); break; }
+                if (shown++ >= 12) { sb.Append(Lang.T("… and ")).Append(ops.Count - 12).Append("\n"); break; }
                 var t = op.Tag;
                 sb.Append("• ").Append(t.DisplayName).Append("  —  ").Append(AreaInfo.Short(t.Area)).Append(' ').Append(t.Address)
                   .Append(" (").Append(Ui.Modicon(t.Area, t.Address)).Append(") @").Append(t.Slave).Append("  →  ").Append(op.Shown);
@@ -161,18 +161,18 @@ namespace ModbusScanner
             }
             using (var f = new AppForm
             {
-                Text = "Confirmă scrierea", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+                Text = Lang.T("Confirm the write"), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
                 MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = new Font("Segoe UI", 9.5f), AutoScaleMode = AutoScaleMode.Dpi
             })
             {
                 var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(14) };
-                t.Controls.Add(new Label { Text = "Scrii în echipament " + (ops.Count == 1 ? "1 valoare:" : ops.Count + " valori:"), AutoSize = true, Font = new Font(f.Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 6) });
+                t.Controls.Add(new Label { Text = Lang.T("You are writing to the device ") + (ops.Count == 1 ? Lang.T("1 value:") : ops.Count + Lang.T(" values:")), AutoSize = true, Font = new Font(f.Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 6) });
                 t.Controls.Add(new Label { Text = sb.ToString().TrimEnd(), AutoSize = true, Font = new Font("Consolas", 9.5f), MaximumSize = new Size(760, 0), Margin = new Padding(0, 0, 0, 8) });
-                var chk = new CheckBox { Text = "Nu mai cere confirmare până închid programul", AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
+                var chk = new CheckBox { Text = Lang.T("Do not ask again until I close the application"), AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
                 t.Controls.Add(chk);
                 var btns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
-                var no = new Button { Text = "Anulează", AutoSize = true, DialogResult = DialogResult.Cancel };
-                var yes = new Button { Text = "Scrie", AutoSize = true, DialogResult = DialogResult.OK };
+                var no = new Button { Text = Lang.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
+                var yes = new Button { Text = Lang.T("Write##2"), AutoSize = true, DialogResult = DialogResult.OK };
                 btns.Controls.Add(no); btns.Controls.Add(yes);
                 t.Controls.Add(btns);
                 f.Controls.Add(t);

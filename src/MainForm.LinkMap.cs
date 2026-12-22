@@ -7,8 +7,8 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // S4 (1.18): schema legăturii – PC → adaptor / gateway → aparate, cu starea fiecăruia. Totul vine din citirea obișnuită:
-    // fereastra nu trimite nimic pe linie.
+    // S4 (1.18): link diagram – PC → adapter / gateway → devices, with the state of each. Everything comes from normal reading:
+    // the window sends nothing on the line.
     public partial class MainForm
     {
         internal enum Health { Unknown, Good, Weak, Bad, Off }
@@ -17,18 +17,18 @@ namespace ModbusScanner
 
         internal class LinkMapData { public bool Connected; public Health Line = Health.Unknown; public string PcText = "", MidTitle = "", MidText = "", Verdict = ""; public bool Direct; public List<MapDevice> Devices = new List<MapDevice>(); }
 
-        // starea unui aparat, din rândurile lui și din statisticile citirii ciclice
+        // state of a device, from its rows and the cyclic reading statistics
         internal static void Judge(MapDevice d, bool reading)
         {
             double pct = d.Requests > 0 ? 100.0 * d.Timeouts / d.Requests : 0;
-            if (d.Rows > 0 && d.Paused == d.Rows) { d.State = Health.Off; d.Info = "pe pauză"; }
-            else if (!reading && d.Requests == 0) { d.State = Health.Unknown; d.Info = "necitit încă"; }
-            else if (d.Requests == 0) { d.State = Health.Unknown; d.Info = "aștept răspuns"; }
-            else if (d.Ok == 0 && d.Timeouts > 0) { d.State = Health.Bad; d.Info = "nu răspunde"; }
-            else if (d.Rows > 0 && d.Errors >= d.Rows - d.Paused) { d.State = Health.Bad; d.Info = d.LastError.Length > 0 ? d.LastError : "eroare la toate rândurile"; }
+            if (d.Rows > 0 && d.Paused == d.Rows) { d.State = Health.Off; d.Info = Lang.T("paused##2"); }
+            else if (!reading && d.Requests == 0) { d.State = Health.Unknown; d.Info = Lang.T("not read yet"); }
+            else if (d.Requests == 0) { d.State = Health.Unknown; d.Info = Lang.T("waiting for a response"); }
+            else if (d.Ok == 0 && d.Timeouts > 0) { d.State = Health.Bad; d.Info = Lang.T("no response"); }
+            else if (d.Rows > 0 && d.Errors >= d.Rows - d.Paused) { d.State = Health.Bad; d.Info = d.LastError.Length > 0 ? d.LastError : Lang.T("error on all rows"); }
             else if (pct >= 10) { d.State = Health.Weak; d.Info = "timeout " + pct.ToString("0", CultureInfo.InvariantCulture) + " %"; }
-            else if (d.Crc > 0 && d.Crc * 100 >= d.Requests) { d.State = Health.Weak; d.Info = d.Crc + " erori CRC"; }
-            else if (d.Errors > 0) { d.State = Health.Weak; d.Info = Ui.Count(d.Errors, "rând cu eroare", "rânduri cu eroare"); }
+            else if (d.Crc > 0 && d.Crc * 100 >= d.Requests) { d.State = Health.Weak; d.Info = d.Crc + Lang.T(" CRC errors"); }
+            else if (d.Errors > 0) { d.State = Health.Weak; d.Info = Ui.Count(d.Errors, Lang.T("row with an error"), Lang.T("rows with an error")); }
             else { d.State = Health.Good; d.Info = d.AvgMs + " ms"; }
         }
 
@@ -49,8 +49,8 @@ namespace ModbusScanner
             m.PcText = Environment.MachineName;
             bool rtu = s != null && s.Type == Conn.Rtu;
             m.Direct = s != null && !rtu && m.Devices.Count <= 1;
-            m.MidTitle = s == null ? "Conexiune" : rtu ? s.Port : s.Host + ":" + s.TcpPort;
-            m.MidText = s == null ? "nealeasă" : rtu ? "RS485 / RS232, " + s.Baud + " " + s.DataBits + s.Parity.ToString()[0] + (s.StopBits == System.IO.Ports.StopBits.Two ? "2" : "1") : m.Direct ? (s.Type == Conn.Tcp ? "Modbus TCP" : "RTU over TCP") : (s.Type == Conn.Tcp ? "Gateway sau server TCP" : "Gateway RTU pe TCP");
+            m.MidTitle = s == null ? Lang.T("Connection") : rtu ? s.Port : s.Host + ":" + s.TcpPort;
+            m.MidText = s == null ? Lang.T("not selected") : rtu ? "RS485 / RS232, " + s.Baud + " " + s.DataBits + s.Parity.ToString()[0] + (s.StopBits == System.IO.Ports.StopBits.Two ? "2" : "1") : m.Direct ? (s.Type == Conn.Tcp ? "Modbus TCP" : "RTU over TCP") : (s.Type == Conn.Tcp ? Lang.T("Gateway or TCP server") : Lang.T("RTU over TCP gateway"));
             m.Line = !Connected ? Health.Off : link == Link.Lost ? Health.Bad : link == Link.Silent ? Health.Weak : link == Link.Talking ? Health.Good : Health.Unknown;
             m.Verdict = LinkVerdict(m, poller.Busy);
             return m;
@@ -58,16 +58,16 @@ namespace ModbusScanner
 
         internal static string LinkVerdict(LinkMapData m, bool reading)
         {
-            if (!m.Connected) return "Neconectat. Schema arată ce ar trebui să fie pe linie, după lista ta.";
-            if (m.Line == Health.Bad) return "Legătura dintre PC și " + m.MidTitle + " s-a întrerupt.";
-            if (m.Devices.Count == 0) return "Lista e goală: adaugă registre ca să apară aparatele.";
+            if (!m.Connected) return Lang.T("Not connected. The diagram shows what should be on the line, according to your list.");
+            if (m.Line == Health.Bad) return Lang.T("The link between the PC and ") + m.MidTitle + Lang.T(" was interrupted.");
+            if (m.Devices.Count == 0) return Lang.T("The list is empty: add registers and the devices will appear.");
             var bad = new List<string>(); int good = 0, weak = 0;
             foreach (var d in m.Devices) if (d.State == Health.Bad) bad.Add(d.Id.ToString(CultureInfo.InvariantCulture)); else if (d.State == Health.Good) good++; else if (d.State == Health.Weak) weak++;
-            if (!reading && good + weak + bad.Count == 0) return "Conectat. Pornește citirea ca să vezi starea aparatelor.";
-            if (bad.Count > 0 && good + weak == 0) return "Până la " + m.MidTitle + " legătura e deschisă, dar niciun aparat nu răspunde: verifică ce e comun (cablul, viteza, paritatea).";
-            if (bad.Count > 0) return "Linia e bună, dar " + (bad.Count == 1 ? "ID " + bad[0] + " nu răspunde" : "ID-urile " + string.Join(", ", bad.ToArray()) + " nu răspund") + ": problema e la " + (bad.Count == 1 ? "el" : "ele") + ", nu la linie.";
-            if (weak > 0) return Ui.Count(weak, "aparat răspunde", "aparate răspund") + " cu erori. Testul de linie spune cauza probabilă.";
-            return good == 0 ? "Conectat, aștept răspunsuri." : "Totul răspunde.";
+            if (!reading && good + weak + bad.Count == 0) return Lang.T("Connected. Start reading to see the state of the devices.");
+            if (bad.Count > 0 && good + weak == 0) return Lang.T("Up to ") + m.MidTitle + Lang.T(" the link is open, but no device responds: check what they share (cable, speed, parity).");
+            if (bad.Count > 0) return Lang.T("The line is good, but ") + (bad.Count == 1 ? "ID " + bad[0] + Lang.T(" does not respond") : Lang.T("IDs ") + string.Join(", ", bad.ToArray()) + Lang.T(" do not respond")) + Lang.T(": the problem is with ") + (bad.Count == 1 ? Lang.T("it") : Lang.T("them")) + Lang.T(", not on the line.");
+            if (weak > 0) return Ui.Count(weak, Lang.T("device responds"), Lang.T("devices respond")) + Lang.T(" with errors. The line test tells the probable cause.");
+            return good == 0 ? Lang.T("Connected, waiting for responses.") : Lang.T("Everything responds.");
         }
 
         LinkMapForm linkMapForm;
@@ -83,7 +83,7 @@ namespace ModbusScanner
 
             public LinkMapForm(MainForm m)
             {
-                main = m; Text = "Schema legăturii"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
+                main = m; Text = Lang.T("Link diagram"); Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
                 StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; MinimizeBox = false; ClientSize = new Size(940, 330); MinimumSize = new Size(640, 300);
                 var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(10) };
                 t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -94,11 +94,11 @@ namespace ModbusScanner
                 view.Picked += id => { main.tabs.SelectedIndex = 0; main.chkOnlyErr.Checked = false; main.tbFilter.Text = "id:" + id; main.ApplyFilter(); main.Activate(); };
                 t.Controls.Add(view, 0, 1);
                 var bar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-                var b1 = new Button { Text = "Test de linie…", AutoSize = true }; b1.Click += (s, e) => main.ShowLineTest();
-                var b2 = new Button { Text = "Statistici pe ID…", AutoSize = true }; b2.Click += (s, e) => main.ShowSlaveStats();
-                var b3 = new Button { Text = "Închide", AutoSize = true }; b3.Click += (s, e) => Close();
+                var b1 = new Button { Text = Lang.T("Line test…"), AutoSize = true }; b1.Click += (s, e) => main.ShowLineTest();
+                var b2 = new Button { Text = Lang.T("Statistics by ID…"), AutoSize = true }; b2.Click += (s, e) => main.ShowSlaveStats();
+                var b3 = new Button { Text = Lang.T("Close"), AutoSize = true }; b3.Click += (s, e) => Close();
                 bar.Controls.Add(b1); bar.Controls.Add(b2); bar.Controls.Add(b3);
-                bar.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(12, 8, 0, 0), Text = "Click pe un aparat = doar rândurile lui în tabel." });
+                bar.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(12, 8, 0, 0), Text = Lang.T("Click a device = only its rows in the table.") });
                 t.Controls.Add(bar, 0, 2); Controls.Add(t); CancelButton = b3;
                 data = new Timer { Interval = 400 }; data.Tick += (s, e) => Reload();
                 anim = new Timer { Interval = 40 }; anim.Tick += (s, e) => { if (main.AnimOn && WindowState != FormWindowState.Minimized) view.Step(main.txN, main.rxN + main.rxBad); };
@@ -133,7 +133,7 @@ namespace ModbusScanner
                 var s = sb.ToString(); if (s == sig) return; sig = s; Relayout(); Invalidate();
             }
 
-            // un punct pleacă la fiecare cerere și unul se întoarce la răspuns
+            // a dot leaves at every request and one comes back with the response
             public void Step(int tx, int rx)
             {
                 var now = DateTime.Now; bool moving = (now - txAt).TotalMilliseconds < MoveMs + 60 || (now - rxAt).TotalMilliseconds < MoveMs + 60;
@@ -191,7 +191,7 @@ namespace ModbusScanner
                         for (int r = 0; r < rows; r++) { int ry = DeviceRect(r * n).Y + off + bh / 2; g.DrawLine(p, BusX, ry, DeviceRect(Math.Min(m.Devices.Count, (r + 1) * n) - 1).Left, ry); }
                     }
                 }
-                // cadrele: spre dreapta cererea (cyan), înapoi răspunsul (verde)
+                // frames: request to the right (cyan), response back (green)
                 var now = DateTime.Now; double a = (now - txAt).TotalMilliseconds / MoveMs, b = (now - rxAt).TotalMilliseconds / MoveMs; int span = mid.Left - pc.Right, d = Theme.S(9);
                 if (a >= 0 && a < 1) using (var br = new SolidBrush(Theme.BrandCyan)) g.FillEllipse(br, pc.Right + (float)(span * a) - d / 2f, cy - Theme.S(9) - d / 2f, d, d);
                 if (b >= 0 && b < 1) using (var br = new SolidBrush(Theme.GreenText)) g.FillEllipse(br, mid.Left - (float)(span * b) - d / 2f, cy + Theme.S(9) - d / 2f, d, d);
@@ -202,7 +202,7 @@ namespace ModbusScanner
                 for (int i = 0; i < m.Devices.Count; i++)
                 {
                     var v = m.Devices[i]; var r = DeviceRect(i); r.Y += off; if (r.Bottom < 0 || r.Top > Height) continue;
-                    Box(g, r, "ID " + v.Id, v.OutOfLimits > 0 && v.State == Health.Good ? v.Info + "  ·  " + v.OutOfLimits + " peste prag" : v.Info, ColorOf(m.Line == Health.Bad || m.Line == Health.Off ? Health.Off : v.State), v.State == Health.Bad);
+                    Box(g, r, "ID " + v.Id, v.OutOfLimits > 0 && v.State == Health.Good ? v.Info + "  ·  " + v.OutOfLimits + Lang.T(" outside the limits##2") : v.Info, ColorOf(m.Line == Health.Bad || m.Line == Health.Off ? Health.Off : v.State), v.State == Health.Bad);
                     hits.Add(new KeyValuePair<Rectangle, byte>(r, v.Id));
                 }
             }

@@ -9,11 +9,11 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // 1.19: „Versiune nouă” – butonul din bara de jos, căutarea zilnică și fereastra de actualizare.
-    // Nimic nu se instalează singur: descărcarea pornește numai de pe buton.
+    // 1.19: “New version” – the button in the status bar, the daily check and the update window.
+    // Nothing installs by itself: the download starts only from the button.
     public partial class MainForm
     {
-        internal static bool AutoUpdate = true;   // testele îl opresc
+        internal static bool AutoUpdate = true;   // tests turn it off
         UpdateInfo update; ToolStripButton stUpdate; System.Windows.Forms.Timer updTimer;
         string updLast = "", updSkip = ""; bool updBusy; internal bool AfterUpdate;
 
@@ -24,15 +24,15 @@ namespace ModbusScanner
             stUpdate = new ToolStripButton { Visible = false, DisplayStyle = ToolStripItemDisplayStyle.Text, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = Ui.Accent, Margin = new Padding(6, 2, 6, 0) };
             stUpdate.Click += (s, e) => ShowUpdate(this);
             statusBar.Items.Insert(statusBar.Items.IndexOf(stHistory), stUpdate);
-            if (Program.Window != 1) return;   // ferestrele în plus nu caută și ele
-            // ce s-a găsit data trecută rămâne la vedere și fără internet
+            if (Program.Window != 1) return;   // extra windows do not check too
+            // what was found last time stays visible without internet too
             try { if (Updater.Auto && File.Exists(UpdateCache)) SetUpdate(UpdateInfo.Parse(File.ReadAllText(UpdateCache, Encoding.UTF8)), false); } catch { }
-            updTimer = new System.Windows.Forms.Timer { Interval = 8000 };   // întâi pornește programul, apoi căutăm
+            updTimer = new System.Windows.Forms.Timer { Interval = 8000 };   // first the application starts, then it checks
             updTimer.Tick += (s, e) => { updTimer.Interval = 6 * 3600 * 1000; DailyCheck(); };
             Shown += (s, e) =>
             {
                 if (AutoUpdate) updTimer.Start();
-                if (AfterUpdate) Notify("Programul e acum la versiunea " + AboutForm.VersionText + ".");
+                if (AfterUpdate) Notify(Lang.T("The application is now at version ") + AboutForm.VersionText + ".");
             };
             FormClosed += (s, e) => updTimer.Stop();
         }
@@ -41,16 +41,16 @@ namespace ModbusScanner
 
         void DailyCheck() { if (Updater.Auto && updLast != Today) CheckUpdate(null); }
 
-        // say: unde se scrie rezultatul la căutarea cerută de om; null = căutare tăcută
+        // say: where to write the result of a check requested by the user; null = silent check
         internal void CheckUpdate(Action<string, bool, UpdateInfo> say)
         {
-            if (updBusy) { if (say != null) say("Caut deja…", true, null); return; }
+            if (updBusy) { if (say != null) say(Lang.T("Already checking…"), true, null); return; }
             updBusy = true;
-            if (say != null) say("Caut…", true, null);
+            if (say != null) say(Lang.T("Searching…"), true, null);
             ThreadPool.QueueUserWorkItem(x =>
             {
                 UpdateInfo u = null; string err = null;
-                try { u = Updater.Fetch(); if (u == null) err = "nu e publicată încă nicio versiune"; }
+                try { u = Updater.Fetch(); if (u == null) err = Lang.T("no version has been published yet"); }
                 catch (Exception ex) { err = Updater.Explain(ex); }
                 try
                 {
@@ -63,22 +63,22 @@ namespace ModbusScanner
                             try { SafeFile.WriteAllText(UpdateCache, u.Text, new UTF8Encoding(true)); } catch { }
                             SetUpdate(u, say != null);
                         }
-                        if (say == null) return;   // fără internet pe șantier e normal: nu deranjăm
-                        if (err != null) say("Nu pot căuta versiuni noi: " + err + ".", false, null);
-                        else if (u.Ver > Updater.Current) say("Versiunea " + u.VerText + " e disponibilă.", true, u);
-                        else say("Ai ultima versiune (" + AboutForm.VersionText + ").", true, null);
+                        if (say == null) return;   // no internet on site is normal: do not disturb
+                        if (err != null) say(Lang.T("Cannot check for new versions: ") + err + ".", false, null);
+                        else if (u.Ver > Updater.Current) say(Lang.T("Version ") + u.VerText + Lang.T(" is available."), true, u);
+                        else say(Lang.T("You have the latest version (") + AboutForm.VersionText + ").", true, null);
                     }));
                 }
-                catch { }   // fereastra s-a închis între timp
+                catch { }   // the window closed meanwhile
             });
         }
 
-        // butonul din bara de jos
+        // the button in the status bar
         void SetUpdate(UpdateInfo u, bool evenSkipped)
         {
             update = u != null && u.Ver > Updater.Current ? u : null;
             bool show = update != null && (evenSkipped || update.VerText != updSkip);
-            if (update != null) { stUpdate.Text = "Versiune nouă: " + update.VerText; stUpdate.ToolTipText = "Ai " + AboutForm.VersionText + ". Click: ce e nou și instalarea."; }
+            if (update != null) { stUpdate.Text = Lang.T("New version: ") + update.VerText; stUpdate.ToolTipText = Lang.T("You have ") + AboutForm.VersionText + Lang.T(". Click: what is new and how to install it."); }
             stUpdate.Visible = show;
         }
 
@@ -95,12 +95,22 @@ namespace ModbusScanner
             using (var f = new UpdateForm(this, update)) f.ShowDialog(owner);
         }
 
-        // ce se oprește la repornire
+        // same list and settings, new process
+        internal void RestartApp()
+        {
+            var run = RunningNow();
+            if (run.Length > 0 && Ui.Ask(this, Lang.T("Restart"), Lang.T("Now running: ##restart") + run + Lang.T(". It stops at the restart. Continue?"), "", 1, Lang.T("Restart"), Lang.T("Cancel")) != 0) return;
+            SaveSettings(); SaveAutoList();
+            try { Updater.Restart(); } catch (Exception ex) { Notify(Lang.T("Cannot restart: ") + ex.Message, Lv.Error); return; }
+            BeginInvoke((Action)Close);
+        }
+
+        // what stops at a restart
         string RunningNow()
         {
             var l = new List<string>();
-            if (poller.Running) l.Add("citirea"); if (logWriter != null) l.Add("logarea în CSV");
-            if (slave != null) l.Add("simulatorul Slave"); if (termLink != null) l.Add("Terminalul");
+            if (poller.Running) l.Add(Lang.T("reading")); if (logWriter != null) l.Add(Lang.T("CSV logging##2"));
+            if (slave != null) l.Add(Lang.T("the Slave simulator")); if (termLink != null) l.Add(Lang.T("the Terminal"));
             return string.Join(", ", l.ToArray());
         }
 
@@ -123,27 +133,27 @@ namespace ModbusScanner
             public UpdateForm(MainForm main, UpdateInfo u)
             {
                 this.main = main; this.u = u;
-                Text = "Actualizare"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
+                Text = Lang.T("Update"); Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Dpi;
                 FormBorderStyle = FormBorderStyle.FixedDialog; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; MinimizeBox = MaximizeBox = false;
                 int w = 560;
                 var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(16, 14, 16, 12) };
-                t.Controls.Add(new Label { AutoSize = true, Font = new Font("Segoe UI", 13f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 2), Text = "Versiunea " + u.VerText + " e disponibilă" });
+                t.Controls.Add(new Label { AutoSize = true, Font = new Font("Segoe UI", 13f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 2), Text = Lang.T("Version ") + u.VerText + Lang.T(" is available") });
                 t.Controls.Add(new Label { AutoSize = true, ForeColor = Ui.Muted, Margin = new Padding(1, 0, 0, 10),
-                    Text = "Ai " + AboutForm.VersionText + (u.Date.Length > 0 ? "  ·  publicată pe " + u.Date : "") + "  ·  " + Updater.SizeText(Updater.Needed(u, installed)) });
+                    Text = Lang.T("You have ") + AboutForm.VersionText + (u.Date.Length > 0 ? Lang.T("  ·  published on ") + u.Date : "") + "  ·  " + Updater.SizeText(Updater.Needed(u, installed)) });
                 var sb = new StringBuilder(); foreach (var n in u.News) sb.Append("• ").Append(n).Append("\r\n");
                 t.Controls.Add(new TextBox { Multiline = true, AutoSize = false, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Size = new Size(w, 190), BackColor = Color.White, Margin = new Padding(0, 0, 0, 8), TabStop = false,
-                    Text = sb.Length > 0 ? sb.ToString().TrimEnd() : "Noutățile sunt pe pagina versiunii." });
+                    Text = sb.Length > 0 ? sb.ToString().TrimEnd() : Lang.T("What is new is on the version page.") });
                 var run = main.RunningNow();
                 lInfo = new Label { AutoSize = false, Size = new Size(w, 42), Margin = new Padding(0, 0, 0, 4) };
-                Say("Programul se închide, se actualizează și pornește din nou. Lista și setările rămân." + (run.Length > 0 ? " Acum merge " + run + ": se oprește." : ""), run.Length > 0 ? Ui.Warn : Ui.Muted);
+                Say(Lang.T("The application closes, updates and starts again. The list and settings are kept.") + (run.Length > 0 ? Lang.T(" Now running: ") + run + Lang.T("; it will stop.") : ""), run.Length > 0 ? Ui.Warn : Ui.Muted);
                 t.Controls.Add(lInfo);
                 pb = new ProgressBar { Width = w, Height = 10, Maximum = 1000, Margin = new Padding(0, 0, 0, 10), Visible = false };
                 t.Controls.Add(pb);
                 var btns = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-                bGo = new Button { Text = "Instalează și repornește", AutoSize = true };
-                bLater = new Button { Text = "Mai târziu", AutoSize = true };
-                bSkip = new Button { Text = "Sari peste versiunea asta", AutoSize = true };
-                var link = new LinkLabel { Text = "Pagina versiunii", AutoSize = true, Margin = new Padding(12, 8, 0, 0) };
+                bGo = new Button { Text = Lang.T("Install and restart"), AutoSize = true };
+                bLater = new Button { Text = Lang.T("Later"), AutoSize = true };
+                bSkip = new Button { Text = Lang.T("Skip this version"), AutoSize = true };
+                var link = new LinkLabel { Text = Lang.T("Version page"), AutoSize = true, Margin = new Padding(12, 8, 0, 0) };
                 bGo.Click += (s, e) => Go();
                 bLater.Click += (s, e) => { if (Busy) stop = true; else Close(); };
                 bSkip.Click += (s, e) => { main.SkipUpdate(); Close(); };
@@ -161,15 +171,15 @@ namespace ModbusScanner
 
             void SetBusy(bool on)
             {
-                Busy = on; pb.Visible = on; bGo.Enabled = bSkip.Enabled = !on; bLater.Text = on ? "Oprește" : "Mai târziu";
+                Busy = on; pb.Visible = on; bGo.Enabled = bSkip.Enabled = !on; bLater.Text = on ? Lang.T("Stop") : Lang.T("Later");
             }
 
             internal void Go()
             {
                 if (Busy) return;
                 int others = Updater.OtherWindows();
-                if (others > 0) { Say("Mai " + (others == 1 ? "e deschisă o fereastră" : "sunt deschise " + others + " ferestre") + " BlueModbus Scanner. Închide-" + (others == 1 ? "o" : "le") + " și apasă din nou.", Ui.Warn); return; }
-                stop = false; SetBusy(true); pb.Value = 0; Say("Descarc…", Ui.Muted);
+                if (others > 0) { Say(Lang.T("Still open: ") + (others == 1 ? Lang.T("one other window") : Lang.T("##2") + others + Lang.T(" other windows")) + Lang.T(" of BlueModbus Scanner. Close ") + (others == 1 ? Lang.T("it##2") : Lang.T("them##2")) + Lang.T(" and press again."), Ui.Warn); return; }
+                stop = false; SetBusy(true); pb.Value = 0; Say(Lang.T("Downloading…"), Ui.Muted);
                 ThreadPool.QueueUserWorkItem(x =>
                 {
                     string err = null; int last = -1;
@@ -178,7 +188,7 @@ namespace ModbusScanner
                         Updater.Download(u, Updater.Needed(u, installed), Updater.TempDir, p =>
                         {
                             int v = (int)(Math.Min(1, p) * 1000);
-                            if (v / 5 != last / 5 || v == 1000) { last = v; Post(() => { pb.Value = v; Say("Descarc… " + v / 10 + " %", Ui.Muted); }); }
+                            if (v / 5 != last / 5 || v == 1000) { last = v; Post(() => { pb.Value = v; Say(Lang.T("Downloading… ") + v / 10 + " %", Ui.Muted); }); }
                             return !stop;
                         });
                     }
@@ -194,15 +204,15 @@ namespace ModbusScanner
                 if (err == null)
                     try
                     {
-                        main.SaveSettings(); main.SaveAutoList();   // înainte de orice
+                        main.SaveSettings(); main.SaveAutoList();   // before anything else
                         Updater.Apply(u, Updater.TempDir, installed);
                     }
                     catch (Exception ex) { err = ex.Message; }
                 SetBusy(false);
                 if (err == null) { Close(); main.BeginInvoke((Action)main.Close); return; }
-                if (err.Length == 0) { Say("Oprit. Nu s-a schimbat nimic.", Ui.Muted); return; }
-                Say("Actualizarea nu s-a făcut: " + err + ". Versiunea de acum merge mai departe.", Ui.Err);
-                bGo.Text = "Încearcă din nou";
+                if (err.Length == 0) { Say(Lang.T("Stopped. Nothing changed."), Ui.Muted); return; }
+                Say(Lang.T("The update was not done: ") + err + Lang.T(". The current version keeps working."), Ui.Err);
+                bGo.Text = Lang.T("Try again");
             }
         }
     }

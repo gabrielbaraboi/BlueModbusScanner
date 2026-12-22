@@ -5,24 +5,24 @@ using System.Text.RegularExpressions;
 
 namespace ModbusScanner
 {
-    // Adrese de PLC (Xinje, Delta, Kinco) → adrese Modbus. Aceleași tabele ca în aplicația „Xinje Modbus”.
+    // PLC addresses (Xinje, Delta, Kinco) → Modbus addresses. The same tables as in the “Xinje Modbus” application.
     public enum PlcMode
     {
         Decimal,   // HD100
-        Octal,     // X17 (X/Y la Xinje, Delta)
+        Octal,     // X17 (X/Y on Xinje, Delta)
         ByteBit,   // M10.3 (Kinco)
-        WordEven   // VW100 (Kinco, adresă de octet, pas 2)
+        WordEven   // VW100 (Kinco, byte address, step 2)
     }
 
     public class PlcArea
     {
         public string Prefix;
         public Area Kind;
-        public int Start, End;   // la ByteBit: index liniar de bit (octet*8+bit)
+        public int Start, End;   // for ByteBit: linear bit index (byte*8+bit)
         public int Base;
         public PlcMode Mode;
         public string Note;
-        public string WordPrefix;   // VD100 → cuvintele următoare se cheamă VW102
+        public string WordPrefix;   // VD100 → the next words are called VW102
 
         public PlcArea(string p, Area k, int s, int e, int b, PlcMode mode = PlcMode.Decimal, string note = null)
         {
@@ -83,45 +83,45 @@ namespace ModbusScanner
 
         static readonly Regex Rx = new Regex(@"^\s*([A-Za-z]+)\s*(\d+)(?:\.(\d+))?\s*$");
 
-        // „HD0” → 4x HR 41088. prefer = zona pe care o vrei când același nume există ca bit și ca registru (Delta T5, C10).
+        // “HD0” → 4x HR 41088. prefer = the area you want when the same name exists as bit and as register (Delta T5, C10).
         public static bool TryParse(PlcModel m, string input, Area? prefer, out Area area, out int address, out string error)
         {
             area = Area.HoldingRegister; address = 0; error = null;
-            if (m == null) { error = "Alege modelul de PLC."; return false; }
+            if (m == null) { error = Lang.T("Choose the PLC model."); return false; }
             var text = (input ?? "").Trim();
             if (text.Length == 0) { error = ""; return false; }
             var mt = Rx.Match(text);
-            if (!mt.Success) { error = "Format invalid. Exemple pentru " + m.Short + ": " + m.Example + "."; return false; }
+            if (!mt.Success) { error = Lang.T("Invalid format. Examples for ") + m.Short + ": " + m.Example + "."; return false; }
             string prefix = mt.Groups[1].Value.ToUpperInvariant();
             string digits = mt.Groups[2].Value;
             bool hasBit = mt.Groups[3].Success;
             int num, bit = -1;
-            if (!int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out num)) { error = "Numărul e prea mare."; return false; }
-            if (hasBit && !int.TryParse(mt.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out bit)) { error = "Bit invalid."; return false; }
+            if (!int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out num)) { error = Lang.T("The number is too large."); return false; }
+            if (hasBit && !int.TryParse(mt.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out bit)) { error = Lang.T("Invalid bit."); return false; }
 
             var same = m.Areas.FindAll(x => x.Prefix == prefix);
-            if (same.Count == 0) { error = "„" + prefix + "” nu există la " + m.Short + ". Exemple: " + m.Example + "."; return false; }
+            if (same.Count == 0) { error = Lang.T("“") + prefix + Lang.T("” does not exist on ") + m.Short + Lang.T(". Examples: ") + m.Example + "."; return false; }
             var mode = same[0].Mode;
             if (mode == PlcMode.Octal && digits.IndexOfAny(new[] { '8', '9' }) >= 0)
             {
-                error = prefix + " e numerotat în octal – cifrele 8 și 9 nu există (" + prefix + "7 → " + prefix + "10)."; return false;
+                error = prefix + Lang.T(" is numbered in octal – digits 8 and 9 do not exist (") + prefix + "7 → " + prefix + "10)."; return false;
             }
             if (mode == PlcMode.ByteBit)
             {
-                if (!hasBit) { error = prefix + " se scrie octet.bit, ex: " + prefix + num + ".0"; return false; }
-                if (bit > 7) { error = "Bitul trebuie să fie între 0 și 7."; return false; }
+                if (!hasBit) { error = prefix + Lang.T(" is written as byte.bit, e.g.: ") + prefix + num + ".0"; return false; }
+                if (bit > 7) { error = Lang.T("The bit must be between 0 and 7."); return false; }
                 num = num * 8 + bit; hasBit = false;
             }
             else if (mode == PlcMode.WordEven)
             {
-                if (hasBit) { error = prefix + " nu acceptă bit."; return false; }
-                if (num % 2 != 0) { error = prefix + " e adresă de octet și trebuie să fie pară (" + prefix + (num - 1) + " sau " + prefix + (num + 1) + ")."; return false; }
+                if (hasBit) { error = prefix + Lang.T(" does not accept a bit."); return false; }
+                if (num % 2 != 0) { error = prefix + Lang.T(" is a byte address and must be even (") + prefix + (num - 1) + Lang.T(" or ") + prefix + (num + 1) + ")."; return false; }
             }
             else if (hasBit)
             {
                 error = same[0].IsWord
-                    ? "Modbus nu adresează biți din registru: adaugă " + prefix + num + " cu tipul BIN16 și citește bitul " + bit + "."
-                    : prefix + " e deja bit – nu are .bit.";
+                    ? Lang.T("Modbus does not address bits inside a register: add ") + prefix + num + Lang.T(" with type BIN16 and read bit ") + bit + "."
+                    : prefix + Lang.T(" is already a bit – it has no .bit.");
                 return false;
             }
 
@@ -130,7 +130,7 @@ namespace ModbusScanner
             {
                 var ranges = new List<string>();
                 foreach (var a in same) if (!ranges.Contains(a.RangeText)) ranges.Add(a.RangeText);
-                error = same[0].Label(num) + " e în afara domeniului. Valid: " + string.Join(", ", ranges.ToArray()) + ".";
+                error = same[0].Label(num) + Lang.T(" is out of range. Valid: ") + string.Join(", ", ranges.ToArray()) + ".";
                 return false;
             }
             var hit = hits[0];
@@ -141,7 +141,7 @@ namespace ModbusScanner
             return true;
         }
 
-        // adresa Modbus → eticheta PLC („HD0”); "" dacă nu e într-o zonă cunoscută
+        // Modbus address → PLC label (“HD0”); "" if it is not in a known area
         public static string Label(PlcModel m, Area area, int address)
         {
             if (m == null) return "";
@@ -154,7 +154,7 @@ namespace ModbusScanner
             return "";
         }
 
-        // ---------------- modele ----------------
+        // ---------------- models ----------------
 
         static PlcModel XD1Family()
         {
@@ -279,7 +279,7 @@ namespace ModbusScanner
             return m;
         }
 
-        // Delta DVP – din „DELTA DVP Series PLC Communication Protocol” (tabelul de adrese)
+        // Delta DVP – from “DELTA DVP Series PLC Communication Protocol” (the address table)
         static PlcModel DeltaDVP()
         {
             var m = new PlcModel { Name = "Delta DVP (ES/EX/SS/SA/SX/SC/EH/SV)", Short = "Delta DVP", DefaultOrder = WordOrder.CDAB, Example = "D0, M100, X10, Y0, T5" };
@@ -288,20 +288,20 @@ namespace ModbusScanner
             a.Add(new PlcArea("S", C, 0, 1023, 0x0000));
             a.Add(new PlcArea("X", I, 0, 377, 0x0400, O));
             a.Add(new PlcArea("Y", C, 0, 377, 0x0500, O));
-            a.Add(new PlcArea("T", C, 0, 255, 0x0600, PlcMode.Decimal, "contact timer"));
-            a.Add(new PlcArea("T", R, 0, 255, 0x0600, PlcMode.Decimal, "valoare curentă timer"));
+            a.Add(new PlcArea("T", C, 0, 255, 0x0600, PlcMode.Decimal, Lang.T("timer contact")));
+            a.Add(new PlcArea("T", R, 0, 255, 0x0600, PlcMode.Decimal, Lang.T("timer current value")));
             a.Add(new PlcArea("M", C, 0, 1535, 0x0800));
             a.Add(new PlcArea("M", C, 1536, 4095, 0xB000));
-            a.Add(new PlcArea("C", C, 0, 199, 0x0E00, PlcMode.Decimal, "contact numărător"));
-            a.Add(new PlcArea("C", R, 0, 199, 0x0E00, PlcMode.Decimal, "valoare numărător 16 biți"));
-            a.Add(new PlcArea("C", C, 200, 255, 0x0EC8, PlcMode.Decimal, "contact numărător"));
-            a.Add(new PlcArea("C", R, 200, 255, 0x0EC8, PlcMode.Decimal, "numărător 32 biți"));
+            a.Add(new PlcArea("C", C, 0, 199, 0x0E00, PlcMode.Decimal, Lang.T("counter contact")));
+            a.Add(new PlcArea("C", R, 0, 199, 0x0E00, PlcMode.Decimal, Lang.T("16-bit counter value")));
+            a.Add(new PlcArea("C", C, 200, 255, 0x0EC8, PlcMode.Decimal, Lang.T("counter contact")));
+            a.Add(new PlcArea("C", R, 200, 255, 0x0EC8, PlcMode.Decimal, Lang.T("32-bit counter")));
             a.Add(new PlcArea("D", R, 0, 4095, 0x1000));
             a.Add(new PlcArea("D", R, 4096, 9999, 0x9000));
             return m;
         }
 
-        // Kinco K5 – din K5 Software Manual, Anexa A (Modbus RTU)
+        // Kinco K5 – from K5 Software Manual, Appendix A (Modbus RTU)
         static PlcModel KincoK5()
         {
             var m = new PlcModel { Name = "Kinco K5 (CPU504 / 504EX / 506 / 506EA / 508)", Short = "Kinco K5", DefaultOrder = WordOrder.ABCD, Example = "VW100, VD200, M10.3, Q0.0, AIW0" };
@@ -315,7 +315,7 @@ namespace ModbusScanner
             a.Add(new PlcArea("AQW", Area.HoldingRegister, 0, 62, 0, W));
             a.Add(new PlcArea("VW", Area.HoldingRegister, 0, 4094, 100, W));
             a.Add(new PlcArea("VW", Area.InputRegister, 0, 4094, 100, W));
-            var vd = new PlcArea("VD", Area.HoldingRegister, 0, 4094, 100, W, "dublu cuvânt – alege tip 32 biți");
+            var vd = new PlcArea("VD", Area.HoldingRegister, 0, 4094, 100, W, Lang.T("double word – choose a 32-bit type"));
             vd.WordPrefix = "VW";
             a.Add(vd);
             var vd2 = new PlcArea("VD", Area.InputRegister, 0, 4094, 100, W);

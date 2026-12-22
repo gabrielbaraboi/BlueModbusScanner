@@ -7,15 +7,15 @@ using System.Windows.Forms;
 
 namespace ModbusScanner
 {
-    // F5 (1.15): producătorul, modelul și versiunea aparatului (FC43 / 14), dacă le știe.
+    // F5 (1.15): vendor, model and version of the device (FC43 / 14), if it knows them.
     public partial class MainForm
     {
         internal static string DeviceIdName(int id)
         {
             switch (id)
             {
-                case 0: return "Producător"; case 1: return "Cod produs"; case 2: return "Versiune"; case 3: return "Site";
-                case 4: return "Produs"; case 5: return "Model"; case 6: return "Aplicație"; default: return "Obiect " + id;
+                case 0: return Lang.T("Vendor"); case 1: return Lang.T("Product code"); case 2: return Lang.T("Version"); case 3: return "Site";
+                case 4: return Lang.T("Product"); case 5: return "Model"; case 6: return Lang.T("Application"); default: return Lang.T("Object ") + id;
             }
         }
 
@@ -29,8 +29,8 @@ namespace ModbusScanner
         internal static string IdentifyError(Exception ex)
         {
             var me = ex as ModbusException;
-            if (me != null && (me.Code == 1 || me.Code == 2 || me.Code == 3)) return "Aparatul nu suportă identificarea (FC43). E normal la multe contoare și PLC-uri; citirea nu e afectată.";
-            if (ex is TimeoutException) return "Fără răspuns. Unele aparate ignoră funcțiile pe care nu le știu (FC43); citirea nu e afectată.";
+            if (me != null && (me.Code == 1 || me.Code == 2 || me.Code == 3)) return Lang.T("The device does not support identification (FC43). This is normal for many meters and PLCs; reading is not affected.");
+            if (ex is TimeoutException) return Lang.T("No response. Some devices ignore functions they do not know (FC43); reading is not affected.");
             return ex.Message;
         }
 
@@ -39,26 +39,26 @@ namespace ModbusScanner
             var t = SelectedTag(); var c = client;
             if (t == null || c == null) return;
             byte id = t.Slave;
-            Notify("Întreb aparatul ID " + id + " cine este…", Lv.Info, false);
+            Notify(Lang.T("Asking device ID ") + id + Lang.T(" who it is…"), Lv.Info, false);
             ThreadPool.QueueUserWorkItem(_ => { string r; bool ok; Identify(c, id, out r, out ok); ShowIdentity(id, r, ok, null); });
         }
 
         static void Identify(ModbusClient c, byte id, out string text, out bool ok)
         {
-            try { text = DeviceIdText(c.ReadDeviceId(id)); ok = text.Length > 0; if (!ok) text = "Aparatul a răspuns, dar fără date."; }
+            try { text = DeviceIdText(c.ReadDeviceId(id)); ok = text.Length > 0; if (!ok) text = Lang.T("The device responded, but without data."); }
             catch (Exception ex) { text = IdentifyError(ex); ok = false; }
         }
 
         void IdentifyHit()
         {
             var row = gridScan.CurrentRow; var hit = row != null ? row.Tag as ScanHit : null;
-            if (hit == null || hit.Settings == null || hit.Id < 0) { lblScan.Text = "Alege un dispozitiv găsit din listă."; return; }
-            if (scanning) { lblScan.Text = "Așteaptă să se termine căutarea."; return; }
-            // dacă e chiar conexiunea deschisă, o folosim pe ea; un COM ținut deschis cu alte setări nu se poate deschide a doua oară
+            if (hit == null || hit.Settings == null || hit.Id < 0) { lblScan.Text = Lang.T("Choose a found device from the list."); return; }
+            if (scanning) { lblScan.Text = Lang.T("Wait for the search to finish."); return; }
+            // if it is the connection already open, use it; a COM port held open with other settings cannot be opened twice
             ModbusClient use = Connected && connSettings != null && ConnKey(connSettings) == ConnKey(hit.Settings) ? client : null;
-            if (use == null && hit.Settings.Type == Conn.Rtu && !ReleaseMainPort(hit.Settings.Port, "întreb aparatul")) return;
+            if (use == null && hit.Settings.Type == Conn.Rtu && !ReleaseMainPort(hit.Settings.Port, Lang.T("ask the device"))) return;
             byte id = (byte)hit.Id;
-            lblScan.Text = "Întreb aparatul ID " + id + "…";
+            lblScan.Text = Lang.T("Asking device ID ") + id + "…";
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 string r; bool ok;
@@ -84,8 +84,8 @@ namespace ModbusScanner
                     lblScan.Text = "";
                     var line = text.Replace("\r\n", "  ·  ");
                     Notify("ID " + id + ": " + line, ok ? Lv.Ok : Lv.Info);
-                    if (ok && row != null && row.Index >= 0) row.Cells[2].Value = "Răspunde ✓   " + line;
-                    if (Ui.Ask(this, "Aparatul ID " + id, text, null, 1, ok ? "Copiază" : "OK", "Închide") == 0 && ok) try { Clipboard.SetText(text); } catch { }
+                    if (ok && row != null && row.Index >= 0) row.Cells[2].Value = Lang.T("Responds ✓   ") + line;
+                    if (Ui.Ask(this, Lang.T("Device ID ") + id, text, null, 1, ok ? Lang.T("Copy") : "OK", Lang.T("Close")) == 0 && ok) try { Clipboard.SetText(text); } catch { }
                 }));
             }
             catch { }

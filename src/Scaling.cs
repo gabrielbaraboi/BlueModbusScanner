@@ -3,11 +3,11 @@ using System.Globalization;
 
 namespace ModbusScanner
 {
-    // B7: scalarea unui rând. Două feluri, scrise în aceeași coloană „Scală”:
-    //   factor:  „0.1”, „/10”, „x10”           → valoare = brut × factor
-    //   domeniu: „0…27648 → 0…10” (sau „0..27648->0..10”, „4000;20000;0;100”)
-    //            → valoare = valMin + (brut − brutMin) × (valMax − valMin) / (brutMax − brutMin)
-    // Domeniul se ține ca factor + offset, deci citirea, scrierea, graficul și logarea îl folosesc la fel.
+    // B7: scaling of a row. Two kinds, written in the same “Scale” column:
+    //   factor:  “0.1”, “/10”, “x10”           → value = raw × factor
+    //   range:   “0…27648 → 0…10” (or “0..27648->0..10”, “4000;20000;0;100”)
+    //            → value = valMin + (raw − rawMin) × (valMax − valMin) / (rawMax − rawMin)
+    // The range is kept as factor + offset, so reading, writing, chart and logging use it the same way.
     static class Scaling
     {
         static readonly CultureInfo ci = CultureInfo.InvariantCulture;
@@ -39,7 +39,7 @@ namespace ModbusScanner
             return a.ToString("R", ci) + ";" + b.ToString("R", ci) + ";" + c.ToString("R", ci) + ";" + d.ToString("R", ci);
         }
 
-        // „0;27648;0;10” → factor + offset pe rând
+        // “0;27648;0;10” → factor + offset on the row
         public static bool ApplyRange(Tag t, string range)
         {
             double a, b, c, d;
@@ -52,7 +52,7 @@ namespace ModbusScanner
 
         public static void ClearRange(Tag t) { t.Offset = 0; t.Range = ""; }
 
-        // ce arată coloana Scală
+        // what the Scale column shows
         public static string Show(Tag t)
         {
             double a, b, c, d;
@@ -61,22 +61,22 @@ namespace ModbusScanner
             return t.Scale.ToString("R", ci) + (t.Offset != 0 ? (t.Offset > 0 ? " +" : " ") + Codec.Fmt(t.Offset) : "");
         }
 
-        // textul pentru Observații la export: „brut 0…27648 = 0…10” sau „×0.1”
+        // text for the export notes: “brut 0…27648 = 0…10” or “×0.1”
         public static string Describe(Tag t)
         {
             double a, b, c, d;
             if (t.Range.Length > 0 && TryParseRange(t.Range, out a, out b, out c, out d))
-                return "Domeniu: brut " + Codec.Fmt(a) + "…" + Codec.Fmt(b) + " = " + Codec.Fmt(c) + "…" + Codec.Fmt(d);
+                return Lang.T("Range: raw ") + Codec.Fmt(a) + "…" + Codec.Fmt(b) + " = " + Codec.Fmt(c) + "…" + Codec.Fmt(d);
             return null;
         }
 
-        // valoarea de scris → registrele de trimis. Cu domeniu, brutul se rotunjește la cel mai apropiat întreg.
+        // value to write → registers to send. With a range, the raw value is rounded to the nearest integer.
         public static ushort[] Encode(DataType type, WordOrder order, double factor, double offset, bool range, string text, out string error)
         {
             if (offset == 0 && !range) return Codec.Encode(type, order, factor, text, out error);
             error = null;
             double v;
-            if (!Codec.TryParseNumber((text ?? "").Trim().Replace(" ", ""), out v)) { error = "Valoare invalidă"; return null; }
+            if (!Codec.TryParseNumber((text ?? "").Trim().Replace(" ", ""), out v)) { error = Lang.T("Invalid value"); return null; }
             double raw = (v - offset) / (factor == 0 ? 1 : factor);
             bool integer = type != DataType.Float32 && type != DataType.Float64;
             if (integer) raw = Math.Round(raw);
@@ -88,7 +88,7 @@ namespace ModbusScanner
             return Encode(t.Type, t.Order, t.Scale, t.Offset, t.Range.Length > 0, text, out error);
         }
 
-        // un câmp „Scală” (tabel, fereastra Scriere): factor sau domeniu
+        // a “Scale” field (table, Write window): factor or range
         public static bool TryParse(string s, out double factor, out double offset, out string range)
         {
             offset = 0; range = "";
@@ -101,6 +101,6 @@ namespace ModbusScanner
             return true;
         }
 
-        public const string Help = "Scală: un număr (0.1, /10) sau un domeniu: brut → valoare, ex. 0…27648 → 0…10 (sau 4000;20000;0;100).";
+        public static readonly string Help = Lang.T("Scale: a number (0.1, /10) or a range: raw → value, e.g. 0…27648 → 0…10 (or 4000;20000;0;100).");
     }
 }

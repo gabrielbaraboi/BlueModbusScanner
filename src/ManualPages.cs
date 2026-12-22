@@ -1,6 +1,6 @@
 ﻿namespace ModbusScanner
 {
-    // Generat din manualul PDF de /tmp/claude-0/manual_pages.py la împachetare: pagina fiecărei secțiuni.
+    // Generated from the PDF manual: the page of each section.
     static class ManualPages
     {
         static readonly int[] Pages = { 1, 5, 6, 20, 22, 24, 25, 28, 29, 31, 31, 32 };

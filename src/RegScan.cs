@@ -5,8 +5,8 @@ using System.Threading;
 
 namespace ModbusScanner
 {
-    // cauta ce adrese exista pe un dispozitiv: citeste in blocuri, iar unde primeste
-    // "adresa ilegala" imparte blocul pana gaseste exact registrele valide
+    // finds which addresses exist on a device: reads in blocks and, where it gets
+    // "illegal address", splits the block until it finds exactly the valid registers
     public class RegScanner
     {
         public ModbusClient Client;
@@ -14,17 +14,17 @@ namespace ModbusScanner
         public Area Area = Area.HoldingRegister;
         public int From, To;
         public int Block = 100;
-        public int SampleStep = 1;      // 1 = complet; >1 = rapid (esantionare)
+        public int SampleStep = 1;      // 1 = complete; >1 = fast (sampling)
         public int Retries = 1;
         public int DelayMs;
-        public int MaxTimeouts = 20;    // timeout-uri la rand dupa care ne oprim
+        public int MaxTimeouts = 20;    // consecutive timeouts after which it stops
 
         public volatile bool Stop;
-        public Action<int, int, bool> Mark;   // 1.18: pentru hartă – adresa, câte, există?
+        public Action<int, int, bool> Mark;   // 1.18: for the map – address, count, exists?
         void Tell(int a, int n, bool ok) { var h = Mark; if (h != null) h(a, n, ok); }
         public long Requests, Done, Total;
         public string Current = "";
-        public string Result;           // mesaj final
+        public string Result;           // final message
         public bool Aborted;
 
         public readonly SortedDictionary<int, ushort> Regs = new SortedDictionary<int, ushort>();
@@ -65,15 +65,15 @@ namespace ModbusScanner
                 catch (ModbusException ex)
                 {
                     consecutiveTimeouts = 0;
-                    if (ex.Code == 1) throw new InvalidOperationException("Dispozitivul nu suportă funcția " + ((int)Area).ToString("X2") + " (excepție 01). Alege altă zonă.");
-                    if (ex.Code == 10 || ex.Code == 11) throw new InvalidOperationException("Gateway-ul spune că dispozitivul " + Slave + " nu răspunde (excepție " + ex.Code.ToString("X2") + ").");
-                    return R.Invalid; // 02 / 03 / 04: in bloc exista adrese care nu exista
+                    if (ex.Code == 1) throw new InvalidOperationException(Lang.T("The device does not support function ") + ((int)Area).ToString("X2") + Lang.T(" (exception 01). Choose another area."));
+                    if (ex.Code == 10 || ex.Code == 11) throw new InvalidOperationException(Lang.T("The gateway says that device ") + Slave + Lang.T(" does not respond (exception ") + ex.Code.ToString("X2") + ").");
+                    return R.Invalid; // 02 / 03 / 04: the block contains addresses that do not exist
                 }
                 catch (TimeoutException)
                 {
                     if (attempt < Retries) continue;
                     if (++consecutiveTimeouts >= MaxTimeouts)
-                        throw new InvalidOperationException(MaxTimeouts + " cereri la rând fără răspuns – dispozitivul nu răspunde (sau ignoră adresele inexistente; mărește limita de timeout-uri).");
+                        throw new InvalidOperationException(MaxTimeouts + Lang.T(" requests in a row without a response – the device does not respond (or ignores addresses that do not exist; raise the timeout limit)."));
                     return R.NoReply;
                 }
                 catch (CrcException)
@@ -89,7 +89,7 @@ namespace ModbusScanner
             }
         }
 
-        // imparte blocul pana ajunge la adrese individuale
+        // splits the block down to single addresses
         void Probe(int start, int count)
         {
             if (Stop || count <= 0) return;
@@ -126,7 +126,7 @@ namespace ModbusScanner
                 if (SampleStep <= 1) ProbeRange(From, To);
                 else
                 {
-                    // rapid: citim o adresa din SampleStep; cercetam complet doar intervalele de langa adrese gasite
+                    // fast: read one address in SampleStep; search fully only the intervals next to addresses found
                     var samples = new List<int>();
                     for (long a = From; a <= To; a += SampleStep) samples.Add((int)a);
                     if (samples[samples.Count - 1] != To) samples.Add(To);
@@ -146,7 +146,7 @@ namespace ModbusScanner
                     Total += extra;
                     foreach (var kv in todo) { if (Stop) break; ProbeRange(kv.Key, kv.Value); }
                 }
-                Result = Stop ? "Oprit." : "Gata.";
+                Result = Stop ? Lang.T("Stopped.") : Lang.T("Done.");
                 Aborted = Stop;
             }
             catch (Exception ex)
@@ -156,7 +156,7 @@ namespace ModbusScanner
             }
         }
 
-        // intervale continue de adrese gasite
+        // continuous ranges of found addresses
         public List<KeyValuePair<int, int>> Ranges()
         {
             var l = new List<KeyValuePair<int, int>>();
