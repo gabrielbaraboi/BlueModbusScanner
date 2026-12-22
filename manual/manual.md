@@ -1,6 +1,6 @@
 # Manual BlueModbus Scanner
 
-<p class="sub">Versiunea 1.19.1 · Gabriel Baraboi · 22 decembrie 2026</p>
+<p class="sub">Versiunea 1.19.2 · Gabriel Baraboi · 22 decembrie 2026</p>
 
 BlueModbus Scanner citește, scrie, caută și decodează Modbus RTU, Modbus TCP și RTU over TCP dintr-un singur program Windows și poate simula un echipament slave. Autor: Gabriel Baraboi. Manualul ia fiecare tab pe rând, în ordinea din aplicație.
 
@@ -26,7 +26,7 @@ BlueModbus Scanner citește, scrie, caută și decodează Modbus RTU, Modbus TCP
 
 Merge pe Windows 10 și 11 cu .NET Framework 4, care e inclus în Windows.
 
-**Cu installer (recomandat).** Rulează `BlueModbusScanner_Setup_1.19.1.exe` → **Înainte** → bifezi dacă vrei scurtătură pe desktop → **Instalează**. Programul se instalează doar pentru utilizatorul tău, în `%LOCALAPPDATA%\Programs\BlueModbus Scanner`, deci nu cere drepturi de administrator. Apare în meniul Start (împreună cu manualul) și în **Setări → Aplicații → Aplicații instalate**, de unde îl poți dezinstala. Pentru o versiune nouă rulezi installer-ul nou peste cel vechi: setările și listele rămân. Installer-ul asociază și fișierele `.mbl`: dublu-click pe o listă primită de la un coleg o deschide direct în program. O listă `.mbl` sau un tabel `.csv` se poate și trage cu mouse-ul peste fereastră.
+**Cu installer (recomandat).** Rulează `BlueModbusScanner_Setup_1.19.2.exe` → **Înainte** → bifezi dacă vrei scurtătură pe desktop → **Instalează**. Programul se instalează doar pentru utilizatorul tău, în `%LOCALAPPDATA%\Programs\BlueModbus Scanner`, deci nu cere drepturi de administrator. Apare în meniul Start (împreună cu manualul) și în **Setări → Aplicații → Aplicații instalate**, de unde îl poți dezinstala. Pentru o versiune nouă rulezi installer-ul nou peste cel vechi: setările și listele rămân. Installer-ul asociază și fișierele `.mbl`: dublu-click pe o listă primită de la un coleg o deschide direct în program. O listă `.mbl` sau un tabel `.csv` se poate și trage cu mouse-ul peste fereastră.
 
 Programul se numea înainte „Modbus Scanner”. Dacă ai instalat versiunea 1.3, installer-ul nou o dezinstalează singur, iar la prima pornire programul preia setările și listele vechi.
 

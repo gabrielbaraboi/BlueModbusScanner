@@ -1,5 +1,9 @@
 # Istoricul versiunilor
 
+## 1.19.2 – 22 decembrie 2026
+
+- Versiune de probă pentru actualizarea din program. Programul funcționează la fel ca 1.19.1.
+
 ## 1.19.1 – 22 decembrie 2026
 
 - Actualizările se caută în repo-ul GitHub BlueModbusScanner.

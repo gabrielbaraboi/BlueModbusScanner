@@ -33,10 +33,10 @@ Ce face fiecare fișier: [README_SURSA.txt](README_SURSA.txt). Istoricul versiun
 
 ### O versiune nouă
 
-1. Schimbă numărul în `src/Program.cs` și `installer/BlueModbusScanner.nsi`, completează `CHANGELOG.md`.
-2. Compilează programul și installer-ul.
-3. `python3 tools/release.py FOLDER VERSIUNE "DATA"` scrie `actualizare.txt`.
-4. Publică toate fișierele ca release `vVERSIUNE` aici, marcat **Latest**. Programele instalate îl găsesc în cel mult o zi.
+1. Schimbă numărul în `src/Program.cs` și `installer/BlueModbusScanner.nsi` și completează `CHANGELOG.md`: primul rând al versiunii are data, iar liniile cu „- ” apar ca noutăți în fereastra de actualizare.
+2. După push: **Actions → Publică versiunea → Run workflow**. GitHub compilează, face installer-ul, zip-ul și `actualizare.txt`, apoi publică release-ul ca **Latest**. Programele instalate îl găsesc în cel mult o zi.
+
+Același lucru, fără publicare: `tools/release.sh` (Linux), cu rezultatul în `out/`.
 
 Fără `actualizare.txt`, sau dacă un fișier e schimbat după ce a fost scris, programul refuză actualizarea.
 
