@@ -1,5 +1,10 @@
 # Istoricul versiunilor
 
+## 1.19.1 – 22 decembrie 2026
+
+- Actualizările se caută în repo-ul GitHub BlueModbusScanner.
+- 1.19.0 căuta la altă adresă, deci nu se poate actualiza singură: 1.19.1 se instalează peste ea.
+
 ## 1.19.0 – 22 decembrie 2026
 
 - Programul caută o dată pe zi dacă există o versiune nouă pe GitHub și o anunță în dreapta jos.

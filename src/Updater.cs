@@ -68,7 +68,7 @@ namespace ModbusScanner
     static class Updater
     {
         public const string ExeName = "BlueModbusScanner.exe", AfterArg = "--dupa-actualizare", OldExt = ".vechi";
-        const string GitHub = "https://github.com/gabrielbaraboi/BlueModbusScanner-releases/releases";
+        const string GitHub = "https://github.com/gabrielbaraboi/BlueModbusScanner/releases";
         internal static string Base = GitHub;   // testele pun aici un server local
 
         public static bool Auto = true;         // caută singur, o dată pe zi
