@@ -147,8 +147,10 @@ namespace ModbusScanner
 
             int BoxW { get { return Theme.S(132); } } int BoxH { get { return Theme.S(62); } } int BusX { get { return Theme.S(400); } }
             int PerRow { get { return Math.Max(1, (ClientSize.Width - BusX - Theme.S(26)) / (BoxW + Theme.S(14))); } }
-            internal Rectangle DeviceRect(int i) { int n = PerRow; return new Rectangle(BusX + Theme.S(26) + i % n * (BoxW + Theme.S(14)), Theme.S(16) + i / n * (BoxH + Theme.S(18)), BoxW, BoxH); }
-            void Relayout() { int rows = m.Direct ? 1 : (m.Devices.Count + PerRow - 1) / PerRow; AutoScrollMinSize = new Size(0, Theme.S(24) + rows * (BoxH + Theme.S(18))); }
+            internal Rectangle DeviceRect(int i) { int n = PerRow; return new Rectangle(BusX + Theme.S(26) + i % n * (BoxW + Theme.S(14)), BusY(i / n) + Theme.S(20), BoxW, BoxH); }
+            // the devices hang from the bus in parallel, as on RS485: one that is silent does not cut off the others
+            internal int BusY(int row) { return Theme.S(16) + BoxH / 2 + row * (BoxH + Theme.S(36)); }
+            void Relayout() { int rows = m.Direct ? 1 : (m.Devices.Count + PerRow - 1) / PerRow; AutoScrollMinSize = new Size(0, m.Direct || rows == 0 ? Theme.S(32) + BoxH : BusY(rows - 1) + Theme.S(30) + BoxH); }
             protected override void OnResize(EventArgs e) { base.OnResize(e); Relayout(); }
 
             protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); bool h = false; foreach (var kv in hits) if (kv.Key.Contains(e.Location)) h = true; Cursor = h ? Cursors.Hand : Cursors.Default; }
@@ -187,8 +189,14 @@ namespace ModbusScanner
                     using (var p = new Pen(busCol, Theme.S(3)))
                     {
                         g.DrawLine(p, mid.Right, cy, BusX, cy);
-                        int last = DeviceRect((rows - 1) * n).Y + off + bh / 2; if (rows > 1) g.DrawLine(p, BusX, cy, BusX, last);
-                        for (int r = 0; r < rows; r++) { int ry = DeviceRect(r * n).Y + off + bh / 2; g.DrawLine(p, BusX, ry, DeviceRect(Math.Min(m.Devices.Count, (r + 1) * n) - 1).Left, ry); }
+                        if (rows > 1) g.DrawLine(p, BusX, cy, BusX, BusY(rows - 1) + off);
+                        for (int r = 0; r < rows; r++) { var end = DeviceRect(Math.Min(m.Devices.Count, (r + 1) * n) - 1); g.DrawLine(p, BusX, BusY(r) + off, end.X + end.Width / 2, BusY(r) + off); }
+                    }
+                    for (int i = 0; i < m.Devices.Count; i++)
+                    {
+                        var r = DeviceRect(i); int x = r.X + r.Width / 2, top = BusY(i / n) + off, k = Theme.S(9); var h = m.Line == Health.Bad || m.Line == Health.Off ? Health.Off : m.Devices[i].State;
+                        using (var p = new Pen(ColorOf(h), Theme.S(3))) { if (h == Health.Bad || h == Health.Off || h == Health.Unknown) p.DashPattern = new[] { 1.6f, 1.2f }; g.DrawLine(p, x, top, x, r.Y + off); }
+                        using (var br = new SolidBrush(busCol)) g.FillEllipse(br, x - k / 2f, top - k / 2f, k, k);
                     }
                 }
                 // frames: request to the right (cyan), response back (green)

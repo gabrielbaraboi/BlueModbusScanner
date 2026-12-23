@@ -4,3 +4,4 @@
 - Biblioteca de aparate: liste de registre gata făcute, din „Deschide listă”. Alegi aparatul și ID-ul; după prima folosire merge și fără internet.
 - „Trimite un aparat…” face din lista ta un fișier pentru bibliotecă, fără conexiune, ID și grup.
 - Graficul își păstrează istoricul după închiderea programului: ultimele 7 zile. Ferestre noi: 1 zi și 7 zile.
+- Schema legăturii: aparatele sunt desenate în paralel pe magistrală; unul care nu răspunde nu mai pare că le taie pe următoarele.

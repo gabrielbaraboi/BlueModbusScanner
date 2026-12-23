@@ -7,6 +7,7 @@
 - “Share a device…” makes a library file from your list, without the connection, slave ID and group.
 - The chart keeps its history after the application is closed: the last 7 days, up to 50,000 values for each register. New time windows: 1 day and 7 days.
 - “Clear chart” also clears the saved history.
+- Link diagram: devices are drawn in parallel on the bus, so one that does not respond no longer seems to cut off the ones after it.
 
 ## 1.20.0 – 23 December 2026
 
