@@ -1,0 +1,20 @@
+﻿#ModbusScanner list v1
+#Vendor	Acrel
+#Model	ADL200
+#Settings	
+#Source	https://resourcewebsite.singoo.cc/16111925445386392/en/pdf/1787652363579/412%20ADL200%20Installation%20and%20operation%20instruction%20V1.5.pdf
+#Note	From the manual V1.5.
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Voltage	1	3	11	UINT16	AB	0.1	0	V	0	1						
+Current	1	3	12	UINT16	AB	0.01	0	A	0	2						
+Active power	1	3	13	INT16	AB	0.001	0	kW	0	3						
+Reactive power	1	3	14	INT16	AB	0.001	0	kVAr	0	3						
+Apparent power	1	3	15	UINT16	AB	0.001	0	kVA	0	3						
+Power factor	1	3	16	INT16	AB	0.001	0		0	3						
+Frequency	1	3	17	UINT16	AB	0.01	0	Hz	0	2						
+Total active energy	1	3	0	UINT32	ABCD	0.01	0	kWh	0	2						
+Active energy import	1	3	104	UINT32	ABCD	0.01	0	kWh	0	2						
+Active energy export	1	3	114	UINT32	ABCD	0.01	0	kWh	0	2						
+Total reactive energy	1	3	176	UINT32	ABCD	0.01	0	kVArh	0	2						
+Reactive energy import	1	3	186	UINT32	ABCD	0.01	0	kVArh	0	2						
+Reactive energy export	1	3	196	UINT32	ABCD	0.01	0	kVArh	0	2						

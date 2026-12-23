@@ -1,0 +1,39 @@
+﻿#ModbusScanner list v1
+#Vendor	Acrel
+#Model	ADL400
+#Settings	
+#Source	https://en.hopewind.com/bocupload/2024/04/24/171392185261741g1jg.pdf
+#Note	From the manual V1.4. For direct connection: with current transformers the energy must be multiplied by PT x CT, so use the ADL400 CT list. The line voltages have no resolution in the manual; 0.1 V is assumed.
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Voltage L1-N	1	3	97	UINT16	AB	0.1	0	V	0	1						
+Voltage L2-N	1	3	98	UINT16	AB	0.1	0	V	0	1						
+Voltage L3-N	1	3	99	UINT16	AB	0.1	0	V	0	1						
+Voltage L1-L2	1	3	120	UINT16	AB	0.1	0	V	0	1						
+Voltage L2-L3	1	3	121	UINT16	AB	0.1	0	V	0	1						
+Voltage L3-L1	1	3	122	UINT16	AB	0.1	0	V	0	1						
+Current L1	1	3	100	UINT16	AB	0.01	0	A	0	2						
+Current L2	1	3	101	UINT16	AB	0.01	0	A	0	2						
+Current L3	1	3	102	UINT16	AB	0.01	0	A	0	2						
+Active power L1	1	3	103	INT16	AB	0.001	0	kW	0	3						
+Active power L2	1	3	104	INT16	AB	0.001	0	kW	0	3						
+Active power L3	1	3	105	INT16	AB	0.001	0	kW	0	3						
+Total active power	1	3	106	INT16	AB	0.001	0	kW	0	3						
+Reactive power L1	1	3	107	INT16	AB	0.001	0	kVAr	0	3						
+Reactive power L2	1	3	108	INT16	AB	0.001	0	kVAr	0	3						
+Reactive power L3	1	3	109	INT16	AB	0.001	0	kVAr	0	3						
+Total reactive power	1	3	110	INT16	AB	0.001	0	kVAr	0	3						
+Apparent power L1	1	3	111	INT16	AB	0.001	0	kVA	0	3						
+Apparent power L2	1	3	112	INT16	AB	0.001	0	kVA	0	3						
+Apparent power L3	1	3	113	INT16	AB	0.001	0	kVA	0	3						
+Total apparent power	1	3	114	INT16	AB	0.001	0	kVA	0	3						
+Power factor L1	1	3	115	INT16	AB	0.001	0		0	3						
+Power factor L2	1	3	116	INT16	AB	0.001	0		0	3						
+Power factor L3	1	3	117	INT16	AB	0.001	0		0	3						
+Total power factor	1	3	118	INT16	AB	0.001	0		0	3						
+Frequency	1	3	119	UINT16	AB	0.01	0	Hz	0	2						
+Total active energy	1	3	0	UINT32	ABCD	0.01	0	kWh	0	2						
+Active energy import	1	3	10	UINT32	ABCD	0.01	0	kWh	0	2						
+Active energy export	1	3	20	UINT32	ABCD	0.01	0	kWh	0	2						
+Total reactive energy	1	3	30	UINT32	ABCD	0.01	0	kVArh	0	2						
+Reactive energy import	1	3	40	UINT32	ABCD	0.01	0	kVArh	0	2						
+Reactive energy export	1	3	50	UINT32	ABCD	0.01	0	kVArh	0	2						

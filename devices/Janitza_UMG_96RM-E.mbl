@@ -1,0 +1,46 @@
+﻿#ModbusScanner list v1
+#Vendor	Janitza
+#Model	UMG 96RM-E
+#Settings	8N2
+#Source	https://asset.conrad.com/media10/add/160267/c1/-/de/000398773ML02/upute-za-rukovanje-398773-janitza-umg96rm-e.pdf
+#Note	From the UMG 96RM-E Modbus address list, frequently required readings.
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Voltage L1-N	1	3	19000	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L2-N	1	3	19002	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L3-N	1	3	19004	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L1-L2	1	3	19006	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L2-L3	1	3	19008	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L3-L1	1	3	19010	FLOAT32	ABCD	1	0	V	0	1						
+Current L1	1	3	19012	FLOAT32	ABCD	1	0	A	0	2						
+Current L2	1	3	19014	FLOAT32	ABCD	1	0	A	0	2						
+Current L3	1	3	19016	FLOAT32	ABCD	1	0	A	0	2						
+Neutral current	1	3	19018	FLOAT32	ABCD	1	0	A	0	2						
+Active power L1	1	3	19020	FLOAT32	ABCD	0.001	0	kW	0	2						
+Active power L2	1	3	19022	FLOAT32	ABCD	0.001	0	kW	0	2						
+Active power L3	1	3	19024	FLOAT32	ABCD	0.001	0	kW	0	2						
+Total active power	1	3	19026	FLOAT32	ABCD	0.001	0	kW	0	2						
+Apparent power L1	1	3	19028	FLOAT32	ABCD	0.001	0	kVA	0	2						
+Apparent power L2	1	3	19030	FLOAT32	ABCD	0.001	0	kVA	0	2						
+Apparent power L3	1	3	19032	FLOAT32	ABCD	0.001	0	kVA	0	2						
+Total apparent power	1	3	19034	FLOAT32	ABCD	0.001	0	kVA	0	2						
+Reactive power L1	1	3	19036	FLOAT32	ABCD	0.001	0	kVAr	0	2						
+Reactive power L2	1	3	19038	FLOAT32	ABCD	0.001	0	kVAr	0	2						
+Reactive power L3	1	3	19040	FLOAT32	ABCD	0.001	0	kVAr	0	2						
+Total reactive power	1	3	19042	FLOAT32	ABCD	0.001	0	kVAr	0	2						
+Cos phi L1	1	3	19044	FLOAT32	ABCD	1	0		0	3						
+Cos phi L2	1	3	19046	FLOAT32	ABCD	1	0		0	3						
+Cos phi L3	1	3	19048	FLOAT32	ABCD	1	0		0	3						
+Frequency	1	3	19050	FLOAT32	ABCD	1	0	Hz	0	2						
+Total active energy	1	3	19060	FLOAT32	ABCD	0.001	0	kWh	0	1						
+Active energy import	1	3	19068	FLOAT32	ABCD	0.001	0	kWh	0	1						
+Active energy export	1	3	19076	FLOAT32	ABCD	0.001	0	kWh	0	1						
+Total apparent energy	1	3	19084	FLOAT32	ABCD	0.001	0	kVAh	0	1						
+Total reactive energy	1	3	19092	FLOAT32	ABCD	0.001	0	kVArh	0	1						
+Reactive energy, inductive	1	3	19100	FLOAT32	ABCD	0.001	0	kVArh	0	1						
+Reactive energy, capacitive	1	3	19108	FLOAT32	ABCD	0.001	0	kVArh	0	1						
+THD voltage L1	1	3	19110	FLOAT32	ABCD	1	0	%	0	1						
+THD voltage L2	1	3	19112	FLOAT32	ABCD	1	0	%	0	1						
+THD voltage L3	1	3	19114	FLOAT32	ABCD	1	0	%	0	1						
+THD current L1	1	3	19116	FLOAT32	ABCD	1	0	%	0	1						
+THD current L2	1	3	19118	FLOAT32	ABCD	1	0	%	0	1						
+THD current L3	1	3	19120	FLOAT32	ABCD	1	0	%	0	1						

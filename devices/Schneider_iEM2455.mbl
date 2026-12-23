@@ -1,0 +1,20 @@
+﻿#ModbusScanner list v1
+#Vendor	Schneider Electric
+#Model	iEM2455
+#Settings	19200 8E1
+#Source	https://res.cloudinary.com/sonepar-fr/raw/upload/s--_tRQV1hU--/v1/documents/1887/7EN02-0468.pdf
+#Note	From the user manual 7EN02-0468-00, for the default register map (rFt). If the meter is set to the SE map, every address is one lower. The power factor goes from -2 to 2 and shows the quadrant.
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Current	1	3	3000	FLOAT32	ABCD	1	0	A	0	2						
+Voltage	1	3	3028	FLOAT32	ABCD	1	0	V	0	1						
+Active power	1	3	3054	FLOAT32	ABCD	1	0	kW	0	3						
+Reactive power	1	3	3068	FLOAT32	ABCD	1	0	kVAr	0	3						
+Apparent power	1	3	3076	FLOAT32	ABCD	1	0	kVA	0	3						
+Power factor (raw)	1	3	3084	FLOAT32	ABCD	1	0		0	3						
+Frequency	1	3	3110	FLOAT32	ABCD	1	0	Hz	0	2						
+Active energy import	1	3	3204	INT64	ABCD	0.001	0	kWh	0	2						
+Active energy export	1	3	3208	INT64	ABCD	0.001	0	kWh	0	2						
+Total active energy	1	3	3212	INT64	ABCD	0.001	0	kWh	0	2						
+Reactive energy import	1	3	3220	INT64	ABCD	0.001	0	kVArh	0	2						
+Reactive energy export	1	3	3224	INT64	ABCD	0.001	0	kVArh	0	2						
+Total reactive energy	1	3	3228	INT64	ABCD	0.001	0	kVArh	0	2						
