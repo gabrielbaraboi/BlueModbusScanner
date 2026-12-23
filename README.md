@@ -19,6 +19,7 @@ Find, read, write, chart and decode Modbus RTU, Modbus TCP and RTU over TCP from
 - Write straight from the table, with confirmation and read-back. **Read only** blocks every write.
 - Scale by factor or range (`0…27648 → 0…10`), units, states (`0=Off, 1=On, 2=Fault`), named bits, normal limits.
 - Write lists: a set of values for one or more devices, verified after each write, with a restore of the previous values.
+- **Device library**: ready-made register lists for energy meters; choose the device and the slave ID. [Add yours](devices/README.md).
 - Import from Excel or CSV, export the register map and the values read.
 
 ### Find devices and registers
@@ -28,11 +29,13 @@ Find, read, write, chart and decode Modbus RTU, Modbus TCP and RTU over TCP from
 - **Find the type from the value**: enter what the device display shows and get the matching type, byte order and scale.
 - Reads the vendor, model and version from devices that support it (FC43).
 
+![Device library: meters and their registers](docs/img/device-library.png)
+
 ![Find devices: ID map and results](docs/img/find-devices.png)
 
 ### Chart and logging
 
-Live chart with two axes, zoom, limits and export as an image. CSV logging of all registers or only those on the chart.
+Live chart with two axes, zoom, limits and export as an image. The last 7 days stay on the chart after the application is closed. CSV logging of all registers or only those on the chart.
 
 ![Chart with two axes and the normal range](docs/img/chart.png)
 
@@ -42,9 +45,12 @@ Live chart with two axes, zoom, limits and export as an image. CSV logging of al
 - **Link diagram** shows where the link breaks: PC, gateway or a single device.
 - **Line test** reads the same register hundreds of times and tells how good the line is.
 - Statistics for each slave ID: timeouts, CRC errors, exceptions, response times.
+- **Line summary** listens to a line where a PLC or SCADA already talks: which IDs it asks, who answers, who does not and how fast.
 - Every frame, coloured and decoded field by field.
 
 ![Link diagram: ID 7 does not respond](docs/img/link-diagram.png)
+
+![Line summary: what the master asks and who answers](docs/img/line-summary.png)
 
 ### Simulate a slave
 

@@ -1,0 +1,4 @@
+device=Eastron_SDM230.mbl|1245|820aff4a4879aa0d38143298a2877b239472b904f9780652a82507dbcd860a6b|Eastron|SDM230|9600 8N1|16|https://res.cloudinary.com/fastron-electronics/image/upload/v1619064123/Eastron%20Europe/SDM230-MODBUS_Protocol.pdf
+device=Eastron_SDM630.mbl|1889|d23c6bb4b7676a096013004a7af9a583495b4fd6aeaa123776480200831e525e|Eastron|SDM630|9600 8N1|29|https://www.varmepumpsforum.com/Eastron_SDM630_Modbus_protocol_V1.5.pdf
+device=Schneider_iEM3150_iEM3250_iEM3350.mbl|1408|add1071cf96ccc705d29807eec2deea4c0f92ca0847cfe41e8f091af8d60a20d|Schneider Electric|iEM3150 / iEM3250 / iEM3350||19|https://docs.rs-online.com/8423/A700000014066047.pdf
+device=Schneider_iEM3155_iEM3255_iEM3355.mbl|1724|c08ee2c6787b93f962919723818720d0e897a18739c5891af46516a6dd334f99|Schneider Electric|iEM3155 / iEM3255 / iEM3355||24|https://docs.rs-online.com/8423/A700000014066047.pdf

@@ -111,9 +111,10 @@ namespace ModbusScanner
             SetupPortWatch();
             SetupDragDrop();
             SetupUpdate();                    // 1.19
+            SetupChartHistory();              // 1.21
             UpdateTitle();
             Shown += (s, e) => { if (!string.IsNullOrEmpty(StartupFile)) OpenAnyFile(StartupFile); else if (firstRun && AutoWizard) BeginInvoke((Action)ShowWizard); };
-            FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); if (client != null) client.Close(); ShutdownTerminal(); StopSlave(); };
+            FormClosing += (s, e) => { SaveSettings(); SaveAutoList(); StopLogging(); poller.Stop(); SaveChartHistory(true); if (client != null) client.Close(); ShutdownTerminal(); StopSlave(); };
             FormClosing += (s, e) => CloseDetachedWindows();   // after saving the settings (which remember the separate windows)
             DebugInit();
             TermInit();

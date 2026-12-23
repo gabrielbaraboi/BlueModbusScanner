@@ -1,11 +1,11 @@
-BlueModbus Scanner v1.20.0
+BlueModbus Scanner v1.21.0
 Author: Gabriel Baraboi
 
 Test and diagnostics tool for Modbus RTU (COM), Modbus TCP and RTU over TCP.
 Interface in English and Romanian: ? (About) -> Language / Limba.
 
 INSTALLED VERSION
-  Run BlueModbusScanner_Setup_1.20.0.exe. It installs only for the current user, no
+  Run BlueModbusScanner_Setup_1.21.0.exe. It installs only for the current user, no
   administrator rights needed. A newer version is installed over the old one; lists and
   settings are kept.
 

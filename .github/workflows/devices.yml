@@ -1,0 +1,23 @@
+# Rewrites devices/index.txt after a register list is added or changed. It changes only that file.
+name: Device library index
+on:
+  push:
+    branches: [main]
+    paths: ['devices/*.mbl']
+permissions:
+  contents: write
+concurrency: devices
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/devices.py
+      - name: Save the index
+        run: |
+          git diff --quiet -- devices/index.txt && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add devices/index.txt
+          git commit -m "Device library index"
+          git push

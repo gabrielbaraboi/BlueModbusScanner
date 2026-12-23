@@ -128,7 +128,7 @@ namespace ModbusScanner
         // the moment under the mouse stays in place
         internal void ZoomAt(int x, double factor)
         {
-            long w = ViewWindow.Ticks, nw = Math.Max(TimeSpan.TicksPerSecond * 2, Math.Min(TimeSpan.TicksPerHour * 12, (long)(w * factor)));
+            long w = ViewWindow.Ticks, nw = Math.Max(TimeSpan.TicksPerSecond * 2, Math.Min(ChartHistory.Keep.Ticks, (long)(w * factor)));
             if (nw == w) return;
             var p = lastPlot.Width > 0 ? lastPlot : new Rectangle(0, 0, Math.Max(1, Width), Height);
             double f = Math.Max(0, Math.Min(1, (x - p.Left) / (double)p.Width));
@@ -352,13 +352,15 @@ namespace ModbusScanner
 
             // time axis
             double secs = win.TotalSeconds;
-            double[] steps = { 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200 };
+            double[] steps = { 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400 };
             double xs = steps[steps.Length - 1];
             foreach (var st in steps) if (secs / st <= Math.Max(3, plot.Width / (90 * k))) { xs = st; break; }
             long stepTicks = (long)(xs * TimeSpan.TicksPerSecond);
             long first = (t0 / stepTicks + 1) * stepTicks;
             string fmt = xs < 60 ? "HH:mm:ss" : "HH:mm";
             if (xs < 1) fmt = "HH:mm:ss.f";
+            bool otherDay = new DateTime(t0).Date != DateTime.Today;   // 1.21: yesterday's values: the date too
+            if (otherDay) fmt = xs >= 86400 ? "dd.MM" : "dd.MM " + fmt;
             for (long t = first; t <= t1; t += stepTicks)
             {
                 float px = plot.Left + (float)((t - t0) / (double)(t1 - t0) * plot.Width);
@@ -429,7 +431,7 @@ namespace ModbusScanner
                     using (var b = new SolidBrush(SeriesColor(s))) g.FillEllipse(b, mouseX - r, py - r, 2 * r, 2 * r);
                     using (var p = new Pen(back, 1.5f)) g.DrawEllipse(p, mouseX - r, py - r, 2 * r, 2 * r);
                 }
-                var ts = new DateTime(cursorT).ToString("HH:mm:ss", ci);
+                var ts = new DateTime(cursorT).ToString(otherDay ? "dd.MM HH:mm:ss" : "HH:mm:ss", ci);
                 var tsz = g.MeasureString(ts, valFont);
                 var tr = new RectangleF(mouseX - tsz.Width / 2 - 4 * k, plot.Bottom + 2 * k, tsz.Width + 8 * k, tsz.Height + 2 * k);
                 using (var b = new SolidBrush(Theme.BrandBlack)) g.FillRectangle(b, tr);

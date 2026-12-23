@@ -109,6 +109,7 @@ namespace ModbusScanner
                 m.Items.Add(it);
             }
             m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(Lang.T("Device library…"), null, (s, e) => ShowDeviceLibrary());
             m.Items.Add(Lang.T("From another file…"), null, (s, e) => OpenList());
             m.Items.Add(Lang.T("Open the templates folder"), null, (s, e) =>
             {

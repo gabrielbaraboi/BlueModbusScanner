@@ -1,0 +1,23 @@
+﻿#ModbusScanner list v1
+#Vendor	Eastron
+#Model	SDM230
+#Settings	9600 8N1
+#Source	https://res.cloudinary.com/fastron-electronics/image/upload/v1619064123/Eastron%20Europe/SDM230-MODBUS_Protocol.pdf
+#Note	From the SDM230 Modbus protocol V1.1
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Voltage	1	4	0	FLOAT32	ABCD	1	0	V	0	1						
+Current	1	4	6	FLOAT32	ABCD	1	0	A	0	2						
+Active power	1	4	12	FLOAT32	ABCD	1	0	W	0	0						
+Apparent power	1	4	18	FLOAT32	ABCD	1	0	VA	0	0						
+Reactive power	1	4	24	FLOAT32	ABCD	1	0	VAr	0	0						
+Power factor	1	4	30	FLOAT32	ABCD	1	0		0	3						
+Phase angle	1	4	36	FLOAT32	ABCD	1	0	°	0	1						
+Frequency	1	4	70	FLOAT32	ABCD	1	0	Hz	0	2						
+Active energy import	1	4	72	FLOAT32	ABCD	1	0	kWh	0	2						
+Active energy export	1	4	74	FLOAT32	ABCD	1	0	kWh	0	2						
+Reactive energy import	1	4	76	FLOAT32	ABCD	1	0	kVArh	0	2						
+Reactive energy export	1	4	78	FLOAT32	ABCD	1	0	kVArh	0	2						
+Active power demand	1	4	84	FLOAT32	ABCD	1	0	W	0	0						
+Maximum active power demand	1	4	86	FLOAT32	ABCD	1	0	W	0	0						
+Total active energy	1	4	342	FLOAT32	ABCD	1	0	kWh	0	2						
+Total reactive energy	1	4	344	FLOAT32	ABCD	1	0	kVArh	0	2						

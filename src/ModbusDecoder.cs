@@ -50,7 +50,7 @@ namespace ModbusScanner
                 case 5: return "Write Single Coil";
                 case 6: return "Write Single Register";
                 case 7: return "Read Exception Status";
-                case 8: return "Diagnose";
+                case 8: return "Diagnostics";
                 case 11: return "Get Comm Event Counter";
                 case 12: return "Get Comm Event Log";
                 case 15: return "Write Multiple Coils";

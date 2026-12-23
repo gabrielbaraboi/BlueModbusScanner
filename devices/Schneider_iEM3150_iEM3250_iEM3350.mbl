@@ -1,0 +1,26 @@
+﻿#ModbusScanner list v1
+#Vendor	Schneider Electric
+#Model	iEM3150 / iEM3250 / iEM3350
+#Settings	
+#Source	https://docs.rs-online.com/8423/A700000014066047.pdf
+#Note	From the user manual DOCA0005EN-14. These models have no reactive or export values.
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Current L1	1	3	2999	FLOAT32	ABCD	1	0	A	0	2						
+Current L2	1	3	3001	FLOAT32	ABCD	1	0	A	0	2						
+Current L3	1	3	3003	FLOAT32	ABCD	1	0	A	0	2						
+Average current	1	3	3009	FLOAT32	ABCD	1	0	A	0	2						
+Voltage L1-L2	1	3	3019	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L2-L3	1	3	3021	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L3-L1	1	3	3023	FLOAT32	ABCD	1	0	V	0	1						
+Average voltage L-L	1	3	3025	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L1-N	1	3	3027	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L2-N	1	3	3029	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L3-N	1	3	3031	FLOAT32	ABCD	1	0	V	0	1						
+Average voltage L-N	1	3	3035	FLOAT32	ABCD	1	0	V	0	1						
+Active power L1	1	3	3053	FLOAT32	ABCD	1	0	kW	0	2						
+Active power L2	1	3	3055	FLOAT32	ABCD	1	0	kW	0	2						
+Active power L3	1	3	3057	FLOAT32	ABCD	1	0	kW	0	2						
+Total active power	1	3	3059	FLOAT32	ABCD	1	0	kW	0	2						
+Total power factor (raw)	1	3	3083	FLOAT32	ABCD	1	0		0	3						
+Frequency	1	3	3109	FLOAT32	ABCD	1	0	Hz	0	2						
+Active energy import	1	3	45099	FLOAT32	ABCD	1	0	kWh	0	1						

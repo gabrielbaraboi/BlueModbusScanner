@@ -60,6 +60,8 @@ namespace ModbusScanner
             l.Add(new Cmd(Lang.T("Identify the device (FC43)…"), "", Lang.T("vendor model version"), IdentifySelected, both));
             l.Add(new Cmd(Lang.T("Line test…"), "", Lang.T("quality rs485 crc errors"), ShowLineTest));
             l.Add(new Cmd(Lang.T("Link diagram…"), "", Lang.T("gateway network topology where it breaks diagnosis"), ShowLinkMap));
+            l.Add(new Cmd(Lang.T("Device library…"), "", Lang.T("template vendor meter download github"), ShowDeviceLibrary));
+            l.Add(new Cmd(Lang.T("Line summary (Terminal)…"), "", Lang.T("listen sniffer master rs485 who answers"), ShowBusWatch));
             l.Add(new Cmd(Lang.T("Statistics by slave ID…"), "", Lang.T("timeout percent response"), ShowSlaveStats));
             l.Add(new Cmd(Lang.T("Event history"), "", Lang.T("messages errors"), ShowHistory));
 

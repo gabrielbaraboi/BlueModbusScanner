@@ -1,0 +1,36 @@
+﻿#ModbusScanner list v1
+#Vendor	Eastron
+#Model	SDM630
+#Settings	9600 8N1
+#Source	https://www.varmepumpsforum.com/Eastron_SDM630_Modbus_protocol_V1.5.pdf
+#Note	From the SDM630 Modbus protocol V1.5
+#Nume	Slave	Zona	Adresa	Tip	Ordine	Scala	Grafic	Unitate	Pauza	Zecimale	Domeniu	Interval	Praguri	Axa	Grup	Biti
+Voltage L1-N	1	4	0	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L2-N	1	4	2	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L3-N	1	4	4	FLOAT32	ABCD	1	0	V	0	1						
+Current L1	1	4	6	FLOAT32	ABCD	1	0	A	0	2						
+Current L2	1	4	8	FLOAT32	ABCD	1	0	A	0	2						
+Current L3	1	4	10	FLOAT32	ABCD	1	0	A	0	2						
+Active power L1	1	4	12	FLOAT32	ABCD	1	0	W	0	0						
+Active power L2	1	4	14	FLOAT32	ABCD	1	0	W	0	0						
+Active power L3	1	4	16	FLOAT32	ABCD	1	0	W	0	0						
+Power factor L1	1	4	30	FLOAT32	ABCD	1	0		0	3						
+Power factor L2	1	4	32	FLOAT32	ABCD	1	0		0	3						
+Power factor L3	1	4	34	FLOAT32	ABCD	1	0		0	3						
+Average voltage L-N	1	4	42	FLOAT32	ABCD	1	0	V	0	1						
+Average current	1	4	46	FLOAT32	ABCD	1	0	A	0	2						
+Total active power	1	4	52	FLOAT32	ABCD	1	0	W	0	0						
+Total apparent power	1	4	56	FLOAT32	ABCD	1	0	VA	0	0						
+Total reactive power	1	4	60	FLOAT32	ABCD	1	0	VAr	0	0						
+Total power factor	1	4	62	FLOAT32	ABCD	1	0		0	3						
+Frequency	1	4	70	FLOAT32	ABCD	1	0	Hz	0	2						
+Voltage L1-L2	1	4	200	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L2-L3	1	4	202	FLOAT32	ABCD	1	0	V	0	1						
+Voltage L3-L1	1	4	204	FLOAT32	ABCD	1	0	V	0	1						
+Neutral current	1	4	224	FLOAT32	ABCD	1	0	A	0	2						
+Active energy import	1	4	72	FLOAT32	ABCD	1	0	kWh	0	2						
+Active energy export	1	4	74	FLOAT32	ABCD	1	0	kWh	0	2						
+Reactive energy import	1	4	76	FLOAT32	ABCD	1	0	kVArh	0	2						
+Reactive energy export	1	4	78	FLOAT32	ABCD	1	0	kVArh	0	2						
+Total active energy	1	4	342	FLOAT32	ABCD	1	0	kWh	0	2						
+Total reactive energy	1	4	344	FLOAT32	ABCD	1	0	kVArh	0	2						

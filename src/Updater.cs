@@ -104,6 +104,18 @@ namespace ModbusScanner
             return r;
         }
 
+        // a small file, with a size limit (device library)
+        internal static byte[] GetBytes(string url, int max)
+        {
+            using (var r = Open(url))
+            using (var s = r.GetResponseStream())
+            {
+                var ms = new MemoryStream(); var buf = new byte[8192]; int n;
+                while ((n = s.Read(buf, 0, buf.Length)) > 0) { ms.Write(buf, 0, n); if (ms.Length > max) throw new WebException(Lang.T("the file is too large")); }
+                return ms.ToArray();
+            }
+        }
+
         // the last published version; null if there is none yet
         public static UpdateInfo Fetch()
         {

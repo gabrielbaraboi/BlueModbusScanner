@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.0 – 23 December 2026
+
+- Terminal → “Line summary…”: listens to a line where a master already talks and shows which IDs it asks, who answers, who does not, how fast, and which registers are read. It sends nothing.
+- Device library: ready-made register lists, kept in this repository. Open list → “Device library…”, choose the device and the slave ID. It also works without internet after the first use.
+- “Share a device…” makes a library file from your list, without the connection, slave ID and group.
+- The chart keeps its history after the application is closed: the last 7 days, up to 50,000 values for each register. New time windows: 1 day and 7 days.
+- “Clear chart” also clears the saved history.
+
 ## 1.20.0 – 23 December 2026
 
 - Interface in English and Romanian: “?” (About) → Language / Limba, or Ctrl+K. New users get the language of their Windows; existing users stay on Romanian.

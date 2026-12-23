@@ -154,10 +154,13 @@ namespace ModbusScanner
             r2.Controls.Add(Lbl(Lang.T("Modbus decoding:"))); r2.Controls.Add(cbTDecode);
             r2.Controls.Add(Lbl(Lang.T("Pause between frames ms:"))); r2.Controls.Add(nTGap);
             r2.Controls.Add(chkTTime); r2.Controls.Add(chkTShowTx); r2.Controls.Add(chkTPause);
-            r2.Controls.Add(bClr); r2.Controls.Add(bCopy); r2.Controls.Add(bToParser); r2.Controls.Add(chkTLog);
+            var bSum = new Button { Text = Lang.T("Line summary…"), AutoSize = true, Margin = new Padding(12, 1, 3, 0) };
+            bSum.Click += (s, e) => ShowBusWatch();
+            r2.Controls.Add(bClr); r2.Controls.Add(bCopy); r2.Controls.Add(bToParser); r2.Controls.Add(bSum); r2.Controls.Add(chkTLog);
             var tip = new ToolTip();
             tip.SetToolTip(nTGap, Lang.T("Bytes that arrive less than this many ms apart are shown as a single frame.\nOn RS485 over USB use 20–50 ms; too small = frames broken into pieces."));
             tip.SetToolTip(bToParser, Lang.T("Sends the selected text (or all of it) to the Parser tab for field-by-field details."));
+            tip.SetToolTip(bSum, Lang.T("Listens to a line that already works (e.g. SCADA and meters): who the master asks, who answers and how fast. Sends nothing."));
             tip.SetToolTip(cbTDecode, Lang.T("Under each frame you see what it means in Modbus."));
             t.Controls.Add(r2, 0, 1);
 
@@ -366,7 +369,7 @@ namespace ModbusScanner
                         }
                         termLink = link;
                         termModeOpen = m;
-                        termCtx.Reset();
+                        termCtx.Reset(); busWatch.Reset();
                         assembler.Clear();
                         TermStatus(desc, false);
                         lblTStatus.ForeColor = Ui.Ok;
@@ -633,6 +636,7 @@ namespace ModbusScanner
                         Add(segs, plain, CInfo, Lang.T("        ↳ not Modbus\n"));
                         continue;
                     }
+                    busWatch.Feed(frames, e.Time);   // 1.21
                     foreach (var f in frames)
                         Add(segs, plain, f.Valid ? CDec : CDecBad, "        ↳ " + f.Summary + "\n");
                 }

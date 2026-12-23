@@ -45,7 +45,7 @@ namespace ModbusScanner
             gChart.Controls.Add(fc);
             fc.Controls.Add(new Label { Text = Lang.T("Time window:"), AutoSize = true });
             cbWindow = Ui.Combo(150);
-            foreach (var w in new[] { new Item<int>(30, Lang.T("30 seconds")), new Item<int>(60, Lang.T("1 minute")), new Item<int>(300, Lang.T("5 minutes")), new Item<int>(900, Lang.T("15 minutes")), new Item<int>(3600, Lang.T("1 hour")), new Item<int>(4 * 3600, Lang.T("4 hours")), new Item<int>(12 * 3600, Lang.T("12 hours")) })
+            foreach (var w in new[] { new Item<int>(30, Lang.T("30 seconds")), new Item<int>(60, Lang.T("1 minute")), new Item<int>(300, Lang.T("5 minutes")), new Item<int>(900, Lang.T("15 minutes")), new Item<int>(3600, Lang.T("1 hour")), new Item<int>(4 * 3600, Lang.T("4 hours")), new Item<int>(12 * 3600, Lang.T("12 hours")), new Item<int>(24 * 3600, Lang.T("1 day")), new Item<int>(7 * 24 * 3600, Lang.T("7 days")) })
                 cbWindow.Items.Add(w);
             cbWindow.SelectedIndex = 1;
             cbWindow.SelectedIndexChanged += (s, e) => { chart.Window = TimeSpan.FromSeconds(Ui.Get<int>(cbWindow)); chart.ResetView(); };
@@ -128,7 +128,7 @@ namespace ModbusScanner
 
         void AddChartPoints(Tag[] snapshot, DateTime time)
         {
-            long keepFrom = time.AddHours(-12).Ticks;
+            long keepFrom = (time - ChartHistory.Keep).Ticks;
             foreach (var t in snapshot)
             {
                 Series s;

@@ -6,7 +6,8 @@
 | `installer/` | NSIS script (English and Romanian) and the Romanian news shown in the update window |
 | `docs/` | the files that go into the installer, screenshots, this page |
 | `manual/` | text and images of the Romanian manual; `build.py`, then `pdf.js` make the PDF |
-| `tools/` | `release.sh` builds and packages a version; `release.py` writes `actualizare.txt` |
+| `devices/` | the device library; `index.txt` is written by the “Device library index” workflow |
+| `tools/` | `devices.py` checks the library and writes its index; `release.sh` builds and packages a version; `release.py` writes `actualizare.txt` |
 
 The code targets C# 5 and .NET Framework 4.0, so the compiler that comes with Windows is enough.
 
@@ -22,6 +23,9 @@ The code targets C# 5 and .NET Framework 4.0, so the compiler that comes with Wi
 | `Plc.cs` | PLC addresses (Xinje, Delta, Kinco) |
 | `MainForm*.cs` | the window, one file per tab or feature |
 | `ChartPanel.cs` | the chart |
+| `BusWatch.cs` | line summary: pairs the requests and answers heard by Terminal |
+| `ChartHistory.cs` | the chart history file |
+| `DeviceLib.cs` | the device library: index, download, sharing |
 | `Updater.cs` | update check, download and replacement |
 | `Lang.cs`, `Lang.Ro.cs` | interface language |
 
