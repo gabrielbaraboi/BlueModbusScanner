@@ -1919,6 +1919,7 @@
             "listen sniffer master rs485 who answers", "asculta sniffer master rs485 cine raspunde",
             "the device list is empty or damaged", "lista de aparate e goală sau stricată",
             "Device library", "Biblioteca de aparate",
+            "Ready-made register lists for meters and other devices: choose the model and the slave ID.", "Liste de registre gata făcute pentru contoare și alte aparate: alegi modelul și slave ID-ul.",
             "Device library…", "Biblioteca de aparate…",
             "template vendor meter download github", "sablon producator contor analizor descarca github",
             "Search:", "Caută:",

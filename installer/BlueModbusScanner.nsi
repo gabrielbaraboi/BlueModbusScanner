@@ -1,6 +1,6 @@
 ; BlueModbus Scanner installer (NSIS 3, Unicode), in English and Romanian (follows the Windows language)
 ; Per-user installation: no administrator rights.
-; Build:  makensis -DVERSION=1.21.0 BlueModbusScanner.nsi
+; Build:  makensis -DVERSION=1.21.1 BlueModbusScanner.nsi
 
 Unicode true
 !include "MUI2.nsh"
@@ -8,7 +8,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.21.0"
+  !define VERSION "1.21.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\src"

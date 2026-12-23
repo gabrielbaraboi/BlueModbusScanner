@@ -61,13 +61,15 @@ namespace ModbusScanner
             bAdd.Click += (s, e) => AddTags();
             var bOpen = new Button { Text = Lang.T("Open a template ▾"), AutoSize = true, UseVisualStyleBackColor = true };
             bOpen.Click += (s, e) => ShowOpenMenu(bOpen);
+            var bLib = new Button { Text = Lang.T("Device library…"), AutoSize = true, UseVisualStyleBackColor = true };
+            bLib.Click += (s, e) => ShowDeviceLibrary();
             var bPaste = new Button { Text = Lang.T("Paste from Excel (Ctrl+V)"), AutoSize = true, UseVisualStyleBackColor = true };
             bPaste.Click += (s, e) => PasteFromClipboard();
             var bFind = new Button { Text = Lang.T("Find devices##2"), AutoSize = true, UseVisualStyleBackColor = true };
             bFind.Click += (s, e) => tabs.SelectedIndex = 2;
             var bWiz = new Button { Text = Lang.T("Connection assistant"), AutoSize = true, UseVisualStyleBackColor = true };
             bWiz.Click += (s, e) => ShowWizard();
-            row.Controls.Add(bWiz); row.Controls.Add(bAdd); row.Controls.Add(bOpen); row.Controls.Add(bPaste); row.Controls.Add(bFind);
+            row.Controls.Add(bWiz); row.Controls.Add(bAdd); row.Controls.Add(bOpen); row.Controls.Add(bLib); row.Controls.Add(bPaste); row.Controls.Add(bFind);
             var hint = new Label { Text = Lang.T("The list is saved automatically; you will find it at the next start."), AutoSize = true, ForeColor = Ui.Muted, Location = new Point(2, 104) };
             emptyPanel.Controls.Add(title); emptyPanel.Controls.Add(sub); emptyPanel.Controls.Add(row); emptyPanel.Controls.Add(hint);
             grid.Controls.Add(emptyPanel);

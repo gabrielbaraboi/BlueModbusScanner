@@ -1,7 +1,3 @@
-1.21.0
+1.21.1
 23 decembrie 2026
-- Terminal → „Rezumatul liniei…”: ascultă o linie pe care vorbește deja un master și arată ce ID-uri întreabă, cine răspunde, cine nu și cât de repede. Nu trimite nimic.
-- Biblioteca de aparate: liste de registre gata făcute, din „Deschide listă”. Alegi aparatul și ID-ul; după prima folosire merge și fără internet.
-- „Trimite un aparat…” face din lista ta un fișier pentru bibliotecă, fără conexiune, ID și grup.
-- Graficul își păstrează istoricul după închiderea programului: ultimele 7 zile. Ferestre noi: 1 zi și 7 zile.
-- Schema legăturii: aparatele sunt desenate în paralel pe magistrală; unul care nu răspunde nu mai pare că le taie pe următoarele.
+- „Biblioteca de aparate…” are butonul ei în Citire / scriere, lângă „Deschide listă”, și pe lista goală.

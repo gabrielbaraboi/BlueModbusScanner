@@ -409,6 +409,8 @@ namespace ModbusScanner
             var bOpen = new Button { Text = Lang.T("Open list ▾"), AutoSize = true, Margin = new Padding(16, 3, 3, 3) };
             btnOpenList = bOpen;
             bOpen.Click += (s, e) => ShowOpenMenu(bOpen);
+            btnDevLib = new Button { Text = Lang.T("Device library…"), AutoSize = true };
+            btnDevLib.Click += (s, e) => ShowDeviceLibrary();
             var bSave = new Button { Text = Lang.T("Save ▾"), AutoSize = true };
             bSave.Click += (s, e) => ShowSaveMenu(bSave);
             var bImpExp = new Button { Text = "Import / Export ▾", AutoSize = true };
@@ -436,7 +438,7 @@ namespace ModbusScanner
             btnRows = new Button { Text = Lang.T("Rows ▾"), AutoSize = true };
             btnRows.Click += (s, e) => ShowRowsMenu(btnRows);
             bar.Controls.Add(btnAdd); bar.Controls.Add(btnDel); bar.Controls.Add(btnWrite); bar.Controls.Add(btnRows);
-            bar.Controls.Add(bOpen); bar.Controls.Add(bSave); bar.Controls.Add(bImpExp);
+            bar.Controls.Add(bOpen); bar.Controls.Add(btnDevLib); bar.Controls.Add(bSave); bar.Controls.Add(bImpExp);
             var lSearch = Lbl("🔍"); lSearch.Margin = new Padding(0, 7, 0, 0);
             bar2.Controls.Add(lSearch); bar2.Controls.Add(tbFilter); bar2.Controls.Add(bClear); bar2.Controls.Add(chkOnlyErr);
             BuildReadOnlyToggle(bar2);   // 1.12
@@ -455,6 +457,7 @@ namespace ModbusScanner
             bars.Controls.Add(bar, 0, 0); bars.Controls.Add(bar2, 0, 1);
             cycleBar = new CycleBar { Dock = DockStyle.Fill, Margin = new Padding(3, 0, 3, 0) }; bars.Controls.Add(cycleBar, 0, 2);   // 1.17
             var tip = new ToolTip();
+            tip.SetToolTip(btnDevLib, Lang.T("Ready-made register lists for meters and other devices: choose the model and the slave ID."));
             tip.SetToolTip(bOpen, Lang.T("Saved templates (in %APPDATA%\\BlueModbusScanner\\Liste) or a list from another file.  (Ctrl+O)"));
             tip.SetToolTip(bSave, Lang.T("Ctrl+S = saves straight to the open template / file (the title shows “*” when there are unsaved changes).\nCtrl+Shift+S = saves as a new template: you only give a name, the file goes to AppData."));
             tip.SetToolTip(bImpExp, Lang.T("Paste registers from Excel (Ctrl+V), import CSV, export the register map for SCADA or the table with values."));

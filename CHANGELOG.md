@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.1 – 23 December 2026
+
+- “Device library…” has its own button in Read / write, next to “Open list”, and on the empty list.
+
 ## 1.21.0 – 23 December 2026
 
 - Terminal → “Line summary…”: listens to a line where a master already talks and shows which IDs it asks, who answers, who does not, how fast, and which registers are read. It sends nothing.

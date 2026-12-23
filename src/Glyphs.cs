@@ -25,7 +25,7 @@ namespace ModbusScanner
             R(Lang.T("Delete"), '\uE74D'), R(Lang.T("Clear"), '\uE894'), R("✕", '\uE894'),
             R(Lang.T("Write"), '\uE70F'), R(Lang.T("Write##2"), '\uE70F'), R(Lang.T("Toggle"), '\uE8AB'),
             R(Lang.T("Open"), '\uE8E5'), R(Lang.T("From template"), '\uE8E5'), R(Lang.T("Choose file"), '\uE8E5'),
-            R(Lang.T("Save"), '\uE74E'), R("Import / Export", '\uE8A5'), R(Lang.T("Export"), '\uE8A5'), R("Export", '\uE8A5'), R(Lang.T("Import"), '\uE8A5'),
+            R(Lang.T("Device library"), '\uE8F1'), R(Lang.T("Save"), '\uE74E'), R("Import / Export", '\uE8A5'), R(Lang.T("Export"), '\uE8A5'), R("Export", '\uE8A5'), R(Lang.T("Import"), '\uE8A5'),
             R(Lang.T("Copy"), '\uE8C8'), R(Lang.T("Paste"), '\uE77F'),
             R(Lang.T("Find"), '\uE721'), R(Lang.T("About"), '\uE946'), R(Lang.T("Reading ▾"), '\uE713'),
             R(Lang.T("Rows"), '\uE8FD'), R(Lang.T("Large display"), '\uE7F4'), R(Lang.T("Columns"), '\uE8FD'),

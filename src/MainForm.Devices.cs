@@ -12,6 +12,8 @@ namespace ModbusScanner
     // 1.21: the “Device library” window (files and network in DeviceLib.cs)
     public partial class MainForm
     {
+        Button btnDevLib;
+
         internal void ShowDeviceLibrary() { using (var f = new DeviceLibForm(this)) f.ShowDialog(this); }
 
         // same as an import: one Undo step, the new rows selected

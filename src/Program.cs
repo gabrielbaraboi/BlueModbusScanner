@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Modbus RTU / TCP test tool – read, write, scan, decode, import / export, slave simulator")]
 [assembly: System.Reflection.AssemblyCompany("Gabriel Baraboi")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Gabriel Baraboi")]
-[assembly: System.Reflection.AssemblyVersion("1.21.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.21.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.21.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.21.1.0")]
 
 namespace ModbusScanner
 {
